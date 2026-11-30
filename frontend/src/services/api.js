@@ -285,6 +285,53 @@ export async function deleteAdminRoute(routeId) {
   return data;
 }
 
+// Pricing Management APIs (pricing.csv)
+export async function fetchAdminPricing({ page = 1, limit = 20, search = '' } = {}) {
+  const params = new URLSearchParams({
+    page: page.toString(),
+    limit: limit.toString(),
+  });
+  if (search) params.append('search', search);
+
+  const res = await fetch(`${API_BASE_URL}/admin/pricing?${params.toString()}`, {
+    headers: getAuthHeaders(),
+  });
+  if (!res.ok) throw new Error('Failed to fetch pricing records');
+  return await res.json();
+}
+
+export async function addAdminPricing(pricingData) {
+  const res = await fetch(`${API_BASE_URL}/admin/pricing`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(pricingData),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Failed to add pricing record');
+  return data;
+}
+
+export async function updateAdminPricing(routeId, pricingData) {
+  const res = await fetch(`${API_BASE_URL}/admin/pricing/${encodeURIComponent(routeId)}`, {
+    method: 'PUT',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(pricingData),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Failed to update pricing record');
+  return data;
+}
+
+export async function deleteAdminPricing(routeId) {
+  const res = await fetch(`${API_BASE_URL}/admin/pricing/${encodeURIComponent(routeId)}`, {
+    method: 'DELETE',
+    headers: getAuthHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Failed to delete pricing record');
+  return data;
+}
+
 // Shipment Booking & Tracking APIs
 export async function createShipmentBooking(bookingData) {
   const res = await fetch(`${API_BASE_URL}/shipments/book`, {

@@ -4151,3 +4151,654 @@ button:disabled {
 .mb-5 {
   margin-bottom: 36px;
 }
+
+
+/* --- MULTI-AGENT COMMERCIAL QUOTATION BREAKDOWN --- */
+.quotation-breakdown-card {
+  margin-top: 20px;
+  background-color: #F8FAFC;
+  border: 1px solid #DCE4EC;
+  border-radius: 8px;
+  padding: 18px 20px;
+}
+
+.quotation-breakdown-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #E2E8F0;
+  margin-bottom: 16px;
+}
+
+.quotation-breakdown-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #123456;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.agent-badge {
+  background-color: #EAF3FB;
+  color: #1769AA;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 4px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.quotation-per-teu {
+  font-size: 14px;
+  color: #334E68;
+}
+
+.quotation-per-teu strong {
+  color: #1769AA;
+}
+
+.surcharge-breakdown-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.surcharge-item {
+  background-color: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 6px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+}
+
+.surcharge-item .surcharge-name {
+  font-size: 11px;
+  font-weight: 600;
+  color: #627D98;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin-bottom: 4px;
+}
+
+.surcharge-item .surcharge-val {
+  font-size: 16px;
+  font-weight: 700;
+  color: #102A43;
+}
+
+.surcharge-item .surcharge-desc {
+  font-size: 11px;
+  color: #829AB1;
+  margin-top: 4px;
+}
+
+.surcharge-item-demand .surcharge-val {
+  color: #102A43;
+}
+
+/* --- HIERARCHICAL QUOTATION PRICING SUMMARY --- */
+.quotation-pricing-summary {
+  margin-top: 16px;
+  background-color: #F0F7FF;
+  border: 1px solid #BAE3FF;
+  border-radius: 8px;
+  padding: 16px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.quotation-summary-breakdown {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.quotation-summary-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.quotation-summary-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: #5A6A80;
+  letter-spacing: 0.5px;
+  margin-bottom: 2px;
+}
+
+.quotation-summary-val {
+  font-size: 16px;
+  font-weight: 700;
+  color: #123456;
+}
+
+.quotation-summary-divider {
+  font-size: 18px;
+  font-weight: 700;
+  color: #829AB1;
+}
+
+.quotation-summary-total {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.quotation-total-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #1769AA;
+  letter-spacing: 0.5px;
+  margin-bottom: 2px;
+}
+
+.quotation-total-val {
+  font-size: 24px;
+  font-weight: 800;
+  color: #0D3C61;
+}
+
+.surcharge-item-total {
+  background-color: #F0F7FF;
+  border-color: #1769AA;
+}
+
+.surcharge-item-total .surcharge-val.total-price {
+  color: #1769AA;
+  font-size: 18px;
+}
+
+.admin-economics-panel {
+  margin-top: 16px;
+  padding: 12px 16px;
+  background-color: #FFFBEB;
+  border: 1px dashed #F59E0B;
+  border-radius: 6px;
+}
+
+.admin-economics-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #92400E;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-economics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  font-size: 13px;
+  color: #78350F;
+}
+
+.admin-econ-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-econ-metric strong.profit-text {
+  color: #059669;
+}
+
+/* --- EXPANDABLE PRICE BREAKDOWN STYLES FOR AVAILABLE ROUTES --- */
+.btn-toggle-breakdown {
+  background: transparent;
+  border: none;
+  color: #1769AA;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 3px 6px;
+  border-radius: 4px;
+  transition: all 0.15s ease-in-out;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  text-decoration: none;
+}
+
+.btn-toggle-breakdown:hover {
+  background-color: #EBF8FF;
+  color: #0D3C61;
+  text-decoration: underline;
+}
+
+.table-breakdown-row {
+  background-color: #F8FAFC !important;
+}
+
+.table-route-breakdown-card {
+  padding: 16px 20px;
+  margin: 6px 0;
+  background-color: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+}
+
+.table-breakdown-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #E2E8F0;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.table-breakdown-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0F172A;
+  letter-spacing: -0.1px;
+}
+
+.table-breakdown-rate-badge {
+  font-size: 12px;
+  font-weight: 700;
+  color: #1E40AF;
+  background-color: #EFF6FF;
+  padding: 3px 10px;
+  border-radius: 4px;
+  border: 1px solid #DBEAFE;
+}
+
+.table-breakdown-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.table-breakdown-item {
+  background-color: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 6px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+}
+
+.table-breakdown-item .tb-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748B;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  margin-bottom: 4px;
+}
+
+.table-breakdown-item .tb-value {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.table-breakdown-footer {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px dashed #CBD5E1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.table-breakdown-calc {
+  font-size: 12px;
+  color: #64748B;
+  font-weight: 500;
+}
+
+.table-breakdown-total {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.table-breakdown-total .tb-total-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.table-breakdown-total .tb-total-val {
+  font-size: 18px;
+  font-weight: 800;
+  color: #1769AA;
+}
+
+/* ==========================================================================
+   HOMEPAGE: SECTION 1 (WHY CHOOSE) & SECTION 2 (FEATURES & CAPABILITIES)
+   ========================================================================== */
+
+/* Section Pill Tags */
+.section-pill-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #0D9488;
+  background-color: #F0FDFA;
+  border: 1px solid #CCFBF1;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  margin-bottom: 4px;
+}
+
+.section-pill-tag.tag-features {
+  color: #0284C7;
+  background-color: #F0F9FF;
+  border-color: #BAE6FD;
+}
+
+/* Maritime Color Icon Boxes */
+.why-card-icon-box,
+.feature-card-icon-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  transition: all 0.2s ease-in-out;
+}
+
+.icon-teal {
+  background-color: #F0FDFA;
+  color: #0D9488;
+  border: 1px solid #CCFBF1;
+}
+
+.icon-blue {
+  background-color: #EFF6FF;
+  color: #2563EB;
+  border: 1px solid #DBEAFE;
+}
+
+.icon-navy {
+  background-color: #F0F7FF;
+  color: #1769AA;
+  border: 1px solid #BAE3FF;
+}
+
+.icon-cyan {
+  background-color: #ECFEFF;
+  color: #0891B2;
+  border: 1px solid #CFFAFE;
+}
+
+.icon-ocean {
+  background-color: #F0F9FF;
+  color: #0284C7;
+  border: 1px solid #BAE6FD;
+}
+
+.icon-coral {
+  background-color: #FFF7ED;
+  color: #EA580C;
+  border: 1px solid #FFEDD5;
+}
+
+.icon-slate {
+  background-color: #F8FAFC;
+  color: #475569;
+  border: 1px solid #E2E8F0;
+}
+
+/* --- SECTION 1: WHY CHOOSE SEAROUTE --- */
+.why-choose-section-box {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 24px 28px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.why-choose-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+}
+
+.why-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.why-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+  border-color: #38BDF8;
+}
+
+.why-card-icon-box {
+  width: 50px;
+  height: 50px;
+  margin-bottom: 16px;
+}
+
+.why-card:hover .why-card-icon-box {
+  transform: scale(1.05);
+}
+
+.why-card-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #0F172A;
+  margin: 0 0 10px 0;
+  line-height: 1.35;
+}
+
+.why-card-desc {
+  font-size: 13.5px;
+  color: #64748B;
+  line-height: 1.55;
+  margin: 0;
+  flex-grow: 1;
+}
+
+/* --- SECTION 2: SEAROUTE FEATURES & CAPABILITIES --- */
+.platform-features-section-box {
+  background: #FAFCFF;
+  border: 1px solid #DCE7F3;
+  border-radius: 12px;
+  padding: 24px 28px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.features-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+
+.feature-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 20px 18px;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  height: 100%;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.feature-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+  border-color: #0284C7;
+}
+
+.feature-card-icon-box {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+}
+
+.feature-card:hover .feature-card-icon-box {
+  transform: scale(1.05);
+}
+
+.feature-card-content {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+}
+
+.feature-card-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #0F172A;
+  margin: 0 0 6px 0;
+  line-height: 1.3;
+}
+
+.feature-card-desc {
+  font-size: 13px;
+  color: #64748B;
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* Responsive Grid Breakpoints */
+@media (max-width: 992px) {
+  .why-choose-cards-grid,
+  .features-cards-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+  }
+}
+
+@media (max-width: 640px) {
+  .why-choose-cards-grid,
+  .features-cards-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .why-card {
+    padding: 18px 16px;
+  }
+  .feature-card {
+    padding: 16px 14px;
+  }
+}
+
+/* ==============================================================================
+   ROUTE & PRICING DATASET SWITCHER STYLES
+   ============================================================================== */
+
+.dataset-switcher-bar {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid #DCE4EC;
+  padding-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.dataset-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  background-color: #F8FAFC;
+  border: 1px solid #CBD5E1;
+  border-radius: 6px;
+  color: #334E68;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.dataset-tab-btn:hover {
+  background-color: #EDF2F7;
+  color: #102A43;
+}
+
+.dataset-tab-btn.active {
+  background-color: #123456;
+  border-color: #123456;
+  color: #FFFFFF;
+  box-shadow: 0 2px 4px rgba(18, 52, 86, 0.15);
+}
+
+.dataset-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  background-color: #E2E8F0;
+  color: #475569;
+}
+
+.dataset-tab-btn.active .dataset-count-badge {
+  background-color: rgba(255, 255, 255, 0.25);
+  color: #FFFFFF;
+}
+
+.demand-factor-plain {
+  color: #000000;
+  font-weight: 600;
+  display: inline-block;
+}
+
+.demand-factor-tag {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: monospace;
+}
+
+.demand-high {
+  background-color: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #FDE68A;
+}
+
+.demand-low {
+  background-color: #ECFDF5;
+  color: #065F46;
+  border: 1px solid #A7F3D0;
+}
+
+.demand-neutral {
+  background-color: #F1F5F9;
+  color: #475569;
+  border: 1px solid #CBD5E1;
+}

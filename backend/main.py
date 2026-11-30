@@ -14,6 +14,8 @@ from app.models import (
     SavedRouteRequest,
     RouteRecordCreate,
     RouteRecordUpdate,
+    PricingRecordCreate,
+    PricingRecordUpdate,
     UserProfileUpdateRequest,
     UserPasswordChangeRequest,
     AdminUserCreateRequest,
@@ -22,6 +24,7 @@ from app.models import (
     ShipmentStatusUpdateRequest
 )
 from app.agents.route_agent import RouteAgent
+from app.services.quotation_service import QuotationService
 from app.data.ports import get_all_ports, get_port_by_name
 from app.auth import (
     hash_password,
@@ -82,8 +85,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Initialize Route Agent
+# Initialize Route Agent & Quotation Service
 route_agent = RouteAgent(os.path.dirname(os.path.abspath(__file__)))
+quotation_service = QuotationService()
 
 
 # ==============================================================================
@@ -287,7 +291,8 @@ def popular_routes():
 @app.post("/analyze-route")
 def analyze_route(request_body: RouteRequest, request: Request):
     """
-    Main Route Intelligence endpoint.
+    Main Route Intelligence & Quotation endpoint.
+    Integrates Route Agent, Pricing Agent, and Margin Agent via QuotationService.
     Maintains 100% backward compatibility with existing contract.
     """
     if request_body.origin.strip().lower() == request_body.destination.strip().lower():
@@ -296,12 +301,35 @@ def analyze_route(request_body: RouteRequest, request: Request):
             detail="Origin port and destination port cannot be identical."
         )
 
-    result = route_agent.analyze_route(
-        request_body.origin,
-        request_body.destination,
-        request_body.cargo_type,
-        request_body.containers
+    # Connect all three agents through QuotationService
+    quote_result = quotation_service.generate_quotation(
+        origin=request_body.origin,
+        destination=request_body.destination,
+        cargo_type=request_body.cargo_type,
+        containers=request_body.containers
     )
+
+    if quote_result.get("status") == "success":
+        result = quote_result
+    else:
+        # Graceful fallback: check if route_agent has route when pricing is not found
+        fallback = route_agent.analyze_route(
+            request_body.origin,
+            request_body.destination,
+            request_body.cargo_type,
+            request_body.containers
+        )
+        if fallback.get("status") == "success":
+            result = fallback
+            result["pricing"] = None
+            result["margin"] = None
+            result["quotation"] = {
+                "price_per_container_usd": fallback["recommended_route"]["base_freight_usd"],
+                "total_quotation_usd": fallback["recommended_route"]["total_freight_usd"],
+                "currency": "USD"
+            }
+        else:
+            return quote_result
 
     # If user is authenticated, log search to history
     user = get_optional_user(request)
@@ -318,6 +346,71 @@ def analyze_route(request_body: RouteRequest, request: Request):
             user_id=user_id,
             user_email=user_email
         )
+
+    # Restrict confidential margin and profit details to authorized administrators
+    is_admin = bool(user and user.get("role") == "admin")
+    if result.get("status") == "success" and result.get("margin"):
+        if not is_admin:
+            result = dict(result)
+            # Commercial selling price is public; target margin % and profit are withheld from non-admins
+            result["margin"] = {
+                "selling_price_per_container_usd": result["margin"].get("selling_price_per_container_usd"),
+                "total_selling_price_usd": result["margin"].get("total_selling_price_usd"),
+            }
+            # Transparent surcharges and demand adjustment are visible; internal broker operating cost and demand_factor are withheld
+            if result.get("pricing"):
+                result["pricing"] = {
+                    "route_id": result["pricing"].get("route_id"),
+                    "base_freight_usd": result["pricing"].get("base_freight_usd"),
+                    "fuel_surcharge_usd": result["pricing"].get("fuel_surcharge_usd"),
+                    "port_charge_usd": result["pricing"].get("port_charge_usd"),
+                    "risk_surcharge_usd": result["pricing"].get("risk_surcharge_usd"),
+                    "demand_adjustment_usd": result["pricing"].get("demand_adjustment_usd"),
+                    "commercial_service_charge_usd": result["pricing"].get("commercial_service_charge_usd"),
+                }
+
+            # Filter recommended route nested objects for non-admins
+            if result.get("recommended_route"):
+                rec = dict(result["recommended_route"])
+                if rec.get("margin"):
+                    rec["margin"] = {
+                        "selling_price_per_container_usd": rec["margin"].get("selling_price_per_container_usd"),
+                        "total_selling_price_usd": rec["margin"].get("total_selling_price_usd"),
+                    }
+                if rec.get("pricing"):
+                    rec["pricing"] = {
+                        "route_id": rec["pricing"].get("route_id"),
+                        "base_freight_usd": rec["pricing"].get("base_freight_usd"),
+                        "fuel_surcharge_usd": rec["pricing"].get("fuel_surcharge_usd"),
+                        "port_charge_usd": rec["pricing"].get("port_charge_usd"),
+                        "risk_surcharge_usd": rec["pricing"].get("risk_surcharge_usd"),
+                        "demand_adjustment_usd": rec["pricing"].get("demand_adjustment_usd"),
+                        "commercial_service_charge_usd": rec["pricing"].get("commercial_service_charge_usd"),
+                    }
+                result["recommended_route"] = rec
+
+            # Filter alternative routes for non-admins
+            if result.get("alternative_routes"):
+                filtered_alts = []
+                for alt in result["alternative_routes"]:
+                    alt_copy = dict(alt)
+                    if alt_copy.get("margin"):
+                        alt_copy["margin"] = {
+                            "selling_price_per_container_usd": alt_copy["margin"].get("selling_price_per_container_usd"),
+                            "total_selling_price_usd": alt_copy["margin"].get("total_selling_price_usd"),
+                        }
+                    if alt_copy.get("pricing"):
+                        alt_copy["pricing"] = {
+                            "route_id": alt_copy["pricing"].get("route_id"),
+                            "base_freight_usd": alt_copy["pricing"].get("base_freight_usd"),
+                            "fuel_surcharge_usd": alt_copy["pricing"].get("fuel_surcharge_usd"),
+                            "port_charge_usd": alt_copy["pricing"].get("port_charge_usd"),
+                            "risk_surcharge_usd": alt_copy["pricing"].get("risk_surcharge_usd"),
+                            "demand_adjustment_usd": alt_copy["pricing"].get("demand_adjustment_usd"),
+                            "commercial_service_charge_usd": alt_copy["pricing"].get("commercial_service_charge_usd"),
+                        }
+                    filtered_alts.append(alt_copy)
+                result["alternative_routes"] = filtered_alts
 
     return result
 
@@ -1055,6 +1148,132 @@ def admin_delete_route(route_id: str, admin: dict = Depends(require_admin)):
         "status": "success",
         "message": f"Route {route_id} deleted successfully.",
         "remaining_routes": len(df_new)
+    }
+
+
+# ==============================================================================
+# ADMINISTRATOR PRICING MANAGEMENT ENDPOINTS (pricing.csv)
+# ==============================================================================
+
+@app.get("/admin/pricing")
+def admin_list_pricing(
+    page: int = 1,
+    limit: int = 20,
+    search: Optional[str] = None,
+    admin: dict = Depends(require_admin)
+):
+    """
+    Search and paginated listing of pricing records in pricing.csv.
+    """
+    df = quotation_service.pricing_agent.pricing.copy()
+
+    if search:
+        s = search.strip().lower()
+        df = df[df["route_id"].astype(str).str.lower().str.contains(s)]
+
+    total_records = len(df)
+    total_pages = max(1, math.ceil(total_records / limit))
+    start_idx = (page - 1) * limit
+    end_idx = start_idx + limit
+
+    sliced = df.iloc[start_idx:end_idx].to_dict(orient="records")
+
+    return {
+        "page": page,
+        "limit": limit,
+        "total_records": total_records,
+        "total_pages": total_pages,
+        "pricing": sliced
+    }
+
+
+@app.post("/admin/pricing")
+def admin_add_pricing(req: PricingRecordCreate, admin: dict = Depends(require_admin)):
+    """Add a new pricing record to pricing.csv and reload Pricing Agent."""
+    df = quotation_service.pricing_agent.pricing.copy()
+
+    route_id = req.route_id.strip().upper()
+
+    # Validate that the route exists in routes.csv
+    valid_routes = route_agent.routes["route_id"].astype(str).str.strip().str.upper().values
+    if route_id not in valid_routes:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Route ID '{route_id}' does not exist in routes.csv. Pricing can only be configured for existing shipping routes."
+        )
+
+    if route_id.lower() in df["route_id"].astype(str).str.lower().values:
+        raise HTTPException(status_code=400, detail=f"Pricing record for Route ID '{route_id}' already exists.")
+
+    new_row = {
+        "route_id": route_id,
+        "fuel_surcharge_usd": float(req.fuel_surcharge_usd),
+        "port_charge_usd": float(req.port_charge_usd),
+        "risk_surcharge_usd": float(req.risk_surcharge_usd),
+        "demand_factor": float(req.demand_factor),
+        "target_margin_percent": float(req.target_margin_percent)
+    }
+
+    df_new = pd.concat([df, pd.DataFrame([new_row])], ignore_index=True)
+    df_new.to_csv(quotation_service.pricing_agent.dataset_path, index=False)
+    quotation_service.pricing_agent.reload_pricing()
+
+    return {
+        "status": "success",
+        "message": f"Pricing record for Route {route_id} added successfully.",
+        "pricing": new_row
+    }
+
+
+@app.put("/admin/pricing/{route_id}")
+def admin_update_pricing(route_id: str, req: PricingRecordUpdate, admin: dict = Depends(require_admin)):
+    """Update an existing pricing record in pricing.csv."""
+    df = quotation_service.pricing_agent.pricing.copy()
+    mask = df["route_id"].astype(str).str.lower() == route_id.strip().lower()
+
+    if not mask.any():
+        raise HTTPException(status_code=404, detail=f"Pricing record for Route {route_id} not found.")
+
+    idx = df[mask].index[0]
+    if req.fuel_surcharge_usd is not None:
+        df.at[idx, "fuel_surcharge_usd"] = float(req.fuel_surcharge_usd)
+    if req.port_charge_usd is not None:
+        df.at[idx, "port_charge_usd"] = float(req.port_charge_usd)
+    if req.risk_surcharge_usd is not None:
+        df.at[idx, "risk_surcharge_usd"] = float(req.risk_surcharge_usd)
+    if req.demand_factor is not None:
+        df.at[idx, "demand_factor"] = float(req.demand_factor)
+    if req.target_margin_percent is not None:
+        df.at[idx, "target_margin_percent"] = float(req.target_margin_percent)
+
+    df.to_csv(quotation_service.pricing_agent.dataset_path, index=False)
+    quotation_service.pricing_agent.reload_pricing()
+
+    updated = df.iloc[idx].to_dict()
+    return {
+        "status": "success",
+        "message": f"Pricing record for Route {route_id} updated successfully.",
+        "pricing": updated
+    }
+
+
+@app.delete("/admin/pricing/{route_id}")
+def admin_delete_pricing(route_id: str, admin: dict = Depends(require_admin)):
+    """Delete a pricing record from pricing.csv."""
+    df = quotation_service.pricing_agent.pricing.copy()
+    mask = df["route_id"].astype(str).str.lower() == route_id.strip().lower()
+
+    if not mask.any():
+        raise HTTPException(status_code=404, detail=f"Pricing record for Route {route_id} not found.")
+
+    df_new = df[~mask]
+    df_new.to_csv(quotation_service.pricing_agent.dataset_path, index=False)
+    quotation_service.pricing_agent.reload_pricing()
+
+    return {
+        "status": "success",
+        "message": f"Pricing record for Route {route_id} deleted successfully.",
+        "remaining_records": len(df_new)
     }
 
 

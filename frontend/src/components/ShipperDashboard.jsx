@@ -1,4 +1,18 @@
 import React, { useState, useEffect } from 'react';
+import {
+  Compass,
+  Fuel,
+  FileCheck,
+  PackageCheck,
+  Route,
+  Calculator,
+  GitCompareArrows,
+  FileText,
+  Ship,
+  Container,
+  MapPin,
+  ShieldCheck,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
   fetchPorts,
@@ -48,6 +62,7 @@ export default function ShipperDashboard({
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisError, setAnalysisError] = useState('');
   const [analysisResult, setAnalysisResult] = useState(null);
+  const [expandedRouteId, setExpandedRouteId] = useState(null);
 
   // Booking Modal State
   const [showBookingModal, setShowBookingModal] = useState(false);
@@ -230,6 +245,7 @@ export default function ShipperDashboard({
     setAnalysisResult(null);
     setSelectedRouteForBooking(null);
     setAnalysisError('');
+    setExpandedRouteId(null);
   };
 
   // Analyze Optimal Route
@@ -237,6 +253,7 @@ export default function ShipperDashboard({
     e.preventDefault();
     setAnalysisError('');
     setBookingSuccess('');
+    setExpandedRouteId(null);
 
     if (!selectedOrigin || !selectedDestination) {
       setAnalysisError('Please select both an Origin Port and a Destination Port.');
@@ -280,8 +297,24 @@ export default function ShipperDashboard({
       if (onOpenAuth) onOpenAuth('login');
       return;
     }
-    const target = routeToBook || selectedRouteForBooking || analysisResult?.recommended_route;
-    if (!target) return;
+    const rawTarget = routeToBook || selectedRouteForBooking || analysisResult?.recommended_route;
+    if (!rawTarget) return;
+
+    // Strict validation: NEVER allow booking an unadjusted base freight route without complete quotation
+    const quoteTotal = rawTarget.quotation?.total_quotation_usd ?? rawTarget.total_quotation_usd;
+    if (quoteTotal === undefined || quoteTotal === null) {
+      alert('A complete commercial quotation is required before booking this corridor. Please select a quoted route.');
+      return;
+    }
+
+    const target = {
+      ...rawTarget,
+      quotation: rawTarget.quotation || analysisResult?.quotation,
+      pricing: rawTarget.pricing || analysisResult?.pricing,
+      margin: rawTarget.margin || analysisResult?.margin,
+      origin: rawTarget.origin || analysisResult?.origin,
+      destination: rawTarget.destination || analysisResult?.destination,
+    };
     setSelectedRouteForBooking(target);
     setBookingError('');
     setBookingForm({
@@ -336,7 +369,13 @@ export default function ShipperDashboard({
     setBookingLoading(true);
     try {
       const contCount = parseInt(containers, 10) || 1;
-      const totalFreight = target.total_freight_usd ?? ((target.base_freight_usd || 0) * contCount);
+      const quotedTotal = target.quotation?.total_quotation_usd ?? target.total_quotation_usd;
+      if (quotedTotal === undefined || quotedTotal === null) {
+        setBookingError('Cannot submit booking: Commercial quotation is missing for this corridor. Unadjusted base freight cannot be booked.');
+        setBookingLoading(false);
+        return;
+      }
+      const totalFreight = Number(quotedTotal);
 
       const bookingPayload = {
         route_id: target.route_id,
@@ -387,6 +426,7 @@ export default function ShipperDashboard({
   if (analysisResult?.recommended_route) {
     const rec = analysisResult.recommended_route;
     const contCount = parseInt(containers, 10) || 1;
+    const recQuotation = rec.quotation || analysisResult.quotation;
     comparisonList.push({
       rank: 1,
       route_id: rec.route_id,
@@ -395,12 +435,22 @@ export default function ShipperDashboard({
       distance_nm: rec.distance_nm,
       transshipments: rec.transshipments,
       base_freight_usd: rec.base_freight_usd,
-      total_freight_usd: rec.total_freight_usd || (rec.base_freight_usd * contCount),
-      raw_route: rec,
+      price_per_container_usd: recQuotation?.price_per_container_usd,
+      total_quotation_usd: recQuotation?.total_quotation_usd,
+      has_quotation: Boolean(recQuotation?.total_quotation_usd),
+      raw_route: {
+        ...rec,
+        quotation: recQuotation,
+        pricing: rec.pricing || analysisResult.pricing,
+        margin: rec.margin || analysisResult.margin,
+        origin: analysisResult.origin,
+        destination: analysisResult.destination,
+      },
     });
 
     if (analysisResult.alternative_routes && analysisResult.alternative_routes.length > 0) {
       analysisResult.alternative_routes.forEach((alt, idx) => {
+        const altQuotation = alt.quotation;
         comparisonList.push({
           rank: idx + 2,
           route_id: alt.route_id,
@@ -409,8 +459,17 @@ export default function ShipperDashboard({
           distance_nm: alt.distance_nm,
           transshipments: alt.transshipments,
           base_freight_usd: alt.base_freight_usd,
-          total_freight_usd: alt.total_freight_usd || (alt.base_freight_usd * contCount),
-          raw_route: alt,
+          price_per_container_usd: altQuotation?.price_per_container_usd,
+          total_quotation_usd: altQuotation?.total_quotation_usd,
+          has_quotation: Boolean(altQuotation?.total_quotation_usd),
+          raw_route: {
+            ...alt,
+            quotation: altQuotation,
+            pricing: alt.pricing,
+            margin: alt.margin,
+            origin: analysisResult.origin,
+            destination: analysisResult.destination,
+          },
         });
       });
     }
@@ -612,7 +671,20 @@ export default function ShipperDashboard({
                   Optimized for transit speed, voyage distance, and minimal transshipments across active trade lanes.
                 </p>
               </div>
-              <button type="button" className="btn-primary" onClick={() => handleOpenBooking(analysisResult.recommended_route)}>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() =>
+                  handleOpenBooking({
+                    ...analysisResult.recommended_route,
+                    quotation: analysisResult.quotation,
+                    pricing: analysisResult.pricing,
+                    margin: analysisResult.margin,
+                    origin: analysisResult.origin,
+                    destination: analysisResult.destination,
+                  })
+                }
+              >
                 Request Shipment Booking on this Route
               </button>
             </div>
@@ -642,12 +714,130 @@ export default function ShipperDashboard({
               </div>
 
               <div className="metric-cell metric-cell-highlight">
-                <div className="metric-label">Total Freight Cost</div>
+                <div className="metric-label">Total Estimated Price</div>
                 <div className="metric-val font-bold text-navy">
-                  ${Number(analysisResult.recommended_route.total_freight_usd).toLocaleString()}
+                  ${Number(analysisResult.quotation?.total_quotation_usd || analysisResult.recommended_route.total_freight_usd).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
               </div>
             </div>
+
+            {/* Multi-Agent Quotation Breakdown Card */}
+            {analysisResult.pricing && analysisResult.quotation && (
+              <div className="quotation-breakdown-card">
+                <div className="quotation-breakdown-header">
+                  <div className="quotation-breakdown-title">
+                    <span>Itemized Surcharge Breakdown</span>
+                    <span className="agent-badge">Multi-Agent Quotation</span>
+                  </div>
+                </div>
+
+                <div className="surcharge-breakdown-grid">
+                  <div className="surcharge-item">
+                    <span className="surcharge-name">Base Ocean Freight</span>
+                    <span className="surcharge-val">${Number(analysisResult.pricing.base_freight_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    <span className="surcharge-desc">Standard line-haul rate per TEU</span>
+                  </div>
+
+                  <div className="surcharge-item">
+                    <span className="surcharge-name">Fuel Surcharge</span>
+                    <span className="surcharge-val">${Number(analysisResult.pricing.fuel_surcharge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    <span className="surcharge-desc">Bunker fuel adjustment factor</span>
+                  </div>
+
+                  <div className="surcharge-item">
+                    <span className="surcharge-name">Port Handling Charges</span>
+                    <span className="surcharge-val">${Number(analysisResult.pricing.port_charge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    <span className="surcharge-desc">Terminal gate and handling fees</span>
+                  </div>
+
+                  <div className="surcharge-item">
+                    <span className="surcharge-name">Route Risk Surcharge</span>
+                    <span className="surcharge-val">${Number(analysisResult.pricing.risk_surcharge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    <span className="surcharge-desc">Corridor chokepoint security</span>
+                  </div>
+
+                  <div className="surcharge-item surcharge-item-demand">
+                    <span className="surcharge-name">Demand Adjustment</span>
+                    <span className="surcharge-val">
+                      {(() => {
+                        const demandAdj = Number(analysisResult.pricing?.demand_adjustment_usd ?? 0);
+                        if (demandAdj === 0) {
+                          return '$0.00';
+                        }
+                        if (demandAdj > 0) {
+                          return `+$${demandAdj.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                        }
+                        return `-$${Math.abs(demandAdj).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                      })()}
+                    </span>
+                    <span className="surcharge-desc">
+                      Additional charge based on market demand.
+                    </span>
+                  </div>
+
+                  <div className="surcharge-item">
+                    <span className="surcharge-name">Commercial Service Charge</span>
+                    <span className="surcharge-val">
+                      +${Number(analysisResult.pricing?.commercial_service_charge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                    <span className="surcharge-desc">
+                      Brokerage booking & administrative fee
+                    </span>
+                  </div>
+                </div>
+
+                {/* Customer-Facing Price Hierarchy */}
+                <div className="quotation-pricing-summary">
+                  <div className="quotation-summary-breakdown">
+                    <div className="quotation-summary-item">
+                      <span className="quotation-summary-label">Price per TEU</span>
+                      <span className="quotation-summary-val font-bold text-navy">
+                        ${Number(analysisResult.quotation.price_per_container_usd || analysisResult.margin?.selling_price_per_container_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
+
+                    <div className="quotation-summary-divider">×</div>
+
+                    <div className="quotation-summary-item">
+                      <span className="quotation-summary-label">Number of TEUs</span>
+                      <span className="quotation-summary-val">
+                        {analysisResult.containers || containers} {parseInt(analysisResult.containers || containers, 10) === 1 ? 'TEU' : 'TEUs'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="quotation-summary-total">
+                    <span className="quotation-total-label">Total Estimated Price</span>
+                    <span className="quotation-total-val">
+                      ${Number(analysisResult.quotation.total_quotation_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Restricted Admin Economics Panel (Visible ONLY to Admin) */}
+                {user?.role === 'admin' && analysisResult.margin && analysisResult.pricing?.operating_cost_usd !== undefined && (
+                  <div className="admin-economics-panel">
+                    <div className="admin-economics-title">
+                      <span>🔒 Confidential Brokerage Economics (Admin Only)</span>
+                    </div>
+                    <div className="admin-economics-grid">
+                      <div>
+                        <strong>Unit Operating Cost:</strong> ${Number(analysisResult.pricing.operating_cost_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </div>
+                      <div>
+                        <strong>Demand-Adjusted Cost:</strong> ${Number(analysisResult.pricing.demand_adjusted_cost_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </div>
+                      <div>
+                        <strong>Target / Actual Margin:</strong> {analysisResult.margin.target_margin_percent}% / {analysisResult.margin.actual_margin_percent}%
+                      </div>
+                      <div>
+                        <strong>Gross Profit:</strong> ${Number(analysisResult.margin.total_profit_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </section>
         )}
 
@@ -672,36 +862,158 @@ export default function ShipperDashboard({
                     <th>Rank</th>
                     <th>Route ID</th>
                     <th>Route Type</th>
-                    <th>Transit (Days)</th>
-                    <th>Distance (NM)</th>
+                    <th>Transit Days</th>
+                    <th>Distance</th>
                     <th>Transshipments</th>
-                    <th>Total Freight (USD)</th>
+                    <th>Base Freight</th>
+                    <th>Total Estimated Price</th>
                     <th style={{ textAlign: 'center' }}>Action</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {comparisonList.map((r) => (
-                    <tr key={r.route_id}>
-                      <td style={{ fontWeight: 600, color: '#123456' }}>{r.rank}</td>
-                      <td className="font-mono font-bold">{r.route_id}</td>
-                      <td>{r.route_type}</td>
-                      <td>{r.transit_days} d</td>
-                      <td>{Number(r.distance_nm).toLocaleString()} NM</td>
-                      <td>{r.transshipments}</td>
-                      <td style={{ fontWeight: 600, color: '#123456' }}>
-                        ${Number(r.total_freight_usd).toLocaleString()}
-                      </td>
-                      <td style={{ textAlign: 'center' }}>
-                        <button
-                          type="button"
-                          className="btn-primary btn-sm"
-                          onClick={() => handleOpenBooking(r.raw_route || r)}
-                        >
-                          Book Route
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                  {comparisonList.map((r) => {
+                    const isExpanded = expandedRouteId === r.route_id;
+                    const rPricing = r.raw_route?.pricing;
+                    const rDemandAdj = Number(rPricing?.demand_adjustment_usd ?? 0);
+                    const formattedDemandAdj = rDemandAdj === 0
+                      ? '$0.00'
+                      : (rDemandAdj > 0
+                          ? `+$${rDemandAdj.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                          : `-$${Math.abs(rDemandAdj).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+
+                    return (
+                      <React.Fragment key={r.route_id}>
+                        <tr>
+                          <td style={{ fontWeight: 600, color: '#123456' }}>{r.rank}</td>
+                          <td className="font-mono font-bold">{r.route_id}</td>
+                          <td>{r.route_type}</td>
+                          <td>{r.transit_days} Days</td>
+                          <td>{Number(r.distance_nm).toLocaleString()} NM</td>
+                          <td>{r.transshipments === 0 ? '0 (Direct)' : `${r.transshipments} stop(s)`}</td>
+                          <td style={{ color: '#5A6A80' }}>
+                            ${Number(r.base_freight_usd).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </td>
+                          <td>
+                            {r.has_quotation ? (
+                              <div>
+                                <span style={{ fontWeight: 700, color: '#1769AA', fontSize: '15px' }}>
+                                  ${Number(r.total_quotation_usd).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                </span>
+                                {parseInt(containers, 10) > 1 && (
+                                  <div style={{ fontSize: '11px', color: '#627D98' }}>
+                                    (${Number(r.price_per_container_usd).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / TEU)
+                                  </div>
+                                )}
+                                <div style={{ marginTop: '4px' }}>
+                                  <button
+                                    type="button"
+                                    className="btn-toggle-breakdown"
+                                    onClick={() => setExpandedRouteId(isExpanded ? null : r.route_id)}
+                                    title="Toggle detailed commercial surcharge breakdown"
+                                  >
+                                    {isExpanded ? '▲ Hide Breakdown' : '▼ View Price Breakdown'}
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <span style={{ color: '#D97706', fontSize: '12px', fontStyle: 'italic' }}>
+                                Quotation unavailable
+                              </span>
+                            )}
+                          </td>
+                          <td style={{ textAlign: 'center' }}>
+                            {r.has_quotation ? (
+                              <button
+                                type="button"
+                                className="btn-primary btn-sm"
+                                onClick={() => handleOpenBooking(r.raw_route || r)}
+                              >
+                                Book Route
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                className="btn-secondary btn-sm"
+                                disabled
+                                title="Quotation unavailable for this corridor"
+                              >
+                                Quotation unavailable
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+
+                        {/* Expandable Price Breakdown Row for Each Alternative Route */}
+                        {isExpanded && r.has_quotation && (
+                          <tr className="table-breakdown-row">
+                            <td colSpan={9}>
+                              <div className="table-route-breakdown-card">
+                                <div className="table-breakdown-header">
+                                  <span className="table-breakdown-title">
+                                    Itemized Price Breakdown — Route {r.route_id} ({r.route_type})
+                                  </span>
+                                  <span className="table-breakdown-rate-badge">
+                                    Price per TEU: ${Number(r.price_per_container_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                  </span>
+                                </div>
+
+                                <div className="table-breakdown-grid">
+                                  <div className="table-breakdown-item">
+                                    <span className="tb-label">Base Ocean Freight</span>
+                                    <span className="tb-value">
+                                      ${Number(rPricing?.base_freight_usd || r.base_freight_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                    </span>
+                                  </div>
+                                  <div className="table-breakdown-item">
+                                    <span className="tb-label">Fuel Surcharge</span>
+                                    <span className="tb-value">
+                                      ${Number(rPricing?.fuel_surcharge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                    </span>
+                                  </div>
+                                  <div className="table-breakdown-item">
+                                    <span className="tb-label">Port Handling Charges</span>
+                                    <span className="tb-value">
+                                      ${Number(rPricing?.port_charge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                    </span>
+                                  </div>
+                                  <div className="table-breakdown-item">
+                                    <span className="tb-label">Route Risk Surcharge</span>
+                                    <span className="tb-value">
+                                      ${Number(rPricing?.risk_surcharge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                    </span>
+                                  </div>
+                                  <div className="table-breakdown-item">
+                                    <span className="tb-label">Demand Adjustment</span>
+                                    <span className="tb-value">{formattedDemandAdj}</span>
+                                  </div>
+                                  <div className="table-breakdown-item">
+                                    <span className="tb-label">Commercial Service Charge</span>
+                                    <span className="tb-value">
+                                      +${Number(rPricing?.commercial_service_charge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <div className="table-breakdown-footer">
+                                  <div className="table-breakdown-calc">
+                                    <span>
+                                      ${Number(r.price_per_container_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / TEU × {parseInt(containers, 10) || 1} {parseInt(containers, 10) === 1 ? 'TEU' : 'TEUs'}
+                                    </span>
+                                  </div>
+                                  <div className="table-breakdown-total">
+                                    <span className="tb-total-label">Total Estimated Price:</span>
+                                    <span className="tb-total-val">
+                                      ${Number(r.total_quotation_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -709,97 +1021,169 @@ export default function ShipperDashboard({
         )}
 
         {/* =========================================================================
-            SECTION 4.2B: WHY CHOOSE US / WHY TRUST US (HOME TAB)
+            SECTION 1: WHY CHOOSE SEAROUTE
         ========================================================================= */}
-            <section className="card-box mt-4">
+            <section className="card-box mt-4 why-choose-section-box">
               <div className="card-box-header">
                 <div>
                   <h2 className="card-box-title">Why Choose SeaRoute</h2>
                   <p className="card-box-subtitle">
-                    A dependable, verified brokerage platform for maritime route analysis, transparent freight benchmarking, and consignment tracking.
+                    Reliable route planning, transparent freight pricing, and end-to-end shipment tracking.
                   </p>
                 </div>
               </div>
 
-              <div className="why-trust-grid mt-3">
-                <div className="why-trust-card">
-                  <div className="why-trust-icon">🧭</div>
-                  <h3 className="why-trust-title">Optimized Route Intelligence</h3>
-                  <p className="why-trust-desc">
-                    Intelligent route optimization balances transit speed, sailing distance, and transshipment safety across global shipping corridors.
+              <div className="why-choose-cards-grid mt-3">
+                <div className="why-card">
+                  <div className="why-card-icon-box icon-teal">
+                    <Compass className="why-card-icon" size={24} strokeWidth={2} />
+                  </div>
+                  <h3 className="why-card-title">Optimized Shipping Routes</h3>
+                  <p className="why-card-desc">
+                    Intelligent route selection balancing transit time, sailing distance and transshipments.
                   </p>
                 </div>
 
-                <div className="why-trust-card">
-                  <div className="why-trust-icon">🌍</div>
-                  <h3 className="why-trust-title">Verified Port Corridors</h3>
-                  <p className="why-trust-desc">
-                    Comprehensive dataset connecting 47 premier international container terminals across Asia, Europe, Middle East, and the Americas.
+                <div className="why-card">
+                  <div className="why-card-icon-box icon-blue">
+                    <Fuel className="why-card-icon" size={24} strokeWidth={2} />
+                  </div>
+                  <h3 className="why-card-title">Transparent Freight Pricing</h3>
+                  <p className="why-card-desc">
+                    Clear freight costs with itemized surcharges and predictable calculations.
                   </p>
                 </div>
 
-                <div className="why-trust-card">
-                  <div className="why-trust-icon">💰</div>
-                  <h3 className="why-trust-title">Transparent Freight Benchmarks</h3>
-                  <p className="why-trust-desc">
-                    Dataset-grounded TEU pricing with predictable calculations, eliminating undisclosed carrier markups and intermediary broker fees.
+                <div className="why-card">
+                  <div className="why-card-icon-box icon-navy">
+                    <FileCheck className="why-card-icon" size={24} strokeWidth={2} />
+                  </div>
+                  <h3 className="why-card-title">Reliable Commercial Quotations</h3>
+                  <p className="why-card-desc">
+                    Structured and consistent commercial quotations generated through multi-agent pricing.
                   </p>
                 </div>
 
-                <div className="why-trust-card">
-                  <div className="why-trust-icon">📦</div>
-                  <h3 className="why-trust-title">Reliable Shipment Tracking</h3>
-                  <p className="why-trust-desc">
-                    Direct visibility into consolidated maritime dispatch milestones from port intake to destination delivery with verified notes.
+                <div className="why-card">
+                  <div className="why-card-icon-box icon-cyan">
+                    <PackageCheck className="why-card-icon" size={24} strokeWidth={2} />
+                  </div>
+                  <h3 className="why-card-title">Shipment Visibility</h3>
+                  <p className="why-card-desc">
+                    Monitor shipment progress through defined milestones.
                   </p>
                 </div>
               </div>
             </section>
 
         {/* =========================================================================
-            SECTION 4.2C: PLATFORM FEATURES (HOME TAB)
+            SECTION 2: SEAROUTE FEATURES & CAPABILITIES
         ========================================================================= */}
-            <section className="card-box mt-4">
+            <section className="card-box mt-4 platform-features-section-box">
               <div className="card-box-header">
                 <div>
-                  <h2 className="card-box-title">Platform Features & Capabilities</h2>
+                  <h2 className="card-box-title">SeaRoute Features & Capabilities</h2>
                   <p className="card-box-subtitle">
-                    Key functionalities available in your commercial maritime brokerage workspace.
+                    Tools to analyze corridors, calculate commercial quotations, and manage cargo shipments.
                   </p>
                 </div>
               </div>
 
-              <div className="features-highlight-grid mt-3">
-                <div className="feature-item-card">
-                  <div className="feature-item-badge">ROUTE AGENT</div>
-                  <h4 className="feature-item-title">Autonomous Corridor Scoring</h4>
-                  <p className="feature-item-desc">
-                    Automated multi-criteria evaluation normalizes transit time, nautical miles, and transshipment stops to compute the optimal corridor.
-                  </p>
+              <div className="features-cards-grid mt-3">
+                <div className="feature-card">
+                  <div className="feature-card-icon-box icon-teal">
+                    <Route className="feature-card-icon" size={22} strokeWidth={2} />
+                  </div>
+                  <div className="feature-card-content">
+                    <h3 className="feature-card-title">Route Optimization</h3>
+                    <p className="feature-card-desc">
+                      Analyze and recommend optimal shipping routes.
+                    </p>
+                  </div>
                 </div>
 
-                <div className="feature-item-card">
-                  <div className="feature-item-badge">BOOKING DESK</div>
-                  <h4 className="feature-item-title">Streamlined Consignment Orders</h4>
-                  <p className="feature-item-desc">
-                    Instant booking modal automatically binds selected route parameters, TEU quantity, cargo description, and scheduled pickup date.
-                  </p>
+                <div className="feature-card">
+                  <div className="feature-card-icon-box icon-blue">
+                    <Calculator className="feature-card-icon" size={22} strokeWidth={2} />
+                  </div>
+                  <div className="feature-card-content">
+                    <h3 className="feature-card-title">Multi-Agent Pricing</h3>
+                    <p className="feature-card-desc">
+                      Calculate freight costs using pricing and margin agents.
+                    </p>
+                  </div>
                 </div>
 
-                <div className="feature-item-card">
-                  <div className="feature-item-badge">LIVE TRACKING</div>
-                  <h4 className="feature-item-title">7-Stage Milestone Tracking</h4>
-                  <p className="feature-item-desc">
-                    Consolidated tracking timeline monitors order intake, port reception, vessel transit, and final delivery without unnecessary clutter.
-                  </p>
+                <div className="feature-card">
+                  <div className="feature-card-icon-box icon-cyan">
+                    <GitCompareArrows className="feature-card-icon" size={22} strokeWidth={2} />
+                  </div>
+                  <div className="feature-card-content">
+                    <h3 className="feature-card-title">Alternative Route Comparison</h3>
+                    <p className="feature-card-desc">
+                      Compare route costs, distance and transit time.
+                    </p>
+                  </div>
                 </div>
 
-                <div className="feature-item-card">
-                  <div className="feature-item-badge">SUPPORT & ASSISTANCE</div>
-                  <h4 className="feature-item-title">Dedicated Port Desk Assistance</h4>
-                  <p className="feature-item-desc">
-                    Direct assistance for port intake, cargo documentation, and quick administrative approvals so your cargo moves without delays.
-                  </p>
+                <div className="feature-card">
+                  <div className="feature-card-icon-box icon-navy">
+                    <FileText className="feature-card-icon" size={22} strokeWidth={2} />
+                  </div>
+                  <div className="feature-card-content">
+                    <h3 className="feature-card-title">Instant Freight Quotations</h3>
+                    <p className="feature-card-desc">
+                      Generate itemized commercial quotations.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="feature-card">
+                  <div className="feature-card-icon-box icon-ocean">
+                    <Ship className="feature-card-icon" size={22} strokeWidth={2} />
+                  </div>
+                  <div className="feature-card-content">
+                    <h3 className="feature-card-title">Shipment Booking</h3>
+                    <p className="feature-card-desc">
+                      Submit booking requests using quoted prices.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="feature-card">
+                  <div className="feature-card-icon-box icon-teal">
+                    <Container className="feature-card-icon" size={22} strokeWidth={2} />
+                  </div>
+                  <div className="feature-card-content">
+                    <h3 className="feature-card-title">My Consignment</h3>
+                    <p className="feature-card-desc">
+                      View booking records and consignment history.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="feature-card">
+                  <div className="feature-card-icon-box icon-coral">
+                    <MapPin className="feature-card-icon" size={22} strokeWidth={2} />
+                  </div>
+                  <div className="feature-card-content">
+                    <h3 className="feature-card-title">Shipment Tracking</h3>
+                    <p className="feature-card-desc">
+                      Monitor defined shipment milestones.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="feature-card">
+                  <div className="feature-card-icon-box icon-slate">
+                    <ShieldCheck className="feature-card-icon" size={22} strokeWidth={2} />
+                  </div>
+                  <div className="feature-card-content">
+                    <h3 className="feature-card-title">Admin Dashboard</h3>
+                    <p className="feature-card-desc">
+                      Manage routes, pricing and shipment requests.
+                    </p>
+                  </div>
                 </div>
               </div>
             </section>
@@ -980,14 +1364,17 @@ export default function ShipperDashboard({
                 {(() => {
                   const targetRoute = selectedRouteForBooking || analysisResult?.recommended_route;
                   const contCount = parseInt(containers, 10) || 1;
-                  const totalFreight = targetRoute?.total_freight_usd ?? ((targetRoute?.base_freight_usd || 0) * contCount);
+                  const totalFreight = targetRoute?.quotation?.total_quotation_usd
+                    ?? targetRoute?.total_quotation_usd
+                    ?? targetRoute?.total_freight_usd
+                    ?? ((targetRoute?.base_freight_usd || 0) * contCount);
                   return (
                     <div className="booking-summary-banner">
                       <div>
                         <strong>Selected Route:</strong> {targetRoute?.route_id} ({analysisResult?.origin} → {analysisResult?.destination})
                       </div>
                       <div>
-                        <strong>Cargo & Freight:</strong> {contCount} TEU • ${Number(totalFreight).toLocaleString()} USD
+                        <strong>Cargo & Freight:</strong> {contCount} TEU • ${Number(totalFreight).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD
                       </div>
                     </div>
                   );

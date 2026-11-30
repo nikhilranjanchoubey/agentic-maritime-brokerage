@@ -113,6 +113,12 @@ export default function ShipmentBookingModal({
       return;
     }
 
+    const quoteTotal = routeData?.quotation?.total_quotation_usd ?? routeData?.total_quotation_usd;
+    if (quoteTotal === undefined || quoteTotal === null) {
+      setError('Cannot submit booking: Complete commercial quotation is required. Unadjusted base freight cannot be booked.');
+      return;
+    }
+
     setLoading(true);
     try {
       const payload = {
@@ -130,7 +136,7 @@ export default function ShipmentBookingModal({
         transit_days: parseInt(routeData?.transit_days, 10) || 0,
         distance_nm: parseInt(routeData?.distance_nm, 10) || 0,
         transshipments: parseInt(routeData?.transshipments, 10) || 0,
-        freight_usd: parseFloat(routeData?.base_freight_usd || 0.0) * (parseInt(containers, 10) || 1),
+        freight_usd: parseFloat(quoteTotal),
         intermediate_port: routeData?.intermediate_port || '',
       };
 
@@ -204,14 +210,22 @@ export default function ShipmentBookingModal({
                 {error && <div className="alert-banner alert-danger">{error}</div>}
 
                 {/* Top Route Summary Banner */}
-                <div className="booking-summary-banner">
-                  <div>
-                    <strong>Selected Route:</strong> {routeData?.route_id || 'R501'} ({routeData?.origin} → {routeData?.destination})
-                  </div>
-                  <div>
-                    <strong>Cargo & Freight:</strong> {containers} TEU • ${Number((routeData?.base_freight_usd || 0) * (parseInt(containers, 10) || 1)).toLocaleString()} USD
-                  </div>
-                </div>
+                {(() => {
+                  const contCount = parseInt(containers, 10) || 1;
+                  const totalFreight = routeData?.quotation?.total_quotation_usd
+                    ?? routeData?.total_quotation_usd
+                    ?? ((routeData?.base_freight_usd || 0) * contCount);
+                  return (
+                    <div className="booking-summary-banner">
+                      <div>
+                        <strong>Selected Route:</strong> {routeData?.route_id || 'R501'} ({routeData?.origin} → {routeData?.destination})
+                      </div>
+                      <div>
+                        <strong>Cargo & Freight:</strong> {contCount} TEU • ${Number(totalFreight).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Row 1: Cargo Description (full width) */}
                 <div className="form-group">

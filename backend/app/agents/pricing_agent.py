@@ -1,17 +1,42 @@
 import pandas as pd
+import os
 from pathlib import Path
 
 
 class PricingAgent:
 
-    def __init__(self):
-        data_path = (
-            Path(__file__).resolve().parent.parent
-            / "data"
-            / "pricing.csv"
-        )
+    def __init__(self, project_root="."):
+        possible_paths = [
+            os.path.join(project_root, "app", "data", "pricing.csv"),
+            os.path.join(os.path.dirname(__file__), "..", "data", "pricing.csv"),
+            os.path.join("backend", "app", "data", "pricing.csv"),
+            os.path.join(".", "app", "data", "pricing.csv"),
+        ]
 
-        self.pricing = pd.read_csv(data_path)
+        self.dataset_path = None
+        for p in possible_paths:
+            if os.path.exists(p):
+                self.dataset_path = os.path.abspath(p)
+                break
+
+        if not self.dataset_path:
+            self.dataset_path = os.path.abspath(
+                Path(__file__).resolve().parent.parent / "data" / "pricing.csv"
+            )
+
+        self.reload_pricing()
+
+    def reload_pricing(self):
+        """Reload pricing dataset from disk with clean string formatting."""
+        if os.path.exists(self.dataset_path):
+            self.pricing = pd.read_csv(self.dataset_path)
+            if "route_id" in self.pricing.columns:
+                self.pricing["route_id"] = self.pricing["route_id"].astype(str).str.strip()
+        else:
+            self.pricing = pd.DataFrame(columns=[
+                "route_id", "fuel_surcharge_usd", "port_charge_usd",
+                "risk_surcharge_usd", "demand_factor", "target_margin_percent"
+            ])
 
     def calculate_cost(self, route_id, base_freight):
 
@@ -58,6 +83,8 @@ class PricingAgent:
             operating_cost * demand_factor
         )
 
+        demand_adjustment = round(demand_adjusted_cost - operating_cost, 2)
+
         return {
             "status": "success",
             "route_id": route_id,
@@ -66,6 +93,7 @@ class PricingAgent:
             "port_charge_usd": port_charge,
             "risk_surcharge_usd": risk_surcharge,
             "demand_factor": demand_factor,
+            "demand_adjustment_usd": demand_adjustment,
             "operating_cost_usd": round(
                 operating_cost, 2
             ),

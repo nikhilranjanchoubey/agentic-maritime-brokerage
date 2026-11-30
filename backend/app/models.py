@@ -70,6 +70,23 @@ class RouteRecordUpdate(BaseModel):
     base_freight_usd: Optional[float] = None
 
 
+class PricingRecordCreate(BaseModel):
+    route_id: str
+    fuel_surcharge_usd: float = Field(ge=0)
+    port_charge_usd: float = Field(ge=0)
+    risk_surcharge_usd: float = Field(ge=0)
+    demand_factor: float = Field(gt=0, default=1.0)
+    target_margin_percent: float = Field(ge=0, lt=100, default=10.0)
+
+
+class PricingRecordUpdate(BaseModel):
+    fuel_surcharge_usd: Optional[float] = None
+    port_charge_usd: Optional[float] = None
+    risk_surcharge_usd: Optional[float] = None
+    demand_factor: Optional[float] = None
+    target_margin_percent: Optional[float] = None
+
+
 class UserProfileUpdateRequest(BaseModel):
     full_name: str
     company: Optional[str] = ""

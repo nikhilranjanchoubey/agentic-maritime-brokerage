@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Route, Calculator } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
   fetchAdminStats,
@@ -9,6 +10,10 @@ import {
   addAdminRoute,
   updateAdminRoute,
   deleteAdminRoute,
+  fetchAdminPricing,
+  addAdminPricing,
+  updateAdminPricing,
+  deleteAdminPricing,
   fetchAdminShipments,
   fetchPendingAdminShipments,
   approveAdminShipment,
@@ -108,14 +113,41 @@ export default function AdminDashboard({ onBackToHome }) {
     route_id: '',
     origin: '',
     destination: '',
-    distance_nm: 2500,
-    transit_days: 10,
-    transshipments: 0,
+    distance_nm: '',
+    transit_days: '',
+    transshipments: '',
     route_type: 'Standard',
-    base_freight_usd: 1500,
+    base_freight_usd: '',
   });
   const [routeModalLoading, setRouteModalLoading] = useState(false);
   const [routeModalError, setRouteModalError] = useState('');
+
+  // Route & Pricing Management Sub-Tab: 'routes' | 'pricing'
+  const [routePricingSubTab, setRoutePricingSubTab] = useState('routes');
+
+  // Pricing Management State (pricing.csv)
+  const [pricingList, setPricingList] = useState([]);
+  const [pricingLoading, setPricingLoading] = useState(false);
+  const [pricingTotal, setPricingTotal] = useState(0);
+  const [pricingTotalPages, setPricingTotalPages] = useState(1);
+  const [pricingPage, setPricingPage] = useState(1);
+  const [pricingSearch, setPricingSearch] = useState('');
+  const [pricingSuccess, setPricingSuccess] = useState('');
+  const [pricingError, setPricingError] = useState('');
+
+  // Add / Edit Pricing Modal State
+  const [showPricingModal, setShowPricingModal] = useState(false);
+  const [editingPricingId, setEditingPricingId] = useState(null);
+  const [pricingForm, setPricingForm] = useState({
+    route_id: '',
+    fuel_surcharge_usd: '',
+    port_charge_usd: '',
+    risk_surcharge_usd: '',
+    demand_factor: '',
+    target_margin_percent: '',
+  });
+  const [pricingModalLoading, setPricingModalLoading] = useState(false);
+  const [pricingModalError, setPricingModalError] = useState('');
 
   // Registered Shippers State
   const [shippers, setShippers] = useState([]);
@@ -133,6 +165,8 @@ export default function AdminDashboard({ onBackToHome }) {
     setActionError('');
     setShipmentSuccess('');
     setRouteSuccess('');
+    setPricingSuccess('');
+    setPricingError('');
     setShipperSuccess('');
     setShipperError('');
   }, [activeTab, currentAdmin]);
@@ -158,6 +192,20 @@ export default function AdminDashboard({ onBackToHome }) {
       return () => clearTimeout(t);
     }
   }, [routeSuccess]);
+
+  useEffect(() => {
+    if (pricingSuccess) {
+      const t = setTimeout(() => setPricingSuccess(''), 3500);
+      return () => clearTimeout(t);
+    }
+  }, [pricingSuccess]);
+
+  useEffect(() => {
+    if (pricingError) {
+      const t = setTimeout(() => setPricingError(''), 4500);
+      return () => clearTimeout(t);
+    }
+  }, [pricingError]);
 
   useEffect(() => {
     if (shipperSuccess) {
@@ -186,6 +234,8 @@ export default function AdminDashboard({ onBackToHome }) {
     setActionError('');
     setShipmentSuccess('');
     setRouteSuccess('');
+    setPricingSuccess('');
+    setPricingError('');
     setShipperSuccess('');
     setShipperError('');
   }, [activeTab, currentAdmin]);
@@ -211,6 +261,20 @@ export default function AdminDashboard({ onBackToHome }) {
       return () => clearTimeout(t);
     }
   }, [routeSuccess]);
+
+  useEffect(() => {
+    if (pricingSuccess) {
+      const t = setTimeout(() => setPricingSuccess(''), 3500);
+      return () => clearTimeout(t);
+    }
+  }, [pricingSuccess]);
+
+  useEffect(() => {
+    if (pricingError) {
+      const t = setTimeout(() => setPricingError(''), 4500);
+      return () => clearTimeout(t);
+    }
+  }, [pricingError]);
 
   useEffect(() => {
     if (shipperSuccess) {
@@ -279,23 +343,54 @@ export default function AdminDashboard({ onBackToHome }) {
   };
 
   // Load Routes
-  const loadRoutes = async () => {
+  const loadRoutes = async (pageOverride = null, searchOverride = null, filterOverride = null) => {
     setRoutesLoading(true);
     setRouteSuccess('');
+    const targetPage = pageOverride !== null ? pageOverride : routesPage;
+    const targetSearch = searchOverride !== null ? searchOverride : routeSearch;
+    const targetFilter = filterOverride !== null ? filterOverride : routeTypeFilter;
     try {
       const data = await fetchAdminRoutes({
-        page: routesPage,
+        page: targetPage,
         limit: 15,
-        search: routeSearch,
-        route_type: routeTypeFilter,
+        search: targetSearch,
+        route_type: targetFilter,
       });
       setRoutes(data.routes || []);
       setRoutesTotal(data.total_records || 0);
       setRoutesTotalPages(data.total_pages || 1);
+      if (pageOverride !== null) {
+        setRoutesPage(targetPage);
+      }
     } catch (err) {
       console.error('Failed to load routes dataset:', err);
     } finally {
       setRoutesLoading(false);
+    }
+  };
+
+  // Load Pricing
+  const loadPricing = async (pageOverride = null, searchOverride = null) => {
+    setPricingLoading(true);
+    setPricingError('');
+    const targetPage = pageOverride !== null ? pageOverride : pricingPage;
+    const targetSearch = searchOverride !== null ? searchOverride : pricingSearch;
+    try {
+      const data = await fetchAdminPricing({
+        page: targetPage,
+        limit: 15,
+        search: targetSearch,
+      });
+      setPricingList(data.pricing || []);
+      setPricingTotal(data.total_records || 0);
+      setPricingTotalPages(data.total_pages || 1);
+      if (pageOverride !== null) {
+        setPricingPage(targetPage);
+      }
+    } catch (err) {
+      setPricingError(err.message || 'Failed to load pricing dataset.');
+    } finally {
+      setPricingLoading(false);
     }
   };
 
@@ -321,10 +416,21 @@ export default function AdminDashboard({ onBackToHome }) {
       loadShipments();
     } else if (activeTab === 'routes') {
       loadRoutes();
+      loadPricing();
     } else if (activeTab === 'shippers') {
       loadShippers();
     }
   }, [activeTab]);
+
+  useEffect(() => {
+    if (activeTab === 'routes') {
+      if (routePricingSubTab === 'routes') {
+        loadRoutes();
+      } else {
+        loadPricing();
+      }
+    }
+  }, [routePricingSubTab]);
 
   useEffect(() => {
     if (activeTab === 'shipments') {
@@ -500,11 +606,11 @@ export default function AdminDashboard({ onBackToHome }) {
       route_id: `R${String(routesTotal + 1).padStart(3, '0')}`,
       origin: '',
       destination: '',
-      distance_nm: 2500,
-      transit_days: 10,
-      transshipments: 0,
+      distance_nm: '',
+      transit_days: '',
+      transshipments: '',
       route_type: 'Standard',
-      base_freight_usd: 1500,
+      base_freight_usd: '',
     });
     setRouteModalError('');
     setShowRouteModal(true);
@@ -583,6 +689,88 @@ export default function AdminDashboard({ onBackToHome }) {
     }
   };
 
+  // Pricing Handlers (pricing.csv)
+  const handleOpenAddPricing = () => {
+    setEditingPricingId(null);
+    setPricingForm({
+      route_id: '',
+      fuel_surcharge_usd: '',
+      port_charge_usd: '',
+      risk_surcharge_usd: '',
+      demand_factor: '',
+      target_margin_percent: '',
+    });
+    setPricingModalError('');
+    setShowPricingModal(true);
+  };
+
+  const handleOpenEditPricing = (record) => {
+    setEditingPricingId(record.route_id);
+    setPricingForm({
+      route_id: record.route_id,
+      fuel_surcharge_usd: record.fuel_surcharge_usd,
+      port_charge_usd: record.port_charge_usd,
+      risk_surcharge_usd: record.risk_surcharge_usd,
+      demand_factor: record.demand_factor,
+      target_margin_percent: record.target_margin_percent,
+    });
+    setPricingModalError('');
+    setShowPricingModal(true);
+  };
+
+  const handleSavePricing = async (e) => {
+    e.preventDefault();
+    setPricingModalError('');
+    if (!pricingForm.route_id || !pricingForm.route_id.trim()) {
+      setPricingModalError('Route ID is required.');
+      return;
+    }
+    setPricingModalLoading(true);
+    try {
+      if (editingPricingId) {
+        await updateAdminPricing(editingPricingId, {
+          fuel_surcharge_usd: parseFloat(pricingForm.fuel_surcharge_usd),
+          port_charge_usd: parseFloat(pricingForm.port_charge_usd),
+          risk_surcharge_usd: parseFloat(pricingForm.risk_surcharge_usd),
+          demand_factor: parseFloat(pricingForm.demand_factor),
+          target_margin_percent: parseFloat(pricingForm.target_margin_percent),
+        });
+        setPricingSuccess(`Pricing record for Route ${editingPricingId} updated successfully.`);
+      } else {
+        await addAdminPricing({
+          route_id: pricingForm.route_id.trim().toUpperCase(),
+          fuel_surcharge_usd: parseFloat(pricingForm.fuel_surcharge_usd),
+          port_charge_usd: parseFloat(pricingForm.port_charge_usd),
+          risk_surcharge_usd: parseFloat(pricingForm.risk_surcharge_usd),
+          demand_factor: parseFloat(pricingForm.demand_factor),
+          target_margin_percent: parseFloat(pricingForm.target_margin_percent),
+        });
+        setPricingSuccess(`Pricing record for Route ${pricingForm.route_id.trim().toUpperCase()} added successfully.`);
+      }
+      setShowPricingModal(false);
+      loadPricing();
+    } catch (err) {
+      setPricingModalError(err.message || 'Failed to save pricing record.');
+    } finally {
+      setPricingModalLoading(false);
+    }
+  };
+
+  const handleDeletePricing = async (routeId) => {
+    if (!window.confirm(`Are you sure you want to delete pricing for route ${routeId} from the dataset?`)) {
+      return;
+    }
+    setPricingError('');
+    setPricingSuccess('');
+    try {
+      await deleteAdminPricing(routeId);
+      setPricingSuccess(`Pricing record for route ${routeId} deleted successfully.`);
+      loadPricing();
+    } catch (err) {
+      alert(`Error deleting pricing: ${err.message}`);
+    }
+  };
+
   // Toggle Shipper Status
   const handleToggleShipperStatus = async (userId, userName, currentStatus) => {
     const isActivating = currentStatus && currentStatus.toLowerCase() !== 'active';
@@ -651,7 +839,7 @@ export default function AdminDashboard({ onBackToHome }) {
             className={`admin-nav-btn ${activeTab === 'routes' ? 'active' : ''}`}
             onClick={() => setActiveTab('routes')}
           >
-            Routes Management
+            Route & Pricing Management
           </button>
           <button
             type="button"
@@ -722,6 +910,32 @@ export default function AdminDashboard({ onBackToHome }) {
               type="button"
               className="alert-dismiss-btn"
               onClick={() => setRouteSuccess('')}
+              title="Dismiss notification"
+            >
+              ×
+            </button>
+          </div>
+        )}
+        {pricingSuccess && (
+          <div className="alert-banner alert-success alert-dismissible">
+            <span>{pricingSuccess}</span>
+            <button
+              type="button"
+              className="alert-dismiss-btn"
+              onClick={() => setPricingSuccess('')}
+              title="Dismiss notification"
+            >
+              ×
+            </button>
+          </div>
+        )}
+        {pricingError && (
+          <div className="alert-banner alert-danger alert-dismissible">
+            <span>{pricingError}</span>
+            <button
+              type="button"
+              className="alert-dismiss-btn"
+              onClick={() => setPricingError('')}
               title="Dismiss notification"
             >
               ×
@@ -1118,150 +1332,344 @@ export default function AdminDashboard({ onBackToHome }) {
         )}
 
         {/* =========================================================================
-            SECTION 3.3: ROUTES MANAGEMENT
+            SECTION 3.3: ROUTE & PRICING MANAGEMENT
         ========================================================================= */}
         {activeTab === 'routes' && (
           <div className="admin-section">
             <div className="section-header-block">
               <div className="header-flex">
                 <div>
-                  <h2>Routes Management</h2>
+                  <h2>Route & Pricing Management</h2>
                   <p className="section-desc">
-                    Active shipping corridor dataset.
+                    Comprehensive dataset governance for active shipping corridors and commercial freight pricing parameters.
                   </p>
                 </div>
-                <button type="button" className="btn-primary" onClick={handleOpenAddRoute}>
-                  + Add New Route
-                </button>
               </div>
             </div>
 
-            {/* Filter / Search Bar */}
-            <div className="filter-bar-card">
-              <div className="filter-search-box">
-                <input
-                  type="text"
-                  className="input-field"
-                  placeholder="Search Port or Route ID..."
-                  value={routeSearch}
-                  onChange={(e) => {
-                    setRouteSearch(e.target.value);
-                    setRoutesPage(1);
-                  }}
-                  onKeyDown={(e) => e.key === 'Enter' && loadRoutes()}
-                />
-                <select
-                  className="input-field"
-                  value={routeTypeFilter}
-                  onChange={(e) => {
-                    setRouteTypeFilter(e.target.value);
-                    setRoutesPage(1);
-                  }}
-                >
-                  <option value="All">All Route Types</option>
-                  <option value="Standard">Standard</option>
-                  <option value="Alternative">Alternative</option>
-                  <option value="Direct">Direct</option>
-                </select>
-                <button type="button" className="btn-primary btn-sm" onClick={loadRoutes}>
-                  Filter
-                </button>
-              </div>
+            {/* Dataset Sub-Tab Switcher */}
+            <div className="dataset-switcher-bar">
+              <button
+                type="button"
+                className={`dataset-tab-btn ${routePricingSubTab === 'routes' ? 'active' : ''}`}
+                onClick={() => setRoutePricingSubTab('routes')}
+              >
+                <Route size={16} />
+                <span>Shipping Corridors</span>
+                <span className="dataset-count-badge">{routesTotal || 0}</span>
+              </button>
+              <button
+                type="button"
+                className={`dataset-tab-btn ${routePricingSubTab === 'pricing' ? 'active' : ''}`}
+                onClick={() => setRoutePricingSubTab('pricing')}
+              >
+                <Calculator size={16} />
+                <span>Pricing Surcharges & Margins</span>
+                <span className="dataset-count-badge">{pricingTotal || 0}</span>
+              </button>
             </div>
 
-            {/* Routes Table */}
-            <div className="card-box mt-3">
-              {routesLoading ? (
-                <div className="loading-state">Loading active route dataset...</div>
-              ) : routes.length === 0 ? (
-                <div className="empty-state-notice">No routes found matching search query.</div>
-              ) : (
-                <>
-                  <div className="table-responsive">
-                    <table className="clean-table">
-                      <thead>
-                        <tr>
-                          <th>Route ID</th>
-                          <th>Origin Port</th>
-                          <th>Destination Port</th>
-                          <th>Distance (NM)</th>
-                          <th>Transit Days</th>
-                          <th>Transshipments</th>
-                          <th>Route Type</th>
-                          <th>Base Freight (USD)</th>
-                          <th>Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {routes.map((r) => (
-                          <tr key={r.route_id}>
-                            <td className="font-mono font-bold text-navy">{r.route_id}</td>
-                            <td><strong>{r.origin}</strong></td>
-                            <td><strong>{r.destination}</strong></td>
-                            <td>{Number(r.distance_nm).toLocaleString()} NM</td>
-                            <td>{r.transit_days} Days</td>
-                            <td>{r.transshipments}</td>
-                            <td>
-                              <span className="route-type-tag">{r.route_type}</span>
-                            </td>
-                            <td><strong>${Number(r.base_freight_usd).toLocaleString()}</strong></td>
-                            <td>
-                              <div className="btn-group-row">
-                                <button
-                                  type="button"
-                                  className="btn-secondary btn-xs"
-                                  onClick={() => handleOpenEditRoute(r)}
-                                >
-                                  Edit
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn-danger btn-xs"
-                                  onClick={() => handleDeleteRoute(r.route_id)}
-                                >
-                                  Delete
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+            {/* SUB-TAB 1: ROUTES MANAGEMENT */}
+            {routePricingSubTab === 'routes' && (
+              <>
+                <div className="card-box-header mb-3">
+                  <div>
+                    <h3 className="card-box-title">Shipping Routes Dataset</h3>
+                    <p className="card-box-subtitle">Physical transit corridors, nautical distance, port transshipments, and base ocean freight.</p>
                   </div>
+                  <button type="button" className="btn-primary" onClick={handleOpenAddRoute}>
+                    + Add New Route
+                  </button>
+                </div>
 
-                  {/* Pagination */}
-                  <div className="pagination-bar">
-                    <span className="text-muted text-sm">
-                      Showing page {routesPage} of {routesTotalPages} ({routesTotal} total routes)
-                    </span>
-                    <div className="pagination-buttons">
+                {/* Filter / Search Bar */}
+                <div className="filter-bar-card">
+                  <div className="filter-search-box">
+                    <input
+                      type="text"
+                      className="input-field"
+                      placeholder="Search Port or Route ID..."
+                      value={routeSearch}
+                      onChange={(e) => {
+                        setRouteSearch(e.target.value);
+                      }}
+                      onKeyDown={(e) => e.key === 'Enter' && loadRoutes(1, routeSearch, routeTypeFilter)}
+                    />
+                    <select
+                      className="input-field"
+                      value={routeTypeFilter}
+                      onChange={(e) => {
+                        setRouteTypeFilter(e.target.value);
+                        loadRoutes(1, routeSearch, e.target.value);
+                      }}
+                    >
+                      <option value="All">All Route Types</option>
+                      <option value="Standard">Standard</option>
+                      <option value="Alternative">Alternative</option>
+                      <option value="Direct">Direct</option>
+                    </select>
+                    <button
+                      type="button"
+                      className="btn-primary btn-sm"
+                      onClick={() => loadRoutes(1, routeSearch, routeTypeFilter)}
+                    >
+                      Filter
+                    </button>
+                    {(routeSearch || routeTypeFilter !== 'All') && (
                       <button
                         type="button"
-                        className="btn-secondary btn-xs"
-                        disabled={routesPage <= 1}
+                        className="btn-secondary btn-sm"
                         onClick={() => {
-                          setRoutesPage((p) => Math.max(1, p - 1));
-                          loadRoutes();
+                          setRouteSearch('');
+                          setRouteTypeFilter('All');
+                          loadRoutes(1, '', 'All');
                         }}
                       >
-                        Previous
+                        Reset
                       </button>
-                      <button
-                        type="button"
-                        className="btn-secondary btn-xs"
-                        disabled={routesPage >= routesTotalPages}
-                        onClick={() => {
-                          setRoutesPage((p) => Math.min(routesTotalPages, p + 1));
-                          loadRoutes();
-                        }}
-                      >
-                        Next
-                      </button>
-                    </div>
+                    )}
                   </div>
-                </>
-              )}
-            </div>
+                </div>
+
+                {/* Routes Table */}
+                <div className="card-box mt-3">
+                  {routesLoading ? (
+                    <div className="loading-state">Loading active route dataset...</div>
+                  ) : routes.length === 0 ? (
+                    <div className="empty-state-notice">No routes found matching search query.</div>
+                  ) : (
+                    <>
+                      <div className="table-responsive">
+                        <table className="clean-table">
+                          <thead>
+                            <tr>
+                              <th>Route ID</th>
+                              <th>Origin Port</th>
+                              <th>Destination Port</th>
+                              <th>Distance (NM)</th>
+                              <th>Transit Days</th>
+                              <th>Transshipments</th>
+                              <th>Route Type</th>
+                              <th>Base Freight (USD)</th>
+                              <th>Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {routes.map((r) => (
+                              <tr key={r.route_id}>
+                                <td className="font-mono font-bold text-navy">{r.route_id}</td>
+                                <td><strong>{r.origin}</strong></td>
+                                <td><strong>{r.destination}</strong></td>
+                                <td>{Number(r.distance_nm).toLocaleString()} NM</td>
+                                <td>{r.transit_days} Days</td>
+                                <td>{r.transshipments}</td>
+                                <td>
+                                  <span className="route-type-tag">{r.route_type}</span>
+                                </td>
+                                <td><strong>${Number(r.base_freight_usd).toLocaleString()}</strong></td>
+                                <td>
+                                  <div className="btn-group-row">
+                                    <button
+                                      type="button"
+                                      className="btn-secondary btn-xs"
+                                      onClick={() => handleOpenEditRoute(r)}
+                                    >
+                                      Edit
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn-danger btn-xs"
+                                      onClick={() => handleDeleteRoute(r.route_id)}
+                                    >
+                                      Delete
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {/* Pagination */}
+                      <div className="pagination-bar">
+                        <span className="text-muted text-sm">
+                          Showing page {routesPage} of {routesTotalPages} ({routesTotal} total routes)
+                        </span>
+                        <div className="pagination-buttons">
+                          <button
+                            type="button"
+                            className="btn-secondary btn-xs"
+                            disabled={routesPage <= 1}
+                            onClick={() => {
+                              const prev = Math.max(1, routesPage - 1);
+                              loadRoutes(prev);
+                            }}
+                          >
+                            Previous
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-secondary btn-xs"
+                            disabled={routesPage >= routesTotalPages}
+                            onClick={() => {
+                              const next = Math.min(routesTotalPages, routesPage + 1);
+                              loadRoutes(next);
+                            }}
+                          >
+                            Next
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </>
+            )}
+
+            {/* SUB-TAB 2: PRICING MANAGEMENT */}
+            {routePricingSubTab === 'pricing' && (
+              <>
+                <div className="card-box-header mb-3">
+                  <div>
+                    <h3 className="card-box-title">Pricing Surcharges & Margins Dataset</h3>
+                    <p className="card-box-subtitle">Bunker fuel surcharges, terminal port handling fees, corridor security risk surcharges, market demand factors, and target margin percentages.</p>
+                  </div>
+                  <button type="button" className="btn-primary" onClick={handleOpenAddPricing}>
+                    + Add Pricing Record
+                  </button>
+                </div>
+
+                {/* Filter / Search Bar */}
+                <div className="filter-bar-card">
+                  <div className="filter-search-box">
+                    <input
+                      type="text"
+                      className="input-field"
+                      placeholder="Search Route ID (e.g. R001, R501)..."
+                      value={pricingSearch}
+                      onChange={(e) => {
+                        setPricingSearch(e.target.value);
+                      }}
+                      onKeyDown={(e) => e.key === 'Enter' && loadPricing(1, pricingSearch)}
+                    />
+                    <button
+                      type="button"
+                      className="btn-primary btn-sm"
+                      onClick={() => loadPricing(1, pricingSearch)}
+                    >
+                      Search
+                    </button>
+                    {pricingSearch && (
+                      <button
+                        type="button"
+                        className="btn-secondary btn-sm"
+                        onClick={() => {
+                          setPricingSearch('');
+                          loadPricing(1, '');
+                        }}
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Pricing Table */}
+                <div className="card-box mt-3">
+                  {pricingLoading ? (
+                    <div className="loading-state">Loading pricing dataset...</div>
+                  ) : pricingList.length === 0 ? (
+                    <div className="empty-state-notice">No pricing records found matching search query.</div>
+                  ) : (
+                    <>
+                      <div className="table-responsive">
+                        <table className="clean-table">
+                          <thead>
+                            <tr>
+                              <th>Route ID</th>
+                              <th>Fuel Surcharge</th>
+                              <th>Port Charges</th>
+                              <th>Risk Surcharge</th>
+                              <th>Demand Factor</th>
+                              <th>Target Margin</th>
+                              <th>Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {pricingList.map((p) => (
+                              <tr key={p.route_id}>
+                                <td className="font-mono font-bold text-navy">{p.route_id}</td>
+                                <td><strong>${Number(p.fuel_surcharge_usd).toFixed(2)}</strong></td>
+                                <td><strong>${Number(p.port_charge_usd).toFixed(2)}</strong></td>
+                                <td><strong>${Number(p.risk_surcharge_usd).toFixed(2)}</strong></td>
+                                <td>
+                                  <span className="demand-factor-plain">
+                                    {Number(p.demand_factor).toFixed(2)}x
+                                  </span>
+                                </td>
+                                <td>
+                                  <strong className="text-navy">{Number(p.target_margin_percent).toFixed(1)}%</strong>
+                                </td>
+                                <td>
+                                  <div className="btn-group-row">
+                                    <button
+                                      type="button"
+                                      className="btn-secondary btn-xs"
+                                      onClick={() => handleOpenEditPricing(p)}
+                                    >
+                                      Edit
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn-danger btn-xs"
+                                      onClick={() => handleDeletePricing(p.route_id)}
+                                    >
+                                      Delete
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {/* Pagination */}
+                      <div className="pagination-bar">
+                        <span className="text-muted text-sm">
+                          Showing page {pricingPage} of {pricingTotalPages} ({pricingTotal} total pricing records)
+                        </span>
+                        <div className="pagination-buttons">
+                          <button
+                            type="button"
+                            className="btn-secondary btn-xs"
+                            disabled={pricingPage <= 1}
+                            onClick={() => {
+                              const prev = Math.max(1, pricingPage - 1);
+                              loadPricing(prev);
+                            }}
+                          >
+                            Previous
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-secondary btn-xs"
+                            disabled={pricingPage >= pricingTotalPages}
+                            onClick={() => {
+                              const next = Math.min(pricingTotalPages, pricingPage + 1);
+                              loadPricing(next);
+                            }}
+                          >
+                            Next
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </>
+            )}
           </div>
         )}
 
@@ -1384,6 +1792,7 @@ export default function AdminDashboard({ onBackToHome }) {
                   <input
                     type="text"
                     className="input-field"
+                    placeholder="e.g. Shanghai"
                     value={routeForm.origin}
                     onChange={(e) => setRouteForm({ ...routeForm, origin: e.target.value })}
                     required
@@ -1394,6 +1803,7 @@ export default function AdminDashboard({ onBackToHome }) {
                   <input
                     type="text"
                     className="input-field"
+                    placeholder="e.g. Rotterdam"
                     value={routeForm.destination}
                     onChange={(e) => setRouteForm({ ...routeForm, destination: e.target.value })}
                     required
@@ -1408,6 +1818,7 @@ export default function AdminDashboard({ onBackToHome }) {
                     type="number"
                     min="1"
                     className="input-field"
+                    placeholder="e.g. 2500"
                     value={routeForm.distance_nm}
                     onChange={(e) => setRouteForm({ ...routeForm, distance_nm: e.target.value })}
                     required
@@ -1419,6 +1830,7 @@ export default function AdminDashboard({ onBackToHome }) {
                     type="number"
                     min="1"
                     className="input-field"
+                    placeholder="e.g. 10"
                     value={routeForm.transit_days}
                     onChange={(e) => setRouteForm({ ...routeForm, transit_days: e.target.value })}
                     required
@@ -1433,6 +1845,7 @@ export default function AdminDashboard({ onBackToHome }) {
                     type="number"
                     min="0"
                     className="input-field"
+                    placeholder="e.g. 0"
                     value={routeForm.transshipments}
                     onChange={(e) => setRouteForm({ ...routeForm, transshipments: e.target.value })}
                     required
@@ -1457,6 +1870,7 @@ export default function AdminDashboard({ onBackToHome }) {
                     min="1"
                     step="0.01"
                     className="input-field"
+                    placeholder="e.g. 1500.00"
                     value={routeForm.base_freight_usd}
                     onChange={(e) => setRouteForm({ ...routeForm, base_freight_usd: e.target.value })}
                     required
@@ -1474,6 +1888,128 @@ export default function AdminDashboard({ onBackToHome }) {
                 </button>
                 <button type="submit" className="btn-primary" disabled={routeModalLoading}>
                   {routeModalLoading ? 'Saving...' : editingRouteId ? 'Update Route' : 'Save Route'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          MODAL: ADD / EDIT PRICING RECORD (pricing.csv)
+      ========================================================================= */}
+      {showPricingModal && (
+        <div className="modal-backdrop">
+          <div className="modal-dialog">
+            <div className="modal-header">
+              <h3>{editingPricingId ? `Edit Pricing: ${editingPricingId}` : 'Add New Pricing Record'}</h3>
+              <button type="button" className="modal-close-btn" onClick={() => setShowPricingModal(false)}>
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleSavePricing} className="modal-body">
+              {pricingModalError && <div className="alert-banner alert-danger">{pricingModalError}</div>}
+
+              <div className="form-group">
+                <label>Route ID *</label>
+                <input
+                  type="text"
+                  className="input-field font-mono"
+                  placeholder="e.g. R501"
+                  disabled={!!editingPricingId}
+                  value={pricingForm.route_id}
+                  onChange={(e) => setPricingForm({ ...pricingForm, route_id: e.target.value })}
+                  required
+                />
+                {!editingPricingId && (
+                  <span className="field-hint text-xs text-muted">Enter the matching Route ID (e.g. R501)</span>
+                )}
+              </div>
+
+              <div className="form-row-2">
+                <div className="form-group">
+                  <label>Fuel Surcharge (USD) *</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    className="input-field"
+                    placeholder="e.g. 120.00"
+                    value={pricingForm.fuel_surcharge_usd}
+                    onChange={(e) => setPricingForm({ ...pricingForm, fuel_surcharge_usd: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Port Charges (USD) *</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    className="input-field"
+                    placeholder="e.g. 90.00"
+                    value={pricingForm.port_charge_usd}
+                    onChange={(e) => setPricingForm({ ...pricingForm, port_charge_usd: e.target.value })}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="form-row-2">
+                <div className="form-group">
+                  <label>Risk Surcharge (USD) *</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    className="input-field"
+                    placeholder="e.g. 60.00"
+                    value={pricingForm.risk_surcharge_usd}
+                    onChange={(e) => setPricingForm({ ...pricingForm, risk_surcharge_usd: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Demand Factor (Multiplier) *</label>
+                  <input
+                    type="number"
+                    min="0.1"
+                    max="5.0"
+                    step="0.01"
+                    className="input-field"
+                    placeholder="e.g. 1.05"
+                    value={pricingForm.demand_factor}
+                    onChange={(e) => setPricingForm({ ...pricingForm, demand_factor: e.target.value })}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label>Target Margin (%) *</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="99.9"
+                  step="0.1"
+                  className="input-field"
+                  placeholder="e.g. 8.6"
+                  value={pricingForm.target_margin_percent}
+                  onChange={(e) => setPricingForm({ ...pricingForm, target_margin_percent: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => setShowPricingModal(false)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn-primary" disabled={pricingModalLoading}>
+                  {pricingModalLoading ? 'Saving...' : editingPricingId ? 'Update Pricing' : 'Save Pricing'}
                 </button>
               </div>
             </form>
