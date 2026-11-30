@@ -176,7 +176,7 @@ export default function RouteResults({ resultState, onReset, onBookRoute }) {
                     +${Number(data.pricing?.commercial_service_charge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
                   <span className="surcharge-desc">
-                    Brokerage booking & administrative fee
+                    Booking & administrative fee
                   </span>
                 </div>
               </div>
