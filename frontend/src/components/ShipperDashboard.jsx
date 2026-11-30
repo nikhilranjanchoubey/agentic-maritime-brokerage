@@ -727,7 +727,6 @@ export default function ShipperDashboard({
                 <div className="quotation-breakdown-header">
                   <div className="quotation-breakdown-title">
                     <span>Itemized Surcharge Breakdown</span>
-                    <span className="agent-badge">Multi-Agent Quotation</span>
                   </div>
                 </div>
 
@@ -735,29 +734,29 @@ export default function ShipperDashboard({
                   <div className="surcharge-item">
                     <span className="surcharge-name">Base Ocean Freight</span>
                     <span className="surcharge-val">${Number(analysisResult.pricing.base_freight_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                    <span className="surcharge-desc">Standard line-haul rate per TEU</span>
+                    <span className="surcharge-desc">Standard shipping cost per TEU.</span>
                   </div>
 
                   <div className="surcharge-item">
                     <span className="surcharge-name">Fuel Surcharge</span>
                     <span className="surcharge-val">${Number(analysisResult.pricing.fuel_surcharge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                    <span className="surcharge-desc">Bunker fuel adjustment factor</span>
+                    <span className="surcharge-desc">Additional cost reflecting marine fuel expenses.</span>
                   </div>
 
                   <div className="surcharge-item">
                     <span className="surcharge-name">Port Handling Charges</span>
                     <span className="surcharge-val">${Number(analysisResult.pricing.port_charge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                    <span className="surcharge-desc">Terminal gate and handling fees</span>
+                    <span className="surcharge-desc">Fees for port handling and terminal operations.</span>
                   </div>
 
                   <div className="surcharge-item">
                     <span className="surcharge-name">Route Risk Surcharge</span>
                     <span className="surcharge-val">${Number(analysisResult.pricing.risk_surcharge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                    <span className="surcharge-desc">Corridor chokepoint security</span>
+                    <span className="surcharge-desc">Additional cost associated with route-related risks.</span>
                   </div>
 
                   <div className="surcharge-item surcharge-item-demand">
-                    <span className="surcharge-name">Demand Adjustment</span>
+                    <span className="surcharge-name">Market Demand Surcharge</span>
                     <span className="surcharge-val">
                       {(() => {
                         const demandAdj = Number(analysisResult.pricing?.demand_adjustment_usd ?? 0);
@@ -771,7 +770,7 @@ export default function ShipperDashboard({
                       })()}
                     </span>
                     <span className="surcharge-desc">
-                      Additional charge based on market demand.
+                      Price adjustment based on current corridor demand.
                     </span>
                   </div>
 
@@ -983,7 +982,7 @@ export default function ShipperDashboard({
                                     </span>
                                   </div>
                                   <div className="table-breakdown-item">
-                                    <span className="tb-label">Demand Adjustment</span>
+                                    <span className="tb-label">Market Demand Surcharge</span>
                                     <span className="tb-value">{formattedDemandAdj}</span>
                                   </div>
                                   <div className="table-breakdown-item">
