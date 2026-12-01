@@ -80,21 +80,19 @@ class QuotationService:
         selling_price_per_container = margin_result["selling_price_per_container_usd"]
         profit_per_container = margin_result["profit_per_container_usd"]
 
-        total_cost = round(cost_per_container * num_containers, 2)
+        total_operating_cost = round(
+            pricing_result["operating_cost_usd"] * num_containers, 2
+        )
+        total_demand_adjusted_cost = round(cost_per_container * num_containers, 2)
         total_selling_price = round(selling_price_per_container * num_containers, 2)
         total_profit = round(profit_per_container * num_containers, 2)
         demand_adjustment = round(cost_per_container - pricing_result["operating_cost_usd"], 2)
-        commercial_service_charge = round(
-            selling_price_per_container
-            - (
-                base_freight_usd
-                + pricing_result["fuel_surcharge_usd"]
-                + pricing_result["port_charge_usd"]
-                + pricing_result["risk_surcharge_usd"]
-                + demand_adjustment
-            ),
-            2,
-        )
+
+        # Directly use Margin Agent's profit per container as the internal margin amount
+        margin_amount_usd = profit_per_container
+        
+        # Combined customer-facing Commercial Service Charge = Market Demand Surcharge + Margin Amount
+        commercial_service_charge_usd = round(demand_adjustment + margin_amount_usd, 2)
 
         pricing_obj = {
             "route_id": route_id,
@@ -105,15 +103,18 @@ class QuotationService:
             "operating_cost_usd": pricing_result["operating_cost_usd"],
             "demand_factor": pricing_result["demand_factor"],
             "demand_adjustment_usd": demand_adjustment,
-            "commercial_service_charge_usd": commercial_service_charge,
+            "margin_amount_usd": margin_amount_usd,
+            "commercial_service_charge_usd": commercial_service_charge_usd,
             "demand_adjusted_cost_usd": cost_per_container,
-            "total_operating_cost_usd": total_cost,
+            "total_operating_cost_usd": total_operating_cost,
+            "total_demand_adjusted_cost_usd": total_demand_adjusted_cost,
         }
 
         margin_obj = {
             "target_margin_percent": margin_result["target_margin_percent"],
             "selling_price_per_container_usd": selling_price_per_container,
             "profit_per_container_usd": profit_per_container,
+            "margin_amount_usd": margin_amount_usd,
             "actual_margin_percent": margin_result["actual_margin_percent"],
             "total_selling_price_usd": total_selling_price,
             "total_profit_usd": total_profit,
@@ -147,19 +148,22 @@ class QuotationService:
                 )
                 if alt_margin.get("status") == "success":
                     alt_price_per_cont = alt_margin["selling_price_per_container_usd"]
-                    alt_total_price = round(alt_price_per_cont * num_containers, 2)
-                    alt_demand_adj = round(alt_cost - alt_pricing["operating_cost_usd"], 2)
-                    alt_service_charge = round(
-                        alt_price_per_cont
-                        - (
-                            alt_base
-                            + alt_pricing["fuel_surcharge_usd"]
-                            + alt_pricing["port_charge_usd"]
-                            + alt_pricing["risk_surcharge_usd"]
-                            + alt_demand_adj
-                        ),
-                        2,
+                    alt_profit_per_cont = alt_margin["profit_per_container_usd"]
+                    alt_total_operating_cost = round(
+                        alt_pricing["operating_cost_usd"] * num_containers, 2
                     )
+                    alt_total_demand_adjusted_cost = round(
+                        alt_cost * num_containers, 2
+                    )
+                    alt_total_price = round(alt_price_per_cont * num_containers, 2)
+                    alt_total_profit = round(alt_profit_per_cont * num_containers, 2)
+                    alt_demand_adj = round(alt_cost - alt_pricing["operating_cost_usd"], 2)
+
+                    # Directly use Margin Agent's profit per container as the internal margin amount
+                    alt_margin_amount = alt_profit_per_cont
+                    # Combined customer-facing Commercial Service Charge = Market Demand Surcharge + Margin Amount
+                    alt_service_charge = round(alt_demand_adj + alt_margin_amount, 2)
+
                     alt_dict["quotation"] = {
                         "price_per_container_usd": alt_price_per_cont,
                         "total_quotation_usd": alt_total_price,
@@ -173,17 +177,21 @@ class QuotationService:
                         "risk_surcharge_usd": alt_pricing["risk_surcharge_usd"],
                         "demand_factor": alt_pricing["demand_factor"],
                         "demand_adjustment_usd": alt_demand_adj,
+                        "margin_amount_usd": alt_margin_amount,
                         "commercial_service_charge_usd": alt_service_charge,
                         "operating_cost_usd": alt_pricing["operating_cost_usd"],
                         "demand_adjusted_cost_usd": alt_cost,
+                        "total_operating_cost_usd": alt_total_operating_cost,
+                        "total_demand_adjusted_cost_usd": alt_total_demand_adjusted_cost,
                     }
                     alt_dict["margin"] = {
                         "selling_price_per_container_usd": alt_price_per_cont,
                         "total_selling_price_usd": alt_total_price,
                         "target_margin_percent": alt_margin["target_margin_percent"],
                         "actual_margin_percent": alt_margin["actual_margin_percent"],
-                        "profit_per_container_usd": alt_margin["profit_per_container_usd"],
-                        "total_profit_usd": round(alt_margin["profit_per_container_usd"] * num_containers, 2)
+                        "profit_per_container_usd": alt_profit_per_cont,
+                        "margin_amount_usd": alt_margin_amount,
+                        "total_profit_usd": alt_total_profit
                     }
             quoted_alternatives.append(alt_dict)
 

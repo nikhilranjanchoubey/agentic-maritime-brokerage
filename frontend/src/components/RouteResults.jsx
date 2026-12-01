@@ -151,33 +151,12 @@ export default function RouteResults({ resultState, onReset, onBookRoute }) {
                   <span className="surcharge-val">${Number(data.pricing.risk_surcharge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   <span className="surcharge-desc">Additional cost associated with route-related risks.</span>
                 </div>
-                <div className="surcharge-item surcharge-item-demand">
-                  <span className="surcharge-name">Market Demand Surcharge</span>
-                  <span className="surcharge-val">
-                    {(() => {
-                      const demandAdj = Number(data.pricing?.demand_adjustment_usd ?? 0);
-                      if (demandAdj === 0) {
-                        return '$0.00';
-                      }
-                      if (demandAdj > 0) {
-                        return `+$${demandAdj.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-                      }
-                      return `-$${Math.abs(demandAdj).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-                    })()}
-                  </span>
-                  <span className="surcharge-desc">
-                    Price adjustment based on current corridor demand.
-                  </span>
-                </div>
-
                 <div className="surcharge-item">
                   <span className="surcharge-name">Commercial Service Charge</span>
                   <span className="surcharge-val">
                     +${Number(data.pricing?.commercial_service_charge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
-                  <span className="surcharge-desc">
-                    Booking & administrative fee
-                  </span>
+                  <span className="surcharge-desc">Platform service fee for seamless booking and freight coordination.</span>
                 </div>
               </div>
 
@@ -237,12 +216,6 @@ export default function RouteResults({ resultState, onReset, onBookRoute }) {
                   {alternatives.map((alt) => {
                     const isExpanded = expandedAltId === alt.route_id;
                     const altPricing = alt.pricing;
-                    const altDemandAdj = Number(altPricing?.demand_adjustment_usd ?? 0);
-                    const formattedAltDemandAdj = altDemandAdj === 0
-                      ? '$0.00'
-                      : (altDemandAdj > 0
-                          ? `+$${altDemandAdj.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                          : `-$${Math.abs(altDemandAdj).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 
                     return (
                       <React.Fragment key={alt.route_id}>
@@ -351,10 +324,6 @@ export default function RouteResults({ resultState, onReset, onBookRoute }) {
                                     <span className="tb-value">
                                       ${Number(altPricing?.risk_surcharge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                     </span>
-                                  </div>
-                                  <div className="table-breakdown-item">
-                                    <span className="tb-label">Market Demand Surcharge</span>
-                                    <span className="tb-value">{formattedAltDemandAdj}</span>
                                   </div>
                                   <div className="table-breakdown-item">
                                     <span className="tb-label">Commercial Service Charge</span>

@@ -755,33 +755,12 @@ export default function ShipperDashboard({
                     <span className="surcharge-desc">Additional cost associated with route-related risks.</span>
                   </div>
 
-                  <div className="surcharge-item surcharge-item-demand">
-                    <span className="surcharge-name">Market Demand Surcharge</span>
-                    <span className="surcharge-val">
-                      {(() => {
-                        const demandAdj = Number(analysisResult.pricing?.demand_adjustment_usd ?? 0);
-                        if (demandAdj === 0) {
-                          return '$0.00';
-                        }
-                        if (demandAdj > 0) {
-                          return `+$${demandAdj.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-                        }
-                        return `-$${Math.abs(demandAdj).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-                      })()}
-                    </span>
-                    <span className="surcharge-desc">
-                      Price adjustment based on current corridor demand.
-                    </span>
-                  </div>
-
                   <div className="surcharge-item">
                     <span className="surcharge-name">Commercial Service Charge</span>
                     <span className="surcharge-val">
                       +${Number(analysisResult.pricing?.commercial_service_charge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
-                    <span className="surcharge-desc">
-                      Booking & administrative fee
-                    </span>
+                    <span className="surcharge-desc">Platform service fee for seamless booking and freight coordination.</span>
                   </div>
                 </div>
 
@@ -817,20 +796,35 @@ export default function ShipperDashboard({
                 {user?.role === 'admin' && analysisResult.margin && analysisResult.pricing?.operating_cost_usd !== undefined && (
                   <div className="admin-economics-panel">
                     <div className="admin-economics-title">
-                      <span>🔒 Confidential Brokerage Economics (Admin Only)</span>
+                      <span>🔒 Confidential Brokerage Economics (Admin View)</span>
                     </div>
                     <div className="admin-economics-grid">
                       <div>
-                        <strong>Unit Operating Cost:</strong> ${Number(analysisResult.pricing.operating_cost_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        <strong>Operating Cost (per TEU):</strong> ${Number(analysisResult.pricing.operating_cost_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </div>
                       <div>
-                        <strong>Demand-Adjusted Cost:</strong> ${Number(analysisResult.pricing.demand_adjusted_cost_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        <strong>Total Operating Cost:</strong> ${Number(analysisResult.pricing.total_operating_cost_usd ?? analysisResult.pricing.operating_cost_usd ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </div>
                       <div>
-                        <strong>Target / Actual Margin:</strong> {analysisResult.margin.target_margin_percent}% / {analysisResult.margin.actual_margin_percent}%
+                        <strong>Demand-Adjusted Cost (per TEU):</strong> ${Number(analysisResult.pricing.demand_adjusted_cost_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </div>
                       <div>
-                        <strong>Gross Profit:</strong> ${Number(analysisResult.margin.total_profit_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        <strong>Market Demand Surcharge:</strong> {Number(analysisResult.pricing.demand_adjustment_usd || 0) >= 0 ? '+' : ''}${Number(analysisResult.pricing.demand_adjustment_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </div>
+                      <div>
+                        <strong>Target Margin Percentage:</strong> {Number(analysisResult.margin.target_margin_percent).toFixed(1)}%
+                      </div>
+                      <div>
+                        <strong>Actual Margin Percentage:</strong> {Number(analysisResult.margin.actual_margin_percent).toFixed(1)}%
+                      </div>
+                      <div>
+                        <strong>Profit per Container (Margin):</strong> ${Number(analysisResult.margin.profit_per_container_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </div>
+                      <div>
+                        <strong>Total Estimated Profit:</strong> ${Number(analysisResult.margin.total_profit_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </div>
+                      <div>
+                        <strong>Commercial Service Charge (Combined):</strong> ${Number(analysisResult.pricing.commercial_service_charge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </div>
                     </div>
                   </div>
@@ -873,12 +867,6 @@ export default function ShipperDashboard({
                   {comparisonList.map((r) => {
                     const isExpanded = expandedRouteId === r.route_id;
                     const rPricing = r.raw_route?.pricing;
-                    const rDemandAdj = Number(rPricing?.demand_adjustment_usd ?? 0);
-                    const formattedDemandAdj = rDemandAdj === 0
-                      ? '$0.00'
-                      : (rDemandAdj > 0
-                          ? `+$${rDemandAdj.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                          : `-$${Math.abs(rDemandAdj).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 
                     return (
                       <React.Fragment key={r.route_id}>
@@ -980,10 +968,6 @@ export default function ShipperDashboard({
                                     <span className="tb-value">
                                       ${Number(rPricing?.risk_surcharge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                     </span>
-                                  </div>
-                                  <div className="table-breakdown-item">
-                                    <span className="tb-label">Market Demand Surcharge</span>
-                                    <span className="tb-value">{formattedDemandAdj}</span>
                                   </div>
                                   <div className="table-breakdown-item">
                                     <span className="tb-label">Commercial Service Charge</span>
@@ -1303,7 +1287,7 @@ export default function ShipperDashboard({
                               >
                                 Track Shipment
                               </button>
-                              {!isCancelled && !isRejected && b.dispatch_status !== 'In Transit' && b.dispatch_status !== 'Arrived at Destination Port' && b.dispatch_status !== 'Delivered' && b.current_status !== 'In Transit' && b.current_status !== 'Delivered' && (
+                              {!isCancelled && !isRejected && !b.dispatch_status?.toLowerCase().includes('departed') && !b.dispatch_status?.toLowerCase().includes('transit') && !b.dispatch_status?.toLowerCase().includes('arrived') && !b.dispatch_status?.toLowerCase().includes('delivered') && !b.dispatch_status?.toLowerCase().includes('released') && (
                                 <button
                                   type="button"
                                   className="btn-cancel-consignment btn-xs"

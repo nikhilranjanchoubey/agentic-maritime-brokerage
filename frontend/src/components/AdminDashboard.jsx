@@ -22,48 +22,100 @@ import {
   cancelAdminShipment,
   deleteAdminShipment,
 } from '../services/api';
-import ShipmentTrackingModal from './ShipmentTrackingModal';
+import ShipmentTrackingModal, {
+  MAIN_MILESTONES_DIRECT,
+  MAIN_MILESTONES_TRANSSHIPMENT,
+  TRANSSHIPMENT_SUB_EVENTS,
+  UNIFIED_MAIN_MILESTONES,
+  DIRECT_MILESTONES,
+  TRANSSHIPMENT_MILESTONES,
+  normalizeStatusName
+} from './ShipmentTrackingModal';
 
-const SHIPMENT_STAGES = [
-  'Booking Confirmed',
-  'Cargo Received at Origin Port',
-  'Loaded onto Vessel',
-  'In Transit',
-  'Arrived at Destination Port',
-  'Delivered',
+const SHIPMENT_STAGES = UNIFIED_MAIN_MILESTONES;
+
+const DISPATCH_FILTER_OPTIONS = [
+  'All',
+  ...UNIFIED_MAIN_MILESTONES
 ];
 
-function getNextDispatchMilestone(currentDispatchStatus) {
-  const curr = (currentDispatchStatus || '').trim();
+function getNextDispatchMilestone(currentDispatchStatus, shipment = {}) {
+  const isTrans = Boolean(
+    (shipment?.transshipments && Number(shipment.transshipments) > 0) ||
+    (shipment?.intermediate_port && String(shipment.intermediate_port).trim() !== '')
+  );
+
+  const curr = (currentDispatchStatus || '').trim().toLowerCase();
+
+  // If initial/approved or pending dispatch, next milestone is Cargo Received at Origin Terminal (Gate-In)
   if (
-    curr === 'Approved' ||
-    curr === 'Approved - Ready for Dispatch' ||
-    curr === 'Order Placed' ||
-    curr === 'Booking Confirmed' ||
-    curr === 'Pending' ||
-    curr === 'Pending Approval'
+    !curr ||
+    curr === 'booking request submitted' ||
+    curr === 'booking confirmed' ||
+    curr === 'pending approval' ||
+    curr === 'approved' ||
+    curr === 'approved - ready for dispatch' ||
+    curr === 'order placed'
   ) {
-    return 'Cargo Received at Origin Port';
+    return 'Cargo Received at Origin Terminal (Gate-In)';
   }
-  if (curr === 'Cargo Received at Origin Port' || curr === 'Cargo Received at Port') {
-    return 'Loaded onto Vessel';
+
+  if (
+    curr === 'cargo received at origin terminal (gate-in)' ||
+    curr === 'container received at origin terminal (gate-in)' ||
+    curr === 'cargo received at port' ||
+    curr === 'cargo received at origin port' ||
+    curr === 'cargo received' ||
+    curr === 'gate-in'
+  ) {
+    return 'Loaded & Vessel Departed from Origin Port';
   }
-  if (curr === 'Loaded onto Vessel') {
-    return 'In Transit';
+
+  if (
+    curr === 'loaded & vessel departed from origin port' ||
+    curr === 'container loaded onto vessel' ||
+    curr === 'loaded onto vessel' ||
+    curr === 'vessel departed from origin port' ||
+    curr === 'in transit'
+  ) {
+    if (isTrans) {
+      return 'Vessel Arrived at Transshipment Port';
+    }
+    return 'Arrived at Destination Port & Discharged';
   }
-  if (curr === 'In Transit') {
-    return 'Arrived at Destination Port';
+
+  // Transshipment sub-events progression
+  if (curr === 'vessel arrived at transshipment port' || curr === 'arrived at transshipment port') {
+    return 'Container Discharged at Transshipment Terminal';
   }
-  if (curr === 'Arrived at Destination Port') {
-    return 'Delivered';
+  if (curr === 'container discharged at transshipment terminal' || curr === 'discharged at transshipment terminal') {
+    return 'Container Loaded onto Connecting Vessel';
   }
-  if (curr === 'Delivered') {
+  if (curr === 'container loaded onto connecting vessel' || curr === 'loaded onto connecting vessel') {
+    return 'Connecting Vessel Departed';
+  }
+  if (curr === 'connecting vessel departed' || curr === 'transshipment completed') {
+    return 'Arrived at Destination Port & Discharged';
+  }
+
+  if (
+    curr === 'arrived at destination port & discharged' ||
+    curr === 'vessel arrived at destination port' ||
+    curr === 'arrived at destination port' ||
+    curr === 'container discharged at destination terminal'
+  ) {
+    return 'Shipment Released & Delivered';
+  }
+
+  if (
+    curr === 'shipment released & delivered' ||
+    curr === 'container released from destination terminal (gate-out)' ||
+    curr === 'shipment delivered to final destination' ||
+    curr === 'delivered'
+  ) {
     return null;
   }
-  const idx = SHIPMENT_STAGES.indexOf(curr);
-  if (idx !== -1 && idx < SHIPMENT_STAGES.length - 1) {
-    return SHIPMENT_STAGES[idx + 1];
-  }
+
   return null;
 }
 
@@ -148,6 +200,8 @@ export default function AdminDashboard({ onBackToHome }) {
   });
   const [pricingModalLoading, setPricingModalLoading] = useState(false);
   const [pricingModalError, setPricingModalError] = useState('');
+
+
 
   // Registered Shippers State
   const [shippers, setShippers] = useState([]);
@@ -381,7 +435,8 @@ export default function AdminDashboard({ onBackToHome }) {
         limit: 15,
         search: targetSearch,
       });
-      setPricingList(data.pricing || []);
+      const fetchedPricing = data.pricing || [];
+      setPricingList(fetchedPricing);
       setPricingTotal(data.total_records || 0);
       setPricingTotalPages(data.total_pages || 1);
       if (pageOverride !== null) {
@@ -558,15 +613,21 @@ export default function AdminDashboard({ onBackToHome }) {
       return;
     }
     const curr = shipment.dispatch_status || 'Booking Confirmed';
-    if (curr === 'Delivered') {
-      alert(`Shipment ${shipment.booking_id} has already been Delivered. No further dispatch updates are permitted.`);
+    if (
+      curr === 'Shipment Released & Delivered' ||
+      curr === 'Shipment Delivered to Final Destination' ||
+      curr === 'Delivered' ||
+      normalizeStatusName(curr) === 'Shipment Released & Delivered' ||
+      normalizeStatusName(curr) === 'Shipment Delivered to Final Destination'
+    ) {
+      alert(`Shipment ${shipment.booking_id} has already reached final destination. No further dispatch updates are permitted.`);
       return;
     }
     if (shipment.booking_status === 'Cancelled' || curr.toLowerCase().includes('cancelled')) {
       alert(`Shipment ${shipment.booking_id} has been cancelled. No further dispatch updates are permitted.`);
       return;
     }
-    const next = getNextDispatchMilestone(curr);
+    const next = getNextDispatchMilestone(curr, shipment);
     if (!next) {
       alert(`Shipment ${shipment.booking_id} has completed all dispatch stages.`);
       return;
@@ -1153,15 +1214,7 @@ export default function AdminDashboard({ onBackToHome }) {
                 <div className="filter-row">
                   <span className="filter-row-label">Dispatch Status:</span>
                   <div className="filter-tabs">
-                    {[
-                      'All',
-                      'Booking Confirmed',
-                      'Cargo Received at Origin Port',
-                      'Loaded onto Vessel',
-                      'In Transit',
-                      'Arrived at Destination Port',
-                      'Delivered',
-                    ].map((status) => (
+                    {DISPATCH_FILTER_OPTIONS.map((status) => (
                       <button
                         key={status}
                         type="button"
@@ -1203,11 +1256,12 @@ export default function AdminDashboard({ onBackToHome }) {
                       {shipments.map((s) => {
                         const bStatus = (s.booking_status || '').trim();
                         const dStatus = (s.dispatch_status || '').trim();
+                        const normDispatch = normalizeStatusName(dStatus, '', bStatus);
                         const isPending = bStatus === 'Pending';
                         const isApproved = bStatus === 'Approved';
                         const isRejected = bStatus === 'Rejected';
-                        const isCancelled = bStatus === 'Cancelled' || dStatus.toLowerCase().includes('cancelled');
-                        const isDelivered = dStatus === 'Delivered';
+                        const isCancelled = bStatus === 'Cancelled' || dStatus.toLowerCase().includes('cancelled') || normDispatch.toLowerCase().includes('cancel');
+                        const isDelivered = normDispatch === 'Shipment Released & Delivered' || normDispatch === 'Shipment Delivered to Final Destination' || dStatus === 'Delivered';
 
                         return (
                           <tr key={s.booking_id}>
@@ -1244,7 +1298,7 @@ export default function AdminDashboard({ onBackToHome }) {
                                 isDelivered ? 'status-approved' :
                                 'status-dispatch'
                               }`}>
-                                {isCancelled ? 'CANCELLED' : dStatus || (isApproved ? 'Booking Confirmed' : 'Pending Approval')}
+                                {isCancelled ? 'CANCELLED' : normDispatch || (isApproved ? 'Booking Confirmed' : 'Booking Request Submitted')}
                               </span>
                             </td>
                             <td className="col-actions">
@@ -2048,13 +2102,13 @@ export default function AdminDashboard({ onBackToHome }) {
                 <div className="status-transition-col">
                   <span className="status-transition-label">Current Status</span>
                   <span className="status-transition-pill current">
-                    {updatingShipment.dispatch_status || 'Booking Confirmed'}
+                    {normalizeStatusName(updatingShipment.dispatch_status, '', updatingShipment.booking_status) || 'Booking Confirmed'}
                   </span>
                 </div>
                 <div className="status-transition-arrow">→</div>
                 <div className="status-transition-col">
                   <span className="status-transition-label">Next Status</span>
-                  <span className="status-transition-pill next">
+                  <span className="status-transition-pill next" title={newStatus}>
                     {newStatus}
                   </span>
                 </div>

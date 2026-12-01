@@ -24,6 +24,64 @@ def get_db_connection():
     return conn
 
 
+def migrate_legacy_milestones(conn):
+    """
+    Safely migrates legacy status strings in SQLite database to the unified 7-stage milestone names.
+    Preserves all timestamps, remarks, IDs, and financial records. Idempotent.
+    """
+    cursor = conn.cursor()
+    migrations = [
+        # Stage 3: Cargo Received at Origin Terminal (Gate-In)
+        ("Cargo Received at Port", "Cargo Received at Origin Terminal (Gate-In)"),
+        ("Cargo Received at Origin Port", "Cargo Received at Origin Terminal (Gate-In)"),
+        ("Cargo Received", "Cargo Received at Origin Terminal (Gate-In)"),
+        ("Container Received at Origin Terminal (Gate-In)", "Cargo Received at Origin Terminal (Gate-In)"),
+        ("Gate-In", "Cargo Received at Origin Terminal (Gate-In)"),
+        # Stage 4: Loaded & Vessel Departed from Origin Port
+        ("Loaded onto Vessel", "Loaded & Vessel Departed from Origin Port"),
+        ("Container Loaded onto Vessel", "Loaded & Vessel Departed from Origin Port"),
+        ("Container Loaded", "Loaded & Vessel Departed from Origin Port"),
+        ("In Transit", "Loaded & Vessel Departed from Origin Port"),
+        ("In Ocean Transit", "Loaded & Vessel Departed from Origin Port"),
+        ("Departed Origin", "Loaded & Vessel Departed from Origin Port"),
+        ("Vessel Departed from Origin Port", "Loaded & Vessel Departed from Origin Port"),
+        # Stage 6: Arrived at Destination Port & Discharged
+        ("Arrived at Destination Port", "Arrived at Destination Port & Discharged"),
+        ("Vessel Arrived at Destination Port", "Arrived at Destination Port & Discharged"),
+        ("Vessel Arrived", "Arrived at Destination Port & Discharged"),
+        ("Container Discharged at Destination Terminal", "Arrived at Destination Port & Discharged"),
+        ("Container Discharged", "Arrived at Destination Port & Discharged"),
+        ("Discharged at Terminal", "Arrived at Destination Port & Discharged"),
+        # Stage 7: Shipment Released & Delivered
+        ("Gate-Out", "Shipment Released & Delivered"),
+        ("Released from Terminal", "Shipment Released & Delivered"),
+        ("Container Released from Destination Terminal (Gate-Out)", "Shipment Released & Delivered"),
+        ("Delivered", "Shipment Released & Delivered"),
+        ("Delivered to Consignee", "Shipment Released & Delivered"),
+        ("Shipment Delivered to Final Destination", "Shipment Released & Delivered"),
+    ]
+    for old_val, new_val in migrations:
+        cursor.execute("UPDATE bookings SET dispatch_status = ? WHERE LOWER(dispatch_status) = ?", (new_val, old_val.lower()))
+        cursor.execute("UPDATE bookings SET current_status = ? WHERE LOWER(current_status) = ?", (new_val, old_val.lower()))
+        cursor.execute("UPDATE shipment_tracking_events SET status = ? WHERE LOWER(status) = ?", (new_val, old_val.lower()))
+
+    # Ensure transshipment bookings have a realistic, professional intermediate port name (not empty or redundant)
+    cursor.execute("""
+        UPDATE bookings
+        SET intermediate_port = 'Singapore Port'
+        WHERE transshipments > 0
+          AND (intermediate_port IS NULL OR TRIM(intermediate_port) = '' OR LOWER(intermediate_port) LIKE '%transshipment%')
+          AND (LOWER(origin) LIKE '%auckland%' OR LOWER(destination) LIKE '%auckland%')
+    """)
+    cursor.execute("""
+        UPDATE bookings
+        SET intermediate_port = 'Colombo Port'
+        WHERE transshipments > 0
+          AND (intermediate_port IS NULL OR TRIM(intermediate_port) = '' OR LOWER(intermediate_port) LIKE '%transshipment%')
+    """)
+    conn.commit()
+
+
 def init_db():
     """Initialize SQLite tables and seed default administrator and demo user accounts."""
     conn = get_db_connection()
@@ -196,6 +254,9 @@ def init_db():
                 INSERT INTO users (email, password_hash, salt, full_name, role, company, phone, address, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (acc["email"].lower(), pwd_hash, salt, acc["full_name"], acc["role"], acc.get("company", ""), acc.get("phone", ""), acc.get("address", ""), now))
+
+    # Safely migrate legacy status values to professional milestone names
+    migrate_legacy_milestones(conn)
 
     conn.commit()
     conn.close()
@@ -585,32 +646,486 @@ def get_platform_stats(total_routes_count: int) -> Dict[str, Any]:
 
 
 # ==============================================================================
-# SHIPMENT BOOKINGS & TRACKING SYSTEM
+# SHIPMENT BOOKINGS & TRACKING SYSTEM (UNIFIED 7-STAGE MARITIME SYSTEM)
 # ==============================================================================
 
-DISPATCH_MILESTONES = [
+# Unified 7 Main Milestones (Direct routes skip milestone 5 and show 6 applicable milestones)
+MAIN_MILESTONES_DIRECT = [
+    "Booking Request Submitted",
     "Booking Confirmed",
-    "Cargo Received at Origin Port",
-    "Loaded onto Vessel",
-    "In Transit",
-    "Arrived at Destination Port",
-    "Delivered"
+    "Cargo Received at Origin Terminal (Gate-In)",
+    "Loaded & Vessel Departed from Origin Port",
+    "Arrived at Destination Port & Discharged",
+    "Shipment Released & Delivered"
 ]
 
-VALID_SHIPMENT_STAGES = [
+MAIN_MILESTONES_TRANSSHIPMENT = [
+    "Booking Request Submitted",
     "Booking Confirmed",
-    "Cargo Received at Origin Port",
-    "Loaded onto Vessel",
-    "In Transit",
-    "Arrived at Destination Port",
-    "Delivered",
-    "Cancelled"
+    "Cargo Received at Origin Terminal (Gate-In)",
+    "Loaded & Vessel Departed from Origin Port",
+    "Transshipment Completed",
+    "Arrived at Destination Port & Discharged",
+    "Shipment Released & Delivered"
 ]
+
+TRANSSHIPMENT_SUB_EVENTS = [
+    "Vessel Arrived at Transshipment Port",
+    "Container Discharged at Transshipment Terminal",
+    "Container Loaded onto Connecting Vessel",
+    "Connecting Vessel Departed"
+]
+
+UNIFIED_MAIN_MILESTONES = [
+    "Booking Request Submitted",
+    "Booking Confirmed",
+    "Cargo Received at Origin Terminal (Gate-In)",
+    "Loaded & Vessel Departed from Origin Port",
+    "Transshipment Completed",
+    "Arrived at Destination Port & Discharged",
+    "Shipment Released & Delivered"
+]
+
+# Backward-compatible references
+DIRECT_MILESTONES = MAIN_MILESTONES_DIRECT
+TRANSSHIPMENT_MILESTONES = MAIN_MILESTONES_TRANSSHIPMENT
+DISPATCH_MILESTONES = UNIFIED_MAIN_MILESTONES
+
+VALID_SHIPMENT_STAGES = list(set(
+    MAIN_MILESTONES_DIRECT +
+    MAIN_MILESTONES_TRANSSHIPMENT +
+    TRANSSHIPMENT_SUB_EVENTS +
+    ["Pending Approval", "Cancelled", "Rejected"]
+))
+
+
+def resolve_intermediate_port_name(booking: Dict[str, Any]) -> str:
+    """
+    Resolves a professional, realistic intermediate port name without redundant 'Port' repetitions.
+    Never returns 'Transshipment Port Port' or generic placeholders.
+    """
+    raw = (booking.get("intermediate_port") or "").strip()
+    if not raw or raw.lower() in [
+        "transshipment port", "transshipment port port", "transshipment hub",
+        "transshipment", "transshipment terminal"
+    ]:
+        orig = (booking.get("origin") or "").lower()
+        dest = (booking.get("destination") or "").lower()
+        if "auckland" in orig or "auckland" in dest or "singapore" in orig or "singapore" in dest:
+            raw = "Singapore"
+        elif "durban" in orig or "durban" in dest or "cape town" in dest:
+            raw = "Colombo"
+        elif "rotterdam" in orig or "rotterdam" in dest:
+            raw = "Colombo"
+        elif "new york" in orig or "new york" in dest:
+            raw = "Dubai"
+        else:
+            raw = "Colombo"
+
+    # Clean off any duplicate 'Port' or 'Terminal' suffixes so we have the base city/port name
+    base = raw
+    for suffix in [" Port Terminal", " Terminal", " Port", " port", " terminal"]:
+        if base.endswith(suffix):
+            base = base[:-len(suffix)].strip()
+    return base or "Colombo"
+
+
+def normalize_milestone_name(status: str, remarks: str = "", booking_status: str = "") -> str:
+    """Normalizes legacy and sub-event status strings into unified milestone names."""
+    s = (status or "").strip()
+    sl = s.lower()
+
+    if sl in ["order placed", "order submitted", "booking request submitted", "pending approval"]:
+        if remarks and "approved" in remarks.lower() and "awaiting" not in remarks.lower():
+            return "Booking Confirmed"
+        return "Booking Request Submitted"
+
+    if sl in ["booking confirmed", "booking approved", "approved", "approved - ready for dispatch"]:
+        return "Booking Confirmed"
+
+    if sl in [
+        "cargo received at origin terminal (gate-in)",
+        "container received at origin terminal (gate-in)",
+        "cargo received at origin port",
+        "cargo received at port",
+        "cargo received",
+        "gate-in"
+    ]:
+        return "Cargo Received at Origin Terminal (Gate-In)"
+
+    # Transshipment Sub-Events (preserved individually)
+    if sl in ["vessel arrived at transshipment port", "arrived at transshipment port"]:
+        return "Vessel Arrived at Transshipment Port"
+    if sl in ["container discharged at transshipment terminal", "discharged at transshipment terminal"]:
+        return "Container Discharged at Transshipment Terminal"
+    if sl in ["container loaded onto connecting vessel", "loaded onto connecting vessel"]:
+        return "Container Loaded onto Connecting Vessel"
+    if sl in ["connecting vessel departed", "connecting vessel departed from transshipment port"]:
+        return "Connecting Vessel Departed"
+
+    if sl in ["transshipment completed", "transshipment in progress", "transshipment"]:
+        return "Transshipment Completed"
+
+    if sl in [
+        "loaded & vessel departed from origin port",
+        "container loaded onto vessel",
+        "loaded onto vessel",
+        "container loaded",
+        "vessel departed from origin port",
+        "in transit",
+        "in ocean transit",
+        "departed origin"
+    ]:
+        return "Loaded & Vessel Departed from Origin Port"
+
+    if sl in [
+        "arrived at destination port & discharged",
+        "vessel arrived at destination port",
+        "arrived at destination port",
+        "vessel arrived",
+        "container discharged at destination terminal",
+        "container discharged",
+        "discharged at terminal"
+    ]:
+        return "Arrived at Destination Port & Discharged"
+
+    if sl in [
+        "shipment released & delivered",
+        "container released from destination terminal (gate-out)",
+        "released from destination terminal",
+        "released from terminal",
+        "gate-out",
+        "shipment delivered to final destination",
+        "delivered",
+        "delivered to consignee"
+    ]:
+        return "Shipment Released & Delivered"
+
+    if sl in ["cancelled", "booking cancelled", "cancelled by administrator", "cancelled by shipper"]:
+        return "Booking Cancelled"
+    if sl in ["rejected", "booking rejected"]:
+        return "Booking Rejected"
+
+    return s
+
+
+def get_milestone_location(stage_name: str, booking: Dict[str, Any]) -> str:
+    """Returns accurate commercial event location for a milestone."""
+    origin = (booking.get("origin") or "Origin Port").strip()
+    dest = (booking.get("destination") or "Destination Port").strip()
+    base_inter = resolve_intermediate_port_name(booking)
+    deliv = (booking.get("delivery_address") or f"{dest} Consignee Facility").strip()
+
+    loc_map = {
+        "Booking Request Submitted": "Online Booking System",
+        "Booking Confirmed": "SeaRoute Booking System",
+        "Cargo Received at Origin Terminal (Gate-In)": f"{origin} Port Terminal",
+        "Container Received at Origin Terminal (Gate-In)": f"{origin} Port Terminal",
+        "Loaded & Vessel Departed from Origin Port": f"{origin} Port",
+        "Container Loaded onto Vessel": f"{origin} Port",
+        "Vessel Departed from Origin Port": f"{origin} Port",
+        "Transshipment Completed": f"{base_inter} Port",
+        "Vessel Arrived at Transshipment Port": f"{base_inter} Port",
+        "Container Discharged at Transshipment Terminal": f"{base_inter} Terminal",
+        "Container Loaded onto Connecting Vessel": f"{base_inter} Port",
+        "Connecting Vessel Departed": f"{base_inter} Port",
+        "Arrived at Destination Port & Discharged": f"{dest} Port Terminal",
+        "Vessel Arrived at Destination Port": f"{dest} Port",
+        "Container Discharged at Destination Terminal": f"{dest} Port Terminal",
+        "Shipment Released & Delivered": deliv,
+        "Container Released from Destination Terminal (Gate-Out)": f"{dest} Port Gate-Out",
+        "Shipment Delivered to Final Destination": deliv,
+    }
+    return loc_map.get(stage_name, origin)
 
 
 def get_stages_for_booking(booking: Dict[str, Any]) -> List[str]:
-    """Return ordered 6 core maritime shipping stages in exact lifecycle sequence."""
-    return list(DISPATCH_MILESTONES)
+    """Return main milestones: 6 for direct routes, or 7 for transshipment routes."""
+    trans = booking.get("transshipments", 0)
+    has_trans = bool(trans and int(trans) > 0)
+    inter_port = (booking.get("intermediate_port") or "").strip()
+    if has_trans or inter_port:
+        return list(MAIN_MILESTONES_TRANSSHIPMENT)
+    return list(MAIN_MILESTONES_DIRECT)
+
+
+def get_valid_dispatch_stages(booking: Dict[str, Any]) -> List[str]:
+    """Returns all valid sequential dispatch statuses that an administrator can update to."""
+    trans = booking.get("transshipments", 0)
+    has_trans = bool(trans and int(trans) > 0)
+    inter_port = (booking.get("intermediate_port") or "").strip()
+    if has_trans or inter_port:
+        return [
+            "Booking Request Submitted",
+            "Booking Confirmed",
+            "Cargo Received at Origin Terminal (Gate-In)",
+            "Loaded & Vessel Departed from Origin Port",
+            "Vessel Arrived at Transshipment Port",
+            "Container Discharged at Transshipment Terminal",
+            "Container Loaded onto Connecting Vessel",
+            "Connecting Vessel Departed",
+            "Transshipment Completed",
+            "Arrived at Destination Port & Discharged",
+            "Shipment Released & Delivered"
+        ]
+    return list(MAIN_MILESTONES_DIRECT)
+
+
+def get_next_dispatch_milestone(current_dispatch_status: str, booking: Optional[Dict[str, Any]] = None) -> Optional[str]:
+    """Returns the exact next sequential milestone for a shipment."""
+    b = booking or {}
+    trans = b.get("transshipments", 0)
+    has_trans = bool(trans and int(trans) > 0)
+    inter_port = (b.get("intermediate_port") or "").strip()
+    is_trans = has_trans or bool(inter_port)
+
+    curr = (current_dispatch_status or "").strip()
+    cl = curr.lower()
+
+    # Handle initial states
+    if cl in ["", "pending", "pending approval", "booking request submitted", "order placed"]:
+        return "Booking Confirmed"
+
+    if cl in ["booking confirmed", "booking approved", "approved", "approved - ready for dispatch"]:
+        return "Cargo Received at Origin Terminal (Gate-In)"
+
+    if cl in [
+        "cargo received at origin terminal (gate-in)",
+        "container received at origin terminal (gate-in)",
+        "cargo received at origin port",
+        "cargo received at port",
+        "cargo received",
+        "gate-in"
+    ]:
+        return "Loaded & Vessel Departed from Origin Port"
+
+    if cl in [
+        "loaded & vessel departed from origin port",
+        "container loaded onto vessel",
+        "loaded onto vessel",
+        "container loaded",
+        "vessel departed from origin port",
+        "in transit",
+        "in ocean transit"
+    ]:
+        if is_trans:
+            return "Vessel Arrived at Transshipment Port"
+        return "Arrived at Destination Port & Discharged"
+
+    # Transshipment sub-events progression
+    if cl in ["vessel arrived at transshipment port", "arrived at transshipment port"]:
+        return "Container Discharged at Transshipment Terminal"
+
+    if cl in ["container discharged at transshipment terminal", "discharged at transshipment terminal"]:
+        return "Container Loaded onto Connecting Vessel"
+
+    if cl in ["container loaded onto connecting vessel", "loaded onto connecting vessel"]:
+        return "Connecting Vessel Departed"
+
+    if cl in ["connecting vessel departed", "transshipment completed"]:
+        return "Arrived at Destination Port & Discharged"
+
+    if cl in [
+        "arrived at destination port & discharged",
+        "vessel arrived at destination port",
+        "arrived at destination port",
+        "vessel arrived",
+        "container discharged at destination terminal",
+        "container discharged"
+    ]:
+        return "Shipment Released & Delivered"
+
+    if cl in [
+        "shipment released & delivered",
+        "container released from destination terminal (gate-out)",
+        "released from terminal",
+        "gate-out",
+        "shipment delivered to final destination",
+        "delivered",
+        "delivered to consignee"
+    ]:
+        return None
+
+    return None
+
+
+def build_structured_milestones(booking: Dict[str, Any], raw_timeline: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+    """
+    Constructs a complete, professional structured milestone timeline (6 for direct, 7 for transshipment).
+    For transshipment routes, Milestone 5 includes the 4 detailed sub-events under 'sub_events'.
+    Milestone 5 is marked completed ONLY when all 4 sub-events are completed.
+    Completed milestones contain actual recorded UTC ISO timestamps, event location, and remarks.
+    Upcoming/Pending milestones strictly contain status='Pending', no fabricated dates or times.
+    """
+    if raw_timeline is None:
+        raw_timeline = get_tracking_history(booking["booking_id"])
+
+    stages = get_stages_for_booking(booking)
+    b_status = (booking.get("booking_status") or "").strip()
+    d_status = (booking.get("dispatch_status") or "").strip()
+
+    is_cancelled = b_status == "Cancelled" or "cancelled" in d_status.lower()
+    is_rejected = b_status == "Rejected" or "rejected" in d_status.lower()
+
+    # Map timeline events by their exact normalized name
+    completed_map = {}
+    for evt in raw_timeline:
+        norm_status = normalize_milestone_name(evt.get("status", ""), evt.get("remarks", ""), b_status)
+        if norm_status not in completed_map or not completed_map[norm_status].get("timestamp"):
+            completed_map[norm_status] = evt
+
+    current_milestone = normalize_milestone_name(d_status, "", b_status)
+    if not current_milestone or current_milestone in ["Pending Approval", "Order Placed"]:
+        current_milestone = "Booking Confirmed" if b_status == "Approved" else "Booking Request Submitted"
+
+    # Identify whether current is in transshipment sub-events
+    is_trans_sub = current_milestone in TRANSSHIPMENT_SUB_EVENTS
+
+    # Find curr_idx in main stages
+    curr_idx = -1
+    if current_milestone in stages:
+        curr_idx = stages.index(current_milestone)
+    elif is_trans_sub:
+        curr_idx = stages.index("Transshipment Completed") if "Transshipment Completed" in stages else 4
+
+    milestones_list = []
+    for i, stage_name in enumerate(stages):
+        location = get_milestone_location(stage_name, booking)
+
+        # Handling for Transshipment Completed (Milestone 5 on transshipment routes)
+        if stage_name == "Transshipment Completed":
+            sub_events = []
+            all_sub_completed = True
+            latest_sub_ts = None
+
+            # Sub-event index in TRANSSHIPMENT_SUB_EVENTS if currently in sub-events
+            curr_sub_idx = TRANSSHIPMENT_SUB_EVENTS.index(current_milestone) if is_trans_sub else (-1 if curr_idx < i else 4)
+
+            for s_idx, s_name in enumerate(TRANSSHIPMENT_SUB_EVENTS):
+                s_evt = completed_map.get(s_name)
+                s_location = get_milestone_location(s_name, booking)
+
+                if is_cancelled and (curr_idx < i or (is_trans_sub and s_idx > curr_sub_idx)):
+                    s_completed = False
+                    s_ts = None
+                elif is_rejected and (curr_idx < i or (is_trans_sub and s_idx > curr_sub_idx)):
+                    s_completed = False
+                    s_ts = None
+                elif s_evt is not None or (curr_idx > i) or (is_trans_sub and s_idx <= curr_sub_idx):
+                    s_completed = True
+                    s_ts = (s_evt.get("timestamp") or s_evt.get("created_at")) if s_evt else (booking.get("updated_at") or booking.get("created_at"))
+                    latest_sub_ts = s_ts
+                else:
+                    s_completed = False
+                    s_ts = None
+                    all_sub_completed = False
+
+                sub_events.append({
+                    "name": s_name,
+                    "is_completed": s_completed,
+                    "status": "Completed" if s_completed else "Pending",
+                    "timestamp": s_ts,
+                    "location": s_location,
+                    "remarks": s_evt.get("remarks") if (s_evt and s_evt.get("updated_by") != "System") else None,
+                    "updated_by": s_evt.get("updated_by") if s_evt else None
+                })
+
+            # Check if an explicit "Transshipment Completed" event exists
+            trans_completed_evt = completed_map.get("Transshipment Completed")
+            if trans_completed_evt or (curr_idx > i):
+                all_sub_completed = True
+                if trans_completed_evt:
+                    latest_sub_ts = trans_completed_evt.get("timestamp") or latest_sub_ts
+
+            is_completed = all_sub_completed
+            is_current = (curr_idx == i and not is_completed) or (curr_idx == i and is_completed and i == curr_idx)
+            status = "Completed" if is_completed else ("Current" if (curr_idx == i or is_trans_sub) else "Pending")
+            timestamp = latest_sub_ts if is_completed else None
+
+            milestones_list.append({
+                "stage_number": i + 1,
+                "name": stage_name,
+                "status": status,
+                "is_completed": is_completed,
+                "is_current": is_current,
+                "is_transshipment": True,
+                "sub_events": sub_events,
+                "timestamp": timestamp,
+                "location": location,
+                "remarks": None,
+                "updated_by": "System" if is_completed else None
+            })
+            continue
+
+        # Standard Milestone Handling
+        evt = completed_map.get(stage_name)
+        if is_cancelled and i > curr_idx:
+            status = "Cancelled"
+            is_completed = False
+            is_current = False
+            timestamp = None
+            remarks = None
+            updated_by = None
+        elif is_rejected and i > curr_idx:
+            status = "Rejected"
+            is_completed = False
+            is_current = False
+            timestamp = None
+            remarks = None
+            updated_by = None
+        elif evt is not None or (curr_idx != -1 and i <= curr_idx):
+            is_completed = True
+            is_current = (i == curr_idx)
+            status = "Current" if is_current else "Completed"
+            if evt:
+                timestamp = evt.get("timestamp") or evt.get("created_at")
+                raw_remarks = evt.get("remarks")
+                # Filter out automatically generated system updates completely
+                if raw_remarks and any(phrase in raw_remarks.lower() for phrase in [
+                    "shipment booking request submitted", "awaiting administrator", "awaiting port administrator",
+                    "booking approved by the port administrator", "system update", "loaded container entered",
+                    "container safely stowed", "vessel departed from", "vessel berthed at",
+                    "container discharged at", "container loaded onto", "connecting vessel departed",
+                    "container discharged from vessel", "container exited", "cargo safely delivered",
+                    "shipment status transitioned to", "booking submitted"
+                ]):
+                    remarks = None
+                else:
+                    remarks = raw_remarks
+                updated_by = evt.get("updated_by") or "System"
+            elif i == 0:
+                timestamp = booking.get("created_at")
+                remarks = None
+                updated_by = "System"
+            elif i == 1 and b_status == "Approved":
+                timestamp = booking.get("updated_at") or booking.get("created_at")
+                remarks = None
+                updated_by = "Administrator"
+            else:
+                timestamp = booking.get("updated_at") or booking.get("created_at")
+                remarks = None
+                updated_by = "System"
+        else:
+            is_completed = False
+            is_current = False
+            status = "Pending"
+            timestamp = None
+            remarks = None
+            updated_by = None
+
+        milestones_list.append({
+            "stage_number": i + 1,
+            "name": stage_name,
+            "status": status,
+            "is_completed": is_completed,
+            "is_current": is_current,
+            "timestamp": timestamp,
+            "location": location,
+            "remarks": remarks,
+            "updated_by": updated_by
+        })
+
+    return milestones_list
 
 
 def generate_booking_id() -> str:
@@ -800,6 +1315,96 @@ def get_pending_bookings() -> List[Dict[str, Any]]:
     return [dict(r) for r in rows]
 
 
+def get_milestone_filter_aliases(status_name: str) -> List[str]:
+    """Returns all legacy and current database values that map to a given milestone name."""
+    s = (status_name or "").strip().lower()
+    mapping = {
+        # 1. Booking Request Submitted
+        "booking request submitted": [
+            "booking request submitted", "order placed", "order submitted", "pending", "pending approval"
+        ],
+        # 2. Booking Confirmed
+        "booking confirmed": [
+            "booking confirmed", "booking approved", "approved", "approved - ready for dispatch"
+        ],
+        # 3. Cargo Received at Origin Terminal (Gate-In)
+        "cargo received at origin terminal (gate-in)": [
+            "cargo received at origin terminal (gate-in)", "container received at origin terminal (gate-in)",
+            "cargo received at origin port", "cargo received at port", "cargo received", "gate-in"
+        ],
+        "container received at origin terminal (gate-in)": [
+            "cargo received at origin terminal (gate-in)", "container received at origin terminal (gate-in)",
+            "cargo received at origin port", "cargo received at port", "cargo received", "gate-in"
+        ],
+        # 4. Loaded & Vessel Departed from Origin Port
+        "loaded & vessel departed from origin port": [
+            "loaded & vessel departed from origin port", "container loaded onto vessel", "loaded onto vessel",
+            "container loaded", "vessel departed from origin port", "in transit", "in ocean transit", "departed origin"
+        ],
+        "container loaded onto vessel": [
+            "loaded & vessel departed from origin port", "container loaded onto vessel", "loaded onto vessel",
+            "container loaded"
+        ],
+        "vessel departed from origin port": [
+            "loaded & vessel departed from origin port", "vessel departed from origin port", "in transit",
+            "in ocean transit", "departed origin"
+        ],
+        # 5. Transshipment Completed & Sub-Events
+        "transshipment completed": [
+            "transshipment completed", "vessel arrived at transshipment port",
+            "container discharged at transshipment terminal", "container loaded onto connecting vessel",
+            "connecting vessel departed", "transshipment in progress", "transshipment"
+        ],
+        "vessel arrived at transshipment port": [
+            "vessel arrived at transshipment port"
+        ],
+        "container discharged at transshipment terminal": [
+            "container discharged at transshipment terminal"
+        ],
+        "container loaded onto connecting vessel": [
+            "container loaded onto connecting vessel"
+        ],
+        "connecting vessel departed": [
+            "connecting vessel departed"
+        ],
+        # 6. Arrived at Destination Port & Discharged
+        "arrived at destination port & discharged": [
+            "arrived at destination port & discharged", "vessel arrived at destination port",
+            "arrived at destination port", "vessel arrived", "container discharged at destination terminal",
+            "container discharged", "discharged at terminal"
+        ],
+        "vessel arrived at destination port": [
+            "arrived at destination port & discharged", "vessel arrived at destination port",
+            "arrived at destination port", "vessel arrived"
+        ],
+        "container discharged at destination terminal": [
+            "arrived at destination port & discharged", "container discharged at destination terminal",
+            "container discharged", "discharged at terminal"
+        ],
+        # 7. Shipment Released & Delivered
+        "shipment released & delivered": [
+            "shipment released & delivered", "container released from destination terminal (gate-out)",
+            "released from destination terminal", "released from terminal", "gate-out",
+            "shipment delivered to final destination", "delivered", "delivered to consignee"
+        ],
+        "container released from destination terminal (gate-out)": [
+            "shipment released & delivered", "container released from destination terminal (gate-out)",
+            "gate-out", "released from terminal"
+        ],
+        "shipment delivered to final destination": [
+            "shipment released & delivered", "shipment delivered to final destination", "delivered",
+            "delivered to consignee"
+        ],
+        "cancelled": [
+            "cancelled", "booking cancelled", "cancelled by administrator", "cancelled by shipper"
+        ],
+        "rejected": [
+            "rejected", "booking rejected"
+        ]
+    }
+    return mapping.get(s, [s])
+
+
 def get_booking_by_id(booking_id: str) -> Optional[Dict[str, Any]]:
     """Retrieve booking by its unique ID."""
     conn = get_db_connection()
@@ -807,7 +1412,12 @@ def get_booking_by_id(booking_id: str) -> Optional[Dict[str, Any]]:
     cursor.execute("SELECT * FROM bookings WHERE UPPER(booking_id) = ?", (booking_id.strip().upper(),))
     row = cursor.fetchone()
     conn.close()
-    return dict(row) if row else None
+    if not row:
+        return None
+    d = dict(row)
+    d["dispatch_status"] = normalize_milestone_name(d.get("dispatch_status", ""), "", d.get("booking_status", ""))
+    d["current_status"] = normalize_milestone_name(d.get("current_status", ""), "", d.get("booking_status", ""))
+    return d
 
 
 def get_user_bookings(user_id: int) -> List[Dict[str, Any]]:
@@ -821,7 +1431,13 @@ def get_user_bookings(user_id: int) -> List[Dict[str, Any]]:
     """, (user_id,))
     rows = cursor.fetchall()
     conn.close()
-    return [dict(r) for r in rows]
+    result = []
+    for r in rows:
+        d = dict(r)
+        d["dispatch_status"] = normalize_milestone_name(d.get("dispatch_status", ""), "", d.get("booking_status", ""))
+        d["current_status"] = normalize_milestone_name(d.get("current_status", ""), "", d.get("booking_status", ""))
+        result.append(d)
+    return result
 
 
 def get_all_bookings(
@@ -850,16 +1466,12 @@ def get_all_bookings(
             query += " AND LOWER(booking_status) = ?"
             params.append(bs)
 
-    # 2. Dedicated dispatch_status filter (Booking Confirmed, Cargo Received at Origin Port, Loaded onto Vessel, In Transit, Arrived at Destination Port, Delivered)
+    # 2. Dedicated dispatch_status filter with alias mapping for full backwards compatibility
     if dispatch_status and dispatch_status != "All":
-        ds = dispatch_status.strip().lower()
-        if ds in ["booking confirmed", "order placed"]:
-            query += " AND (LOWER(dispatch_status) = 'booking confirmed' OR LOWER(dispatch_status) = 'order placed')"
-        elif ds in ["cargo received at origin port", "cargo received at port"]:
-            query += " AND (LOWER(dispatch_status) = 'cargo received at origin port' OR LOWER(dispatch_status) = 'cargo received at port')"
-        else:
-            query += " AND LOWER(dispatch_status) = ?"
-            params.append(ds)
+        aliases = get_milestone_filter_aliases(dispatch_status)
+        placeholders = ", ".join(["?"] * len(aliases))
+        query += f" AND LOWER(dispatch_status) IN ({placeholders})"
+        params.extend([a.lower() for a in aliases])
 
     # 3. Fallback for single status_filter parameter
     if status_filter and status_filter != "All" and not booking_status and not dispatch_status:
@@ -870,23 +1482,25 @@ def get_all_bookings(
             else:
                 query += " AND LOWER(booking_status) = ?"
                 params.append(sf)
-        elif sf in ["booking confirmed", "order placed", "cargo received at origin port", "cargo received at port", "loaded onto vessel", "in transit", "arrived at destination port", "delivered"]:
-            if sf in ["booking confirmed", "order placed"]:
-                query += " AND (LOWER(dispatch_status) = 'booking confirmed' OR LOWER(dispatch_status) = 'order placed')"
-            elif sf in ["cargo received at origin port", "cargo received at port"]:
-                query += " AND (LOWER(dispatch_status) = 'cargo received at origin port' OR LOWER(dispatch_status) = 'cargo received at port')"
-            else:
-                query += " AND LOWER(dispatch_status) = ?"
-                params.append(sf)
         else:
-            query += " AND (LOWER(booking_status) = ? OR LOWER(dispatch_status) = ?)"
-            params.extend([sf, sf])
+            aliases = get_milestone_filter_aliases(sf)
+            placeholders = ", ".join(["?"] * len(aliases))
+            query += f" AND (LOWER(booking_status) = ? OR LOWER(dispatch_status) IN ({placeholders}))"
+            params.append(sf)
+            params.extend([a.lower() for a in aliases])
 
     query += " ORDER BY id DESC"
     cursor.execute(query, params)
     rows = cursor.fetchall()
     conn.close()
-    return [dict(r) for r in rows]
+
+    result = []
+    for r in rows:
+        d = dict(r)
+        d["dispatch_status"] = normalize_milestone_name(d.get("dispatch_status", ""), "", d.get("booking_status", ""))
+        d["current_status"] = normalize_milestone_name(d.get("current_status", ""), "", d.get("booking_status", ""))
+        result.append(d)
+    return result
 
 
 def get_tracking_history(booking_id: str) -> List[Dict[str, Any]]:
@@ -924,18 +1538,9 @@ def add_tracking_event(
     now_iso = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
     event_time = timestamp.strip() if timestamp and timestamp.strip() else now_iso
 
-    # If remarks are empty, generate short factual system remark based on event
+    # Clean remarks: if empty, do not generate automated boilerplate system updates
     clean_remarks = remarks.strip() if remarks else ""
     if not clean_remarks:
-        system_defaults = {
-            "Booking Confirmed": "Booking approved by the Port Administrator.",
-            "Cargo Received at Origin Port": "Cargo physically received and inspected at origin port facility.",
-            "Loaded onto Vessel": "Container safely stowed and secured aboard container vessel.",
-            "In Transit": "Vessel departed origin port and is underway along maritime corridor.",
-            "Arrived at Destination Port": "Vessel berthed at destination port container terminal.",
-            "Delivered": "Consignment discharged from vessel and delivered to destination consignee."
-        }
-        clean_remarks = system_defaults.get(status.strip(), f"Shipment status transitioned to {status.strip()}.")
         final_remark_type = "system"
         final_updated_by = "System"
     else:

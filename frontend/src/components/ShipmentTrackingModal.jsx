@@ -1,53 +1,251 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { fetchShipmentDetails } from '../services/api';
 
-const DISPATCH_MILESTONES = [
+export const MAIN_MILESTONES_DIRECT = [
+  'Booking Request Submitted',
   'Booking Confirmed',
-  'Cargo Received at Origin Port',
-  'Loaded onto Vessel',
-  'In Transit',
-  'Arrived at Destination Port',
-  'Delivered'
+  'Cargo Received at Origin Terminal (Gate-In)',
+  'Loaded & Vessel Departed from Origin Port',
+  'Arrived at Destination Port & Discharged',
+  'Shipment Released & Delivered'
 ];
 
-function formatMilestoneTimestamp(dateStr) {
-  if (!dateStr || dateStr === '—') return '—';
-  try {
-    const cleanStr = dateStr.includes('T') ? dateStr : dateStr.replace(' ', 'T');
-    const d = new Date(cleanStr);
-    if (isNaN(d.getTime())) return dateStr;
+export const MAIN_MILESTONES_TRANSSHIPMENT = [
+  'Booking Request Submitted',
+  'Booking Confirmed',
+  'Cargo Received at Origin Terminal (Gate-In)',
+  'Loaded & Vessel Departed from Origin Port',
+  'Transshipment Completed',
+  'Arrived at Destination Port & Discharged',
+  'Shipment Released & Delivered'
+];
 
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const day = String(d.getDate()).padStart(2, '0');
-    const month = months[d.getMonth()];
-    const year = d.getFullYear();
-    return `${day} ${month} ${year}`;
+export const TRANSSHIPMENT_SUB_EVENTS = [
+  'Vessel Arrived at Transshipment Port',
+  'Container Discharged at Transshipment Terminal',
+  'Container Loaded onto Connecting Vessel',
+  'Connecting Vessel Departed'
+];
+
+export const UNIFIED_MAIN_MILESTONES = [
+  'Booking Request Submitted',
+  'Booking Confirmed',
+  'Cargo Received at Origin Terminal (Gate-In)',
+  'Loaded & Vessel Departed from Origin Port',
+  'Transshipment Completed',
+  'Arrived at Destination Port & Discharged',
+  'Shipment Released & Delivered'
+];
+
+// Backward-compatible exports
+export const DIRECT_MILESTONES = MAIN_MILESTONES_DIRECT;
+export const TRANSSHIPMENT_MILESTONES = MAIN_MILESTONES_TRANSSHIPMENT;
+
+export function resolveIntermediatePort(booking) {
+  const raw = (booking?.intermediate_port || '').trim();
+  if (
+    !raw ||
+    raw.toLowerCase().includes('transshipment port') ||
+    raw.toLowerCase() === 'transshipment hub' ||
+    raw.toLowerCase() === 'transshipment'
+  ) {
+    const orig = (booking?.origin || '').toLowerCase();
+    const dest = (booking?.destination || '').toLowerCase();
+    if (orig.includes('auckland') || dest.includes('auckland') || orig.includes('singapore') || dest.includes('singapore')) {
+      return 'Singapore';
+    }
+    return 'Colombo';
+  }
+  let base = raw;
+  for (const suffix of [' Port Terminal', ' Terminal', ' Port', ' port', ' terminal']) {
+    if (base.endsWith(suffix)) {
+      base = base.substring(0, base.length - suffix.length).trim();
+    }
+  }
+  return base || 'Colombo';
+}
+
+export function isSystemBoilerplate(remarks) {
+  if (!remarks || !remarks.trim()) return true;
+  const r = remarks.toLowerCase();
+  return (
+    r.includes('shipment booking request submitted') ||
+    r.includes('awaiting administrator review') ||
+    r.includes('awaiting port administrator') ||
+    r.includes('booking approved by the port administrator') ||
+    r.includes('system update') ||
+    r.includes('loaded container entered') ||
+    r.includes('container safely stowed') ||
+    r.includes('vessel departed from') ||
+    r.includes('vessel berthed at') ||
+    r.includes('container discharged at') ||
+    r.includes('container loaded onto') ||
+    r.includes('connecting vessel departed') ||
+    r.includes('container discharged from vessel') ||
+    r.includes('container exited') ||
+    r.includes('cargo safely delivered') ||
+    r.includes('shipment status transitioned to') ||
+    r.includes('booking submitted')
+  );
+}
+
+export function formatMilestoneTimestamp(dateStr) {
+  if (!dateStr || dateStr === '—') return null;
+  try {
+    const raw = String(dateStr).trim();
+    if (!raw) return null;
+
+    const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(raw);
+    const cleanStr = raw.includes('T') ? raw : raw.replace(' ', 'T');
+    const utcStr = cleanStr.endsWith('Z') || cleanStr.includes('+') ? cleanStr : `${cleanStr}Z`;
+    const d = new Date(utcStr);
+
+    if (isNaN(d.getTime())) {
+      return raw;
+    }
+
+    const optionsDate = {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'Asia/Kolkata'
+    };
+    const formattedDate = new Intl.DateTimeFormat('en-GB', optionsDate).format(d);
+
+    if (isDateOnly) {
+      return `${formattedDate} · Time unavailable`;
+    }
+
+    const optionsTime = {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+      timeZone: 'Asia/Kolkata'
+    };
+    const formattedTime = new Intl.DateTimeFormat('en-US', optionsTime).format(d);
+
+    return `${formattedDate} · ${formattedTime} IST`;
   } catch {
     return dateStr;
   }
 }
 
-function normalizeStatusName(status, remarks = '', bookingStatus = '') {
+export function normalizeStatusName(status, remarks = '', bookingStatus = '') {
   const s = (status || '').trim();
-  if (s === 'Order Placed') {
-    if (remarks.toLowerCase().includes('approved') || bookingStatus === 'Approved') {
+  const sl = s.toLowerCase();
+
+  if (sl === 'order placed' || sl === 'order submitted' || sl === 'pending approval' || sl === 'booking request submitted') {
+    if (remarks && remarks.toLowerCase().includes('approved') && !remarks.toLowerCase().includes('awaiting')) {
       return 'Booking Confirmed';
     }
     return 'Booking Request Submitted';
   }
-  if (s === 'Booking Approved') {
+  if (sl === 'booking approved' || sl === 'approved' || sl === 'approved - ready for dispatch' || sl === 'booking confirmed') {
     return 'Booking Confirmed';
   }
-  if (s === 'Cargo Received at Port') {
-    return 'Cargo Received at Origin Port';
+  if (
+    sl === 'cargo received at origin terminal (gate-in)' ||
+    sl === 'container received at origin terminal (gate-in)' ||
+    sl === 'cargo received at port' ||
+    sl === 'cargo received at origin port' ||
+    sl === 'cargo received' ||
+    sl === 'gate-in'
+  ) {
+    return 'Cargo Received at Origin Terminal (Gate-In)';
   }
-  if (s === 'Cancelled') {
+
+  // Transshipment sub-events
+  if (sl === 'vessel arrived at transshipment port' || sl === 'arrived at transshipment port') {
+    return 'Vessel Arrived at Transshipment Port';
+  }
+  if (sl === 'container discharged at transshipment terminal' || sl === 'discharged at transshipment terminal') {
+    return 'Container Discharged at Transshipment Terminal';
+  }
+  if (sl === 'container loaded onto connecting vessel' || sl === 'loaded onto connecting vessel') {
+    return 'Container Loaded onto Connecting Vessel';
+  }
+  if (sl === 'connecting vessel departed') {
+    return 'Connecting Vessel Departed';
+  }
+  if (sl === 'transshipment completed' || sl === 'transshipment in progress' || sl === 'transshipment') {
+    return 'Transshipment Completed';
+  }
+
+  if (
+    sl === 'loaded & vessel departed from origin port' ||
+    sl === 'container loaded onto vessel' ||
+    sl === 'loaded onto vessel' ||
+    sl === 'container loaded' ||
+    sl === 'vessel departed from origin port' ||
+    sl === 'in transit' ||
+    sl === 'in ocean transit' ||
+    sl === 'departed origin'
+  ) {
+    return 'Loaded & Vessel Departed from Origin Port';
+  }
+
+  if (
+    sl === 'arrived at destination port & discharged' ||
+    sl === 'vessel arrived at destination port' ||
+    sl === 'arrived at destination port' ||
+    sl === 'vessel arrived' ||
+    sl === 'container discharged at destination terminal' ||
+    sl === 'container discharged' ||
+    sl === 'discharged at terminal'
+  ) {
+    return 'Arrived at Destination Port & Discharged';
+  }
+
+  if (
+    sl === 'shipment released & delivered' ||
+    sl === 'container released from destination terminal (gate-out)' ||
+    sl === 'released from destination terminal' ||
+    sl === 'gate-out' ||
+    sl === 'released from terminal' ||
+    sl === 'shipment delivered to final destination' ||
+    sl === 'delivered' ||
+    sl === 'delivered to consignee'
+  ) {
+    return 'Shipment Released & Delivered';
+  }
+
+  if (sl.includes('cancel')) {
     return 'Booking Cancelled';
   }
-  if (s === 'Rejected') {
+  if (sl.includes('reject')) {
     return 'Booking Rejected';
   }
   return s;
+}
+
+export function getMilestoneLocation(stageName, booking) {
+  const origin = (booking?.origin || 'Origin Port').trim();
+  const dest = (booking?.destination || 'Destination Port').trim();
+  const baseInter = resolveIntermediatePort(booking);
+  const deliv = (booking?.delivery_address || `${dest} Consignee Facility`).trim();
+
+  const locMap = {
+    'Booking Request Submitted': 'Online Booking System',
+    'Booking Confirmed': 'SeaRoute Booking System',
+    'Cargo Received at Origin Terminal (Gate-In)': `${origin} Port Terminal`,
+    'Container Received at Origin Terminal (Gate-In)': `${origin} Port Terminal`,
+    'Loaded & Vessel Departed from Origin Port': `${origin} Port`,
+    'Container Loaded onto Vessel': `${origin} Port`,
+    'Vessel Departed from Origin Port': `${origin} Port`,
+    'Transshipment Completed': `${baseInter} Port`,
+    'Vessel Arrived at Transshipment Port': `${baseInter} Port`,
+    'Container Discharged at Transshipment Terminal': `${baseInter} Terminal`,
+    'Container Loaded onto Connecting Vessel': `${baseInter} Port`,
+    'Connecting Vessel Departed': `${baseInter} Port`,
+    'Arrived at Destination Port & Discharged': `${dest} Port Terminal`,
+    'Vessel Arrived at Destination Port': `${dest} Port`,
+    'Container Discharged at Destination Terminal': `${dest} Port Terminal`,
+    'Shipment Released & Delivered': deliv,
+    'Container Released from Destination Terminal (Gate-Out)': `${dest} Port Gate-Out`,
+    'Shipment Delivered to Final Destination': deliv
+  };
+
+  return locMap[stageName] || `${origin} → ${dest}`;
 }
 
 export default function ShipmentTrackingModal({
@@ -58,6 +256,7 @@ export default function ShipmentTrackingModal({
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [expandedTransshipment, setExpandedTransshipment] = useState(true);
   const modalScrollRef = useRef(null);
 
   useEffect(() => {
@@ -88,7 +287,6 @@ export default function ShipmentTrackingModal({
     };
   }, [isOpen, bookingId]);
 
-  // Always reset scroll position to top whenever modal opens or new booking loads
   useEffect(() => {
     if (isOpen) {
       if (modalScrollRef.current) {
@@ -116,125 +314,95 @@ export default function ShipmentTrackingModal({
     bStatus === 'Cancelled' ||
     dStatus.toLowerCase().includes('cancelled') ||
     timeline.some((e) => e.status.toLowerCase().includes('cancel'));
-  const isDelivered = dStatus === 'Delivered';
+  const isDelivered = dStatus === 'Shipment Released & Delivered' || dStatus === 'Shipment Delivered to Final Destination' || dStatus === 'Delivered';
 
-  // Normalize current dispatch milestone name
-  let currentMilestone = normalizeStatusName(dStatus, '', bStatus);
-  if (!currentMilestone || currentMilestone === 'Pending Approval') {
-    currentMilestone = isApproved ? 'Booking Confirmed' : 'Booking Request Submitted';
-  }
-
-  // Find rejection / cancellation reason from timeline
   const cancelEvent = timeline.find((e) => e.status.toLowerCase().includes('cancel'));
   const rejectEvent = timeline.find((e) => e.status.toLowerCase().includes('reject'));
 
-  // Build unique completed milestones list
-  const completedStages = [];
-  const seenStageNames = new Set();
+  // Route characteristics
+  const isTransshipment = Boolean(
+    (booking?.transshipments && Number(booking.transshipments) > 0) ||
+    (booking?.intermediate_port && booking.intermediate_port.trim() !== '')
+  );
+  const activeStageList = isTransshipment ? MAIN_MILESTONES_TRANSSHIPMENT : MAIN_MILESTONES_DIRECT;
 
-  timeline.forEach((evt) => {
-    const normName = normalizeStatusName(evt.status, evt.remarks, bStatus);
-    if (!seenStageNames.has(normName)) {
-      seenStageNames.add(normName);
+  // Use structured milestones from backend
+  let structuredMilestones = [];
 
-      // Determine whether remark is from Administrator Note or System Update
-      const isSystem =
-        evt.remark_type === 'system' ||
-        evt.updated_by === 'System' ||
-        (evt.remarks && evt.remarks.includes('System')) ||
-        normName === 'Booking Request Submitted' ||
-        (normName === 'Booking Confirmed' && !evt.remarks?.includes('Admin:')) ||
-        (evt.remarks && (
-          evt.remarks.toLowerCase().includes('shipment booking request submitted') ||
-          evt.remarks.toLowerCase().includes('awaiting port administrator review') ||
-          evt.remarks.toLowerCase().includes('awaiting administrator review') ||
-          evt.remarks.toLowerCase().includes('booking approved by the port administrator') ||
-          evt.remarks.toLowerCase().includes('cargo physically received') ||
-          evt.remarks.toLowerCase().includes('safely stowed and secured') ||
-          evt.remarks.toLowerCase().includes('vessel departed origin port') ||
-          evt.remarks.toLowerCase().includes('vessel berthed at destination') ||
-          evt.remarks.toLowerCase().includes('consignment discharged from vessel') ||
-          evt.remarks.toLowerCase().includes('shipment status transitioned to') ||
-          evt.remarks.toLowerCase().includes('system update')
-        ));
+  if (Array.isArray(data?.milestones) && data.milestones.length > 0) {
+    structuredMilestones = data.milestones;
+  } else if (booking) {
+    // Client-side fallback builder matching backend logic
+    const timelineByStage = {};
+    timeline.forEach((evt) => {
+      const normName = normalizeStatusName(evt.status, evt.remarks, bStatus);
+      if (!timelineByStage[normName] || new Date(evt.timestamp || evt.created_at) > new Date(timelineByStage[normName].timestamp || timelineByStage[normName].created_at)) {
+        timelineByStage[normName] = evt;
+      }
+    });
 
-      // Remove all system-generated boilerplate remarks
-      let rawRemarks = evt.remarks && evt.remarks.trim() ? evt.remarks.trim() : null;
-      if (isSystem) {
-        rawRemarks = null;
+    const normDispatch = normalizeStatusName(dStatus, '', bStatus);
+    let currentIdx = -1;
+    if (isCancelled || isRejected) {
+      currentIdx = -1;
+    } else if (isPending) {
+      currentIdx = 0;
+    } else if (isApproved && (!normDispatch || normDispatch === 'Booking Confirmed' || normDispatch === 'Pending Approval')) {
+      currentIdx = 1;
+    } else {
+      currentIdx = activeStageList.indexOf(normDispatch);
+      if (currentIdx === -1) {
+        currentIdx = isApproved ? 1 : 0;
+      }
+    }
+
+    structuredMilestones = activeStageList.map((stageName, idx) => {
+      let isCompleted = false;
+      let isCurrent = false;
+      let timestamp = null;
+      let remarks = null;
+      let updatedBy = null;
+
+      if (!isCancelled && !isRejected && idx <= currentIdx) {
+        isCompleted = true;
+        isCurrent = (idx === currentIdx);
+        const evt = timelineByStage[stageName];
+        if (evt) {
+          timestamp = evt.timestamp || evt.created_at;
+          remarks = evt.remarks || null;
+          updatedBy = evt.updated_by || 'System';
+        } else if (idx === 0) {
+          timestamp = booking.created_at;
+          remarks = null;
+          updatedBy = 'System';
+        } else if (idx === 1 && isApproved) {
+          timestamp = booking.updated_at || booking.created_at;
+          remarks = null;
+          updatedBy = 'Administrator';
+        }
       }
 
-      completedStages.push({
-        name: normName,
-        timestamp: formatMilestoneTimestamp(evt.timestamp || evt.created_at),
-        remarks: rawRemarks,
-        isSystemRemark: isSystem,
-        updatedBy: evt.updated_by || (isSystem ? 'System' : 'Administrator'),
-        intermediatePort: evt.intermediate_port || null,
-        isCurrent: false,
-      });
-    }
-  });
-
-  // If approved and 'Booking Confirmed' event wasn't in timeline yet, add it
-  if (isApproved && !seenStageNames.has('Booking Confirmed')) {
-    seenStageNames.add('Booking Confirmed');
-    completedStages.push({
-      name: 'Booking Confirmed',
-      timestamp: formatMilestoneTimestamp(booking?.updated_at || booking?.created_at),
-      remarks: null,
-      isSystemRemark: true,
-      updatedBy: 'Administrator',
-      intermediatePort: null,
-      isCurrent: false,
+      return {
+        stage_number: idx + 1,
+        name: stageName,
+        status: isCompleted ? 'Completed' : 'Pending',
+        is_completed: isCompleted,
+        is_current: isCurrent,
+        timestamp: timestamp,
+        location: getMilestoneLocation(stageName, booking),
+        remarks: remarks,
+        updated_by: updatedBy
+      };
     });
   }
 
-  // Ensure milestone sequence up to current milestone is satisfied
-  if (isApproved && !isCancelled && !isRejected) {
-    const currIdx = DISPATCH_MILESTONES.indexOf(currentMilestone);
-    if (currIdx !== -1) {
-      for (let i = 0; i <= currIdx; i++) {
-        const stageName = DISPATCH_MILESTONES[i];
-        if (!seenStageNames.has(stageName)) {
-          seenStageNames.add(stageName);
-          completedStages.push({
-            name: stageName,
-            timestamp: formatMilestoneTimestamp(booking?.updated_at || booking?.created_at),
-            remarks: null,
-            isSystemRemark: true,
-            updatedBy: 'System',
-            intermediatePort: null,
-            isCurrent: false,
-          });
-        }
-      }
-    }
-  }
-
-  // Mark latest non-cancelled stage as current
-  if (completedStages.length > 0 && !isDelivered && !isCancelled && !isRejected) {
-    completedStages[completedStages.length - 1].isCurrent = true;
-  }
-
-  // Build Upcoming Stages: strictly remaining dispatch milestones after current stage
-  let pendingStages = [];
-  if (!isCancelled && !isRejected && !isDelivered) {
-    if (isPending) {
-      // Pending: all 6 dispatch milestones are upcoming
-      pendingStages = DISPATCH_MILESTONES.map((name) => ({ name }));
-    } else {
-      const currIdx = DISPATCH_MILESTONES.indexOf(currentMilestone);
-      if (currIdx !== -1 && currIdx < DISPATCH_MILESTONES.length - 1) {
-        pendingStages = DISPATCH_MILESTONES.slice(currIdx + 1).map((name) => ({ name }));
-      }
-    }
-  }
+  const completedCount = structuredMilestones.filter((m) => m.is_completed).length;
+  const totalCount = structuredMilestones.length || (isTransshipment ? 7 : 6);
 
   return (
     <div className="modal-backdrop" onClick={(e) => { if (e.target.classList.contains('modal-backdrop')) onClose(); }}>
       <div className="modal-card tracking-modal-card">
-        {/* Fixed Non-Clipping Header */}
+        {/* Fixed Header */}
         <div className="modal-header">
           <div>
             <h3 className="modal-title">Shipment Tracking & Timeline</h3>
@@ -245,7 +413,7 @@ export default function ShipmentTrackingModal({
           </button>
         </div>
 
-        {/* Scrollable Container with scrollTop = 0 on open */}
+        {/* Scrollable Container */}
         <div className="tracking-modal-scroll-body" ref={modalScrollRef}>
           {loading ? (
             <div className="loading-state">Retrieving live tracking records from database...</div>
@@ -299,13 +467,13 @@ export default function ShipmentTrackingModal({
                   </div>
 
                   <div className="t-meta-item">
-                    <span className="t-meta-label">Dispatch Status</span>
+                    <span className="t-meta-label">Current Dispatch Status</span>
                     <span className={`tracking-status-text ${
                       isCancelled ? 'status-color-cancelled' :
                       isDelivered ? 'status-color-approved' :
                       'status-color-dispatch'
                     }`}>
-                      {isCancelled ? 'Cancelled' : isRejected ? 'Rejected' : dStatus || (isApproved ? 'Booking Confirmed' : 'Pending Approval')}
+                      {isCancelled ? 'Cancelled' : isRejected ? 'Rejected' : normalizeStatusName(dStatus) || (isApproved ? 'Booking Confirmed' : 'Booking Request Submitted')}
                     </span>
                   </div>
 
@@ -322,7 +490,7 @@ export default function ShipmentTrackingModal({
                   {booking.intermediate_port && (
                     <div className="t-meta-item full-span">
                       <span className="t-meta-label">Intermediate Transshipment Hub</span>
-                      <span className="t-meta-val highlight-port">{booking.intermediate_port}</span>
+                      <span className="t-meta-val highlight-port">{resolveIntermediatePort(booking)} Port</span>
                     </div>
                   )}
                 </div>
@@ -342,75 +510,127 @@ export default function ShipmentTrackingModal({
                 </div>
               )}
 
-              {/* Completed Milestones Section */}
+              {/* Shipment Tracking Timeline - Professional Unified 7/6 Milestone Sequence */}
               <div className="timeline-section">
-                <h4 className="timeline-section-title">
-                  Completed Milestones ({completedStages.length})
-                </h4>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                  <h4 className="timeline-section-title" style={{ margin: 0 }}>
+                    Commercial Shipment Milestones
+                  </h4>
+                  <span style={{ fontSize: '12px', fontWeight: 600, color: '#1769AA', backgroundColor: '#EAF3FB', padding: '3px 8px', borderRadius: '4px' }}>
+                    {completedCount} of {totalCount} Milestones Completed
+                  </span>
+                </div>
+
                 <div className="timeline-stepper">
-                  {completedStages.map((stage, idx) => (
-                    <div
-                      key={`${stage.name}-${idx}`}
-                      className={`timeline-step completed ${stage.isCurrent ? 'is-current-stage' : ''}`}
-                    >
-                      <div className="step-marker">
-                        <span className="marker-icon">✓</span>
-                        {idx < completedStages.length - 1 && <span className="step-connector completed"></span>}
-                      </div>
-                      <div className="step-content">
-                        <div className="step-header">
-                          <span className="step-name">{stage.name}</span>
-                          {stage.isCurrent && !isCancelled && !isRejected && (
-                            <span className="current-pulse-badge">Current Status</span>
+                  {structuredMilestones.map((stage, idx) => {
+                    const formattedTime = formatMilestoneTimestamp(stage.timestamp);
+                    const isLast = idx === structuredMilestones.length - 1;
+
+                    return (
+                      <div
+                        key={`${stage.name}-${stage.stage_number || idx}`}
+                        className={`timeline-step ${stage.is_completed ? 'completed' : 'pending'} ${stage.is_current ? 'is-current-stage' : ''}`}
+                      >
+                        <div className="step-marker">
+                          {stage.is_completed ? (
+                            <span className="marker-icon">✓</span>
+                          ) : (
+                            <span className="marker-number">{stage.stage_number || idx + 1}</span>
+                          )}
+                          {!isLast && (
+                            <span className={`step-connector ${stage.is_completed && !stage.is_current ? 'completed' : 'pending'}`}></span>
                           )}
                         </div>
-                        <div className="step-timestamp">
-                          {stage.timestamp}
-                        </div>
-                        {stage.remarks && !stage.isSystemRemark && (
-                          <div className="step-remarks admin-note">
-                            <span className="remark-tag admin-tag">
-                              Remark
-                            </span>
-                            <span className="remark-text">
-                              {stage.remarks.replace(' (Admin)', '').replace(/Reason: /g, '')}
-                            </span>
-                          </div>
-                        )}
-                        {stage.intermediatePort && (
-                          <div className="step-transshipment-info">
-                            <strong>Transshipment Hub:</strong> {stage.intermediatePort}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
 
-              {/* Upcoming Stages Section (Strictly milestones after current milestone; none if Delivered) */}
-              {pendingStages.length > 0 && !isCancelled && !isRejected && (
-                <div className="timeline-section pending-section">
-                  <h4 className="timeline-section-title pending-title">
-                    Upcoming Stages ({pendingStages.length})
-                  </h4>
-                  <div className="timeline-stepper pending-stepper">
-                    {pendingStages.map((stage, idx) => (
-                      <div key={stage.name} className="timeline-step pending">
-                        <div className="step-marker pending">
-                          <span className="marker-number">{completedStages.length + idx + 1}</span>
-                          {idx < pendingStages.length - 1 && <span className="step-connector pending"></span>}
-                        </div>
                         <div className="step-content">
                           <div className="step-header">
-                            <span className="step-name pending">{stage.name}</span>
+                            <span className={`step-name ${stage.is_completed ? '' : 'pending'}`}>
+                              {stage.name}
+                            </span>
+                            {stage.is_current && !isCancelled && !isRejected && (
+                              <span className="current-pulse-badge">Current Status</span>
+                            )}
+                            {!stage.is_completed && !isCancelled && !isRejected && (
+                              <span className="pending-pill">Pending</span>
+                            )}
                           </div>
+
+                          {/* Timestamp - Rendered ONLY for completed milestones */}
+                          {stage.is_completed && formattedTime && (
+                            <div className="step-timestamp">
+                              {formattedTime}
+                            </div>
+                          )}
+
+                          {/* Expandable Transshipment Details (only under Milestone 5 on transshipment routes) */}
+                          {stage.is_transshipment && Array.isArray(stage.sub_events) && stage.sub_events.length > 0 && (
+                            <div className="transshipment-expandable-container">
+                              <button
+                                type="button"
+                                className="btn-transshipment-toggle"
+                                onClick={() => setExpandedTransshipment((prev) => !prev)}
+                                aria-expanded={expandedTransshipment}
+                              >
+                                <span>{expandedTransshipment ? 'Hide Transshipment Details' : 'View Transshipment Details'}</span>
+                                <span className="toggle-chevron">{expandedTransshipment ? '▲' : '▼'}</span>
+                              </button>
+
+                              {expandedTransshipment && (
+                                <div className="transshipment-sub-timeline">
+                                  {stage.sub_events.map((sub, sIdx) => {
+                                    const subTime = formatMilestoneTimestamp(sub.timestamp);
+                                    return (
+                                      <div key={sub.name} className={`sub-timeline-step ${sub.is_completed ? 'completed' : 'pending'}`}>
+                                        <div className="sub-marker">
+                                          {sub.is_completed ? (
+                                            <span className="sub-check">✓</span>
+                                          ) : (
+                                            <span className="sub-circle">•</span>
+                                          )}
+                                          {sIdx < stage.sub_events.length - 1 && (
+                                            <span className={`sub-connector ${sub.is_completed ? 'completed' : 'pending'}`} />
+                                          )}
+                                        </div>
+                                        <div className="sub-content">
+                                          <div className="sub-title-row">
+                                            <span className={`sub-name ${sub.is_completed ? 'completed' : 'pending'}`}>
+                                              {sub.name}
+                                            </span>
+                                            {sub.is_completed && <span className="sub-done-tag">Completed</span>}
+                                          </div>
+                                          {sub.is_completed && subTime && (
+                                            <div className="sub-timestamp">{subTime}</div>
+                                          )}
+                                          {sub.is_completed && sub.remarks && !isSystemBoilerplate(sub.remarks) && sub.updated_by !== 'System' && (
+                                            <div className="step-remarks admin-note mt-1">
+                                              <span className="remark-tag admin-tag">Admin Note</span>
+                                              <span className="remark-text">{sub.remarks}</span>
+                                            </div>
+                                          )}
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Manual Administrator Note only (automated system updates completely removed) */}
+                          {stage.is_completed && stage.remarks && !isSystemBoilerplate(stage.remarks) && stage.updated_by !== 'System' && (
+                            <div className="step-remarks admin-note">
+                              <span className="remark-tag admin-tag">Admin Note</span>
+                              <span className="remark-text">
+                                {stage.remarks.replace(' (Admin)', '').replace(/Reason: /g, '')}
+                              </span>
+                            </div>
+                          )}
                         </div>
                       </div>
-                    ))}
-                  </div>
+                    );
+                  })}
                 </div>
-              )}
+              </div>
             </div>
           )}
         </div>

@@ -59,6 +59,12 @@ from app.database import (
     get_tracking_history,
     add_tracking_event,
     get_stages_for_booking,
+    get_valid_dispatch_stages,
+    get_next_dispatch_milestone,
+    build_structured_milestones,
+    normalize_milestone_name,
+    DIRECT_MILESTONES,
+    TRANSSHIPMENT_MILESTONES,
     VALID_SHIPMENT_STAGES,
     approve_booking,
     reject_booking,
@@ -288,6 +294,31 @@ def popular_routes():
 # ROUTE INTELLIGENCE ENGINE (PRESERVED & ENHANCED)
 # ==============================================================================
 
+def _sanitize_public_pricing(pricing_dict: Optional[dict]) -> Optional[dict]:
+    """Strip confidential internal cost, demand factor, and margin fields for non-admins."""
+    if not pricing_dict:
+        return pricing_dict
+    return {
+        "route_id": pricing_dict.get("route_id"),
+        "base_freight_usd": pricing_dict.get("base_freight_usd"),
+        "fuel_surcharge_usd": pricing_dict.get("fuel_surcharge_usd"),
+        "port_charge_usd": pricing_dict.get("port_charge_usd"),
+        "risk_surcharge_usd": pricing_dict.get("risk_surcharge_usd"),
+        "demand_adjustment_usd": pricing_dict.get("demand_adjustment_usd"),
+        "commercial_service_charge_usd": pricing_dict.get("commercial_service_charge_usd"),
+    }
+
+
+def _sanitize_public_margin(margin_dict: Optional[dict]) -> Optional[dict]:
+    """Strip confidential margin percentages and profit figures for non-admins."""
+    if not margin_dict:
+        return margin_dict
+    return {
+        "selling_price_per_container_usd": margin_dict.get("selling_price_per_container_usd"),
+        "total_selling_price_usd": margin_dict.get("total_selling_price_usd"),
+    }
+
+
 @app.post("/analyze-route")
 def analyze_route(request_body: RouteRequest, request: Request):
     """
@@ -347,70 +378,35 @@ def analyze_route(request_body: RouteRequest, request: Request):
             user_email=user_email
         )
 
-    # Restrict confidential margin and profit details to authorized administrators
+    # Restrict confidential margin, profit, and internal cost details to authorized administrators
     is_admin = bool(user and user.get("role") == "admin")
-    if result.get("status") == "success" and result.get("margin"):
-        if not is_admin:
-            result = dict(result)
-            # Commercial selling price is public; target margin % and profit are withheld from non-admins
-            result["margin"] = {
-                "selling_price_per_container_usd": result["margin"].get("selling_price_per_container_usd"),
-                "total_selling_price_usd": result["margin"].get("total_selling_price_usd"),
-            }
-            # Transparent surcharges and demand adjustment are visible; internal broker operating cost and demand_factor are withheld
-            if result.get("pricing"):
-                result["pricing"] = {
-                    "route_id": result["pricing"].get("route_id"),
-                    "base_freight_usd": result["pricing"].get("base_freight_usd"),
-                    "fuel_surcharge_usd": result["pricing"].get("fuel_surcharge_usd"),
-                    "port_charge_usd": result["pricing"].get("port_charge_usd"),
-                    "risk_surcharge_usd": result["pricing"].get("risk_surcharge_usd"),
-                    "demand_adjustment_usd": result["pricing"].get("demand_adjustment_usd"),
-                    "commercial_service_charge_usd": result["pricing"].get("commercial_service_charge_usd"),
-                }
+    if result.get("status") == "success" and not is_admin:
+        result = dict(result)
+        if result.get("margin"):
+            result["margin"] = _sanitize_public_margin(result["margin"])
+        if result.get("pricing"):
+            result["pricing"] = _sanitize_public_pricing(result["pricing"])
 
-            # Filter recommended route nested objects for non-admins
-            if result.get("recommended_route"):
-                rec = dict(result["recommended_route"])
-                if rec.get("margin"):
-                    rec["margin"] = {
-                        "selling_price_per_container_usd": rec["margin"].get("selling_price_per_container_usd"),
-                        "total_selling_price_usd": rec["margin"].get("total_selling_price_usd"),
-                    }
-                if rec.get("pricing"):
-                    rec["pricing"] = {
-                        "route_id": rec["pricing"].get("route_id"),
-                        "base_freight_usd": rec["pricing"].get("base_freight_usd"),
-                        "fuel_surcharge_usd": rec["pricing"].get("fuel_surcharge_usd"),
-                        "port_charge_usd": rec["pricing"].get("port_charge_usd"),
-                        "risk_surcharge_usd": rec["pricing"].get("risk_surcharge_usd"),
-                        "demand_adjustment_usd": rec["pricing"].get("demand_adjustment_usd"),
-                        "commercial_service_charge_usd": rec["pricing"].get("commercial_service_charge_usd"),
-                    }
-                result["recommended_route"] = rec
+        # Filter recommended route nested objects for non-admins
+        if result.get("recommended_route"):
+            rec = dict(result["recommended_route"])
+            if rec.get("margin"):
+                rec["margin"] = _sanitize_public_margin(rec["margin"])
+            if rec.get("pricing"):
+                rec["pricing"] = _sanitize_public_pricing(rec["pricing"])
+            result["recommended_route"] = rec
 
-            # Filter alternative routes for non-admins
-            if result.get("alternative_routes"):
-                filtered_alts = []
-                for alt in result["alternative_routes"]:
-                    alt_copy = dict(alt)
-                    if alt_copy.get("margin"):
-                        alt_copy["margin"] = {
-                            "selling_price_per_container_usd": alt_copy["margin"].get("selling_price_per_container_usd"),
-                            "total_selling_price_usd": alt_copy["margin"].get("total_selling_price_usd"),
-                        }
-                    if alt_copy.get("pricing"):
-                        alt_copy["pricing"] = {
-                            "route_id": alt_copy["pricing"].get("route_id"),
-                            "base_freight_usd": alt_copy["pricing"].get("base_freight_usd"),
-                            "fuel_surcharge_usd": alt_copy["pricing"].get("fuel_surcharge_usd"),
-                            "port_charge_usd": alt_copy["pricing"].get("port_charge_usd"),
-                            "risk_surcharge_usd": alt_copy["pricing"].get("risk_surcharge_usd"),
-                            "demand_adjustment_usd": alt_copy["pricing"].get("demand_adjustment_usd"),
-                            "commercial_service_charge_usd": alt_copy["pricing"].get("commercial_service_charge_usd"),
-                        }
-                    filtered_alts.append(alt_copy)
-                result["alternative_routes"] = filtered_alts
+        # Filter alternative routes for non-admins
+        if result.get("alternative_routes"):
+            filtered_alts = []
+            for alt in result["alternative_routes"]:
+                alt_copy = dict(alt)
+                if alt_copy.get("margin"):
+                    alt_copy["margin"] = _sanitize_public_margin(alt_copy["margin"])
+                if alt_copy.get("pricing"):
+                    alt_copy["pricing"] = _sanitize_public_pricing(alt_copy["pricing"])
+                filtered_alts.append(alt_copy)
+            result["alternative_routes"] = filtered_alts
 
     return result
 
@@ -836,11 +832,13 @@ def get_shipment_details(booking_id: str, user: dict = Depends(get_current_user)
 
     timeline = get_tracking_history(booking_id)
     stages = get_stages_for_booking(booking)
+    milestones = build_structured_milestones(booking, timeline)
 
     return {
         "booking": booking,
         "timeline": timeline,
-        "stages": stages
+        "stages": stages,
+        "milestones": milestones
     }
 
 
@@ -1380,38 +1378,6 @@ def admin_reject_shipment(
     }
 
 
-DISPATCH_MILESTONES = [
-    "Booking Confirmed",
-    "Cargo Received at Origin Port",
-    "Loaded onto Vessel",
-    "In Transit",
-    "Arrived at Destination Port",
-    "Delivered"
-]
-
-def get_next_dispatch_milestone(current_dispatch_status: str) -> Optional[str]:
-    curr = (current_dispatch_status or "").strip()
-    if curr in ["Pending", "Pending Approval", "Booking Confirmed", "Order Placed", "Approved", "Approved - Ready for Dispatch"]:
-        return "Cargo Received at Origin Port"
-    if curr in ["Cargo Received at Origin Port", "Cargo Received at Port"]:
-        return "Loaded onto Vessel"
-    if curr == "Loaded onto Vessel":
-        return "In Transit"
-    if curr == "In Transit":
-        return "Arrived at Destination Port"
-    if curr == "Arrived at Destination Port":
-        return "Delivered"
-    if curr == "Delivered":
-        return None
-    try:
-        idx = DISPATCH_MILESTONES.index(curr)
-        if idx < len(DISPATCH_MILESTONES) - 1:
-            return DISPATCH_MILESTONES[idx + 1]
-        return None
-    except ValueError:
-        return "Cargo Received at Origin Port"
-
-
 @app.post("/admin/shipments/{booking_id}/update-status")
 def admin_update_shipment_status(
     booking_id: str,
@@ -1428,16 +1394,19 @@ def admin_update_shipment_status(
     - Prevents moving backwards.
     - Prevents further updates after Delivered.
     """
-    clean_status = req.status.strip()
-    if clean_status not in DISPATCH_MILESTONES:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Invalid dispatch milestone '{clean_status}'. Must be one of: {', '.join(DISPATCH_MILESTONES)}."
-        )
-
     booking = get_booking_by_id(booking_id)
     if not booking:
         raise HTTPException(status_code=404, detail=f"Booking '{booking_id}' not found.")
+
+    valid_stages = get_valid_dispatch_stages(booking)
+    clean_status = req.status.strip()
+    norm_status = normalize_milestone_name(clean_status)
+
+    if norm_status not in valid_stages:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid dispatch milestone '{clean_status}'. Must be one of: {', '.join(valid_stages)}."
+        )
 
     if booking.get("booking_status") != "Approved":
         raise HTTPException(
@@ -1445,11 +1414,11 @@ def admin_update_shipment_status(
             detail=f"Cannot update dispatch for booking in '{booking.get('booking_status')}' status. Booking must be Approved first."
         )
 
-    curr_disp = booking.get("dispatch_status") or "Booking Confirmed"
-    if curr_disp == "Delivered":
+    curr_disp = normalize_milestone_name(booking.get("dispatch_status") or "Booking Confirmed")
+    if curr_disp in ["Shipment Released & Delivered", "Shipment Delivered to Final Destination", "Delivered"]:
         raise HTTPException(
             status_code=400,
-            detail="Shipment has already been Delivered. No further dispatch updates are permitted."
+            detail="Shipment has already been Delivered to final destination. No further dispatch updates are permitted."
         )
 
     if booking.get("booking_status") == "Cancelled" or "cancelled" in curr_disp.lower():
@@ -1458,21 +1427,21 @@ def admin_update_shipment_status(
             detail="Cannot update dispatch for a cancelled shipment."
         )
 
-    expected_next = get_next_dispatch_milestone(curr_disp)
+    expected_next = get_next_dispatch_milestone(curr_disp, booking)
     if not expected_next:
         raise HTTPException(
             status_code=400,
             detail="Shipment has completed all dispatch stages."
         )
 
-    if clean_status != expected_next:
+    if norm_status != expected_next and norm_status != curr_disp:
         raise HTTPException(
             status_code=400,
             detail=f"Milestone progression is restricted to sequential order: Current milestone is '{curr_disp}'. The next valid milestone is '{expected_next}'. Skipping milestones or moving backwards is strictly prohibited."
         )
 
     admin_name = admin.get("full_name") or "Administrator"
-    server_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    server_time = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
     user_remark = req.remarks.strip() if req.remarks else ""
     remark_type = "admin" if user_remark else "system"
 
