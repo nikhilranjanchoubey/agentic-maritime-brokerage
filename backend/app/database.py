@@ -82,6 +82,14 @@ def migrate_legacy_milestones(conn):
     conn.commit()
 
 
+def split_full_name(full_name: str) -> tuple[str, str]:
+    """Split a full name into (first_name, last_name)."""
+    parts = (full_name or "").strip().split(None, 1)
+    if not parts:
+        return ("", "")
+    return (parts[0], parts[1] if len(parts) > 1 else "")
+
+
 def init_db():
     """Initialize SQLite tables and seed default administrator and demo user accounts."""
     conn = get_db_connection()
@@ -95,6 +103,8 @@ def init_db():
             password_hash TEXT NOT NULL,
             salt TEXT NOT NULL,
             full_name TEXT NOT NULL,
+            first_name TEXT DEFAULT '',
+            last_name TEXT DEFAULT '',
             role TEXT NOT NULL DEFAULT 'user',
             company TEXT DEFAULT '',
             status TEXT NOT NULL DEFAULT 'Active',
@@ -108,6 +118,8 @@ def init_db():
 
     # Ensure profile and status columns exist if table was previously created
     for col, col_type in [
+        ("first_name", "TEXT DEFAULT ''"),
+        ("last_name", "TEXT DEFAULT ''"),
         ("status", "TEXT DEFAULT 'Active'"),
         ("phone", "TEXT DEFAULT ''"),
         ("address", "TEXT DEFAULT ''"),
@@ -117,6 +129,16 @@ def init_db():
             cursor.execute(f"ALTER TABLE users ADD COLUMN {col} {col_type}")
         except Exception:
             pass
+
+    # Backfill first_name / last_name for existing rows if empty
+    cursor.execute("SELECT id, full_name, first_name, last_name FROM users")
+    for row in cursor.fetchall():
+        if not (row["first_name"] or "").strip() and (row["full_name"] or "").strip():
+            fn, ln = split_full_name(row["full_name"])
+            cursor.execute(
+                "UPDATE users SET first_name = ?, last_name = ? WHERE id = ?",
+                (fn, ln, row["id"])
+            )
 
     # Ensure booking_status and dispatch_status exist in bookings table
     for col, col_type in [
@@ -250,10 +272,11 @@ def init_db():
         if not existing:
             pwd_hash, salt = hash_password(acc["password"])
             now = datetime.utcnow().isoformat()
+            fn, ln = split_full_name(acc["full_name"])
             cursor.execute("""
-                INSERT INTO users (email, password_hash, salt, full_name, role, company, phone, address, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (acc["email"].lower(), pwd_hash, salt, acc["full_name"], acc["role"], acc.get("company", ""), acc.get("phone", ""), acc.get("address", ""), now))
+                INSERT INTO users (email, password_hash, salt, full_name, first_name, last_name, role, company, phone, address, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (acc["email"].lower(), pwd_hash, salt, acc["full_name"], fn, ln, acc["role"], acc.get("company", ""), acc.get("phone", ""), acc.get("address", ""), now))
 
     # Safely migrate legacy status values to professional milestone names
     migrate_legacy_milestones(conn)
@@ -305,18 +328,23 @@ def create_user(
     role: str = "user",
     company: str = "",
     phone: str = "",
-    address: str = ""
+    address: str = "",
+    first_name: Optional[str] = None,
+    last_name: Optional[str] = None
 ) -> Dict[str, Any]:
     conn = get_db_connection()
     cursor = conn.cursor()
     now = datetime.utcnow().isoformat()
+    fn, ln = split_full_name(full_name)
+    first_clean = (first_name if first_name is not None else fn).strip()
+    last_clean = (last_name if last_name is not None else ln).strip()
     # Ensure consecutive sequential IDs starting from MAX(id) + 1 (e.g. 3, 4, 5...)
     cursor.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM users")
     next_id = cursor.fetchone()[0]
     cursor.execute("""
-        INSERT INTO users (id, email, password_hash, salt, full_name, role, company, phone, address, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """, (next_id, email.strip().lower(), password_hash, salt, full_name.strip(), role, company.strip(), phone.strip(), address.strip(), now))
+        INSERT INTO users (id, email, password_hash, salt, full_name, first_name, last_name, role, company, phone, address, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (next_id, email.strip().lower(), password_hash, salt, full_name.strip(), first_clean, last_clean, role, company.strip(), phone.strip(), address.strip(), now))
     cursor.execute("UPDATE sqlite_sequence SET seq = ? WHERE name = 'users'", (next_id,))
     conn.commit()
     conn.close()
@@ -353,15 +381,21 @@ def update_user_profile(
     company: str = "",
     phone: str = "",
     address: str = "",
-    country: str = ""
+    country: str = "",
+    first_name: Optional[str] = None,
+    last_name: Optional[str] = None
 ) -> Optional[Dict[str, Any]]:
     conn = get_db_connection()
     cursor = conn.cursor()
+    fn, ln = split_full_name(full_name)
+    first_clean = (first_name if first_name is not None else fn).strip()
+    last_clean = (last_name if last_name is not None else ln).strip()
+    combined_full = f"{first_clean} {last_clean}".strip() or full_name.strip()
     cursor.execute("""
         UPDATE users
-        SET full_name = ?, company = ?, phone = ?, address = ?, country = ?
+        SET full_name = ?, first_name = ?, last_name = ?, company = ?, phone = ?, address = ?, country = ?
         WHERE id = ?
-    """, (full_name.strip(), company.strip(), phone.strip(), address.strip(), country.strip(), user_id))
+    """, (combined_full, first_clean, last_clean, company.strip(), phone.strip(), address.strip(), country.strip(), user_id))
     conn.commit()
     conn.close()
     return get_user_by_id(user_id)
@@ -385,7 +419,7 @@ def list_all_users() -> List[Dict[str, Any]]:
     conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute("""
-        SELECT id, email, full_name, role, company, status, phone, address, country, created_at, last_login
+        SELECT id, email, full_name, first_name, last_name, role, company, status, phone, address, country, created_at, last_login
         FROM users ORDER BY id ASC
     """)
     rows = cursor.fetchall()
@@ -405,13 +439,14 @@ def admin_create_user(
     conn = get_db_connection()
     cursor = conn.cursor()
     now = datetime.utcnow().isoformat()
+    fn, ln = split_full_name(full_name)
     # Ensure consecutive sequential IDs: 3, 4, 5...
     cursor.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM users")
     next_id = cursor.fetchone()[0]
     cursor.execute("""
-        INSERT INTO users (id, email, password_hash, salt, full_name, role, company, status, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """, (next_id, email.strip().lower(), password_hash, salt, full_name.strip(), role.strip().lower(), company.strip(), status.strip(), now))
+        INSERT INTO users (id, email, password_hash, salt, full_name, first_name, last_name, role, company, status, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (next_id, email.strip().lower(), password_hash, salt, full_name.strip(), fn, ln, role.strip().lower(), company.strip(), status.strip(), now))
     cursor.execute("UPDATE sqlite_sequence SET seq = ? WHERE name = 'users'", (next_id,))
     conn.commit()
     conn.close()
@@ -428,11 +463,12 @@ def admin_update_user(
 ) -> Optional[Dict[str, Any]]:
     conn = get_db_connection()
     cursor = conn.cursor()
+    fn, ln = split_full_name(full_name)
     cursor.execute("""
         UPDATE users
-        SET full_name = ?, email = ?, role = ?, company = ?, status = ?
+        SET full_name = ?, first_name = ?, last_name = ?, email = ?, role = ?, company = ?, status = ?
         WHERE id = ?
-    """, (full_name.strip(), email.strip().lower(), role.strip().lower(), company.strip(), status.strip(), user_id))
+    """, (full_name.strip(), fn, ln, email.strip().lower(), role.strip().lower(), company.strip(), status.strip(), user_id))
     conn.commit()
     conn.close()
     return get_user_by_id(user_id)

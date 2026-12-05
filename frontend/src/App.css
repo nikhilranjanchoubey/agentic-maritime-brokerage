@@ -3105,6 +3105,218 @@ button:disabled {
   user-select: none;
 }
 
+.profile-trigger-btn {
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.profile-trigger-btn:hover {
+  background-color: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.42);
+}
+
+.profile-trigger-btn:active {
+  transform: translateY(1px);
+}
+
+/* --- ACCOUNT PROFILE & SETTINGS MODAL --- */
+.profile-modal-dialog {
+  max-width: 660px;
+  width: 95%;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.profile-modal-subtitle {
+  margin: 4px 0 0 0;
+  font-size: 12.5px;
+  color: #5A6A80;
+  font-weight: 400;
+}
+
+.profile-modal-body {
+  padding: 20px 24px !important;
+  overflow-y: auto;
+}
+
+.profile-banner-card {
+  background: linear-gradient(135deg, #F0F7FF 0%, #F8FAFC 100%);
+  border: 1px solid #D3E3F5;
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.profile-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.profile-large-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #1976D2 0%, #123456 100%);
+  color: #FFFFFF;
+  font-size: 22px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 3px 10px rgba(18, 52, 86, 0.2);
+}
+
+.profile-large-avatar.is-admin {
+  background: linear-gradient(135deg, #0284C7 0%, #0F172A 100%);
+}
+
+.profile-banner-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.profile-banner-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.profile-banner-name {
+  font-size: 17px;
+  font-weight: 700;
+  color: #123456;
+}
+
+.profile-role-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.profile-role-pill.role-shipper {
+  background-color: #E0F2FE;
+  color: #0369A1;
+  border: 1px solid #BAE6FD;
+}
+
+.profile-role-pill.role-admin {
+  background-color: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #FDE68A;
+}
+
+.profile-status-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: #DCFCE7;
+  color: #166534;
+  border: 1px solid #BBF7D0;
+}
+
+.profile-banner-email {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #334E68;
+}
+
+.profile-banner-dates {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: #627D98;
+}
+
+.profile-banner-dates span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.profile-modal-tabs {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid #E2E8F0;
+  padding-bottom: 10px;
+}
+
+.profile-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: #486581;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.profile-tab-btn:hover {
+  background-color: #F1F5F9;
+  color: #123456;
+}
+
+.profile-tab-btn.active {
+  background-color: #EAF3FB;
+  color: #1769AA;
+  border-color: #BAE3FF;
+}
+
+.profile-form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.inline-field-icon {
+  vertical-align: -2px;
+  margin-right: 4px;
+  color: #5A6A80;
+}
+
+.input-readonly {
+  background-color: #F1F5F9 !important;
+  color: #486581 !important;
+  cursor: not-allowed;
+}
+
+.profile-save-row {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
+}
+
+.profile-modal-footer {
+  justify-content: space-between !important;
+  align-items: center;
+}
+
+.profile-signout-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  font-size: 13px;
+}
+
 .user-avatar-circle {
   width: 22px;
   height: 22px;

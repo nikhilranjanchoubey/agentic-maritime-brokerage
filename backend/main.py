@@ -52,6 +52,7 @@ from app.database import (
     get_platform_stats,
     update_user_profile,
     update_user_password,
+    split_full_name,
     create_booking,
     get_booking_by_id,
     get_user_bookings,
@@ -517,6 +518,28 @@ def validate_email_address(email: Optional[str]) -> Optional[str]:
     return None
 
 
+def _serialize_user_profile(user: dict) -> dict:
+    """Serialize user profile consistently across auth and profile endpoints."""
+    fn_fallback, ln_fallback = split_full_name(user.get("full_name", ""))
+    first_name = (user.get("first_name") or "").strip() or fn_fallback
+    last_name = (user.get("last_name") if user.get("last_name") is not None else ln_fallback).strip()
+    return {
+        "id": user["id"],
+        "email": user["email"],
+        "first_name": first_name,
+        "last_name": last_name,
+        "full_name": user["full_name"],
+        "role": user["role"],
+        "company": user.get("company", "") or "",
+        "phone": user.get("phone", "") or "",
+        "address": user.get("address", "") or "",
+        "country": user.get("country", "") or "",
+        "status": user.get("status", "Active") or "Active",
+        "created_at": user.get("created_at", ""),
+        "last_login": user.get("last_login"),
+    }
+
+
 @app.post("/auth/register")
 def register(req: RegisterRequest):
     """Register a new shipper account with secure password hashing and profile validation."""
@@ -573,7 +596,9 @@ def register(req: RegisterRequest):
         role="user",
         company=req.company or "",
         phone=phone_raw,
-        address=req.address or ""
+        address=req.address or "",
+        first_name=first,
+        last_name=last
     )
 
     token = create_access_token({
@@ -587,15 +612,7 @@ def register(req: RegisterRequest):
         "status": "success",
         "message": "Shipper account created successfully.",
         "token": token,
-        "user": {
-            "id": new_user["id"],
-            "email": new_user["email"],
-            "full_name": new_user["full_name"],
-            "role": new_user["role"],
-            "company": new_user["company"],
-            "phone": new_user.get("phone", ""),
-            "address": new_user.get("address", "")
-        }
+        "user": _serialize_user_profile(new_user)
     }
 
 
@@ -634,15 +651,7 @@ def login(req: LoginRequest):
         "status": "success",
         "message": f"Welcome back, {user['full_name']}!",
         "token": token,
-        "user": {
-            "id": user["id"],
-            "email": user["email"],
-            "full_name": user["full_name"],
-            "role": user["role"],
-            "company": user.get("company", ""),
-            "phone": user.get("phone", ""),
-            "address": user.get("address", "")
-        }
+        "user": _serialize_user_profile(user)
     }
 
 
@@ -650,17 +659,7 @@ def login(req: LoginRequest):
 def get_profile(user: dict = Depends(get_current_user)):
     """Return current authenticated user profile."""
     return {
-        "user": {
-            "id": user["id"],
-            "email": user["email"],
-            "full_name": user["full_name"],
-            "role": user["role"],
-            "company": user.get("company", ""),
-            "phone": user.get("phone", ""),
-            "address": user.get("address", ""),
-            "created_at": user["created_at"],
-            "last_login": user.get("last_login")
-        }
+        "user": _serialize_user_profile(user)
     }
 
 
@@ -678,17 +677,7 @@ def user_dashboard(user: dict = Depends(get_current_user)):
     total_freight_quoted = sum(s.get("total_freight_usd", 0.0) or 0.0 for s in searches)
 
     return {
-        "user": {
-            "id": user["id"],
-            "full_name": user["full_name"],
-            "email": user["email"],
-            "role": user["role"],
-            "company": user.get("company", ""),
-            "phone": user.get("phone", ""),
-            "address": user.get("address", ""),
-            "country": user.get("country", ""),
-            "created_at": user.get("created_at", "")
-        },
+        "user": _serialize_user_profile(user),
         "stats": {
             "total_searches": len(searches),
             "saved_routes_count": len(saved),
@@ -702,31 +691,44 @@ def user_dashboard(user: dict = Depends(get_current_user)):
 
 @app.put("/user/profile")
 def update_profile(req: UserProfileUpdateRequest, user: dict = Depends(get_current_user)):
-    """Update commercial freight broker profile information."""
+    """Update authenticated user's profile information (Shipper or Admin)."""
+    first = (req.first_name or "").strip()
+    last = (req.last_name or "").strip()
+    if not first and req.full_name and req.full_name.strip():
+        first, parsed_last = split_full_name(req.full_name)
+        if not last:
+            last = parsed_last
+
+    if not first:
+        raise HTTPException(status_code=400, detail="First Name is required.")
+    if re.search(r"\d", first) or not re.match(r"^[a-zA-Z\s'-]+$", first):
+        raise HTTPException(status_code=400, detail="First Name must contain letters only (no numbers allowed).")
+    if last and (re.search(r"\d", last) or not re.match(r"^[a-zA-Z\s'-]+$", last)):
+        raise HTTPException(status_code=400, detail="Last Name must contain letters only (no numbers allowed).")
+
+    phone_clean = (req.phone or "").strip()
+    if phone_clean:
+        phone_err = validate_mobile_number(phone_clean)
+        if phone_err:
+            raise HTTPException(status_code=400, detail=phone_err)
+
+    combined_full = f"{first} {last}".strip()
     updated = update_user_profile(
         user_id=user["id"],
-        full_name=req.full_name,
+        full_name=combined_full,
         company=req.company or "",
-        phone=req.phone or "",
+        phone=phone_clean,
         address=req.address or "",
-        country=req.country or ""
+        country=req.country or "",
+        first_name=first,
+        last_name=last
     )
     if not updated:
         raise HTTPException(status_code=400, detail="Failed to update profile.")
     return {
         "status": "success",
         "message": "Profile updated successfully.",
-        "user": {
-            "id": updated["id"],
-            "email": updated["email"],
-            "full_name": updated["full_name"],
-            "role": updated["role"],
-            "company": updated.get("company", ""),
-            "phone": updated.get("phone", ""),
-            "address": updated.get("address", ""),
-            "country": updated.get("country", ""),
-            "created_at": updated.get("created_at", "")
-        }
+        "user": _serialize_user_profile(updated)
     }
 
 

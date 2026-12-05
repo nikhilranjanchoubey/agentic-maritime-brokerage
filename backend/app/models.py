@@ -88,7 +88,9 @@ class PricingRecordUpdate(BaseModel):
 
 
 class UserProfileUpdateRequest(BaseModel):
-    full_name: str
+    first_name: Optional[str] = ""
+    last_name: Optional[str] = ""
+    full_name: Optional[str] = ""
     company: Optional[str] = ""
     phone: Optional[str] = ""
     address: Optional[str] = ""

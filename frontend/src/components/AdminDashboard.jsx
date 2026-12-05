@@ -31,6 +31,7 @@ import ShipmentTrackingModal, {
   TRANSSHIPMENT_MILESTONES,
   normalizeStatusName
 } from './ShipmentTrackingModal';
+import AccountProfileModal from './AccountProfileModal';
 
 const SHIPMENT_STAGES = UNIFIED_MAIN_MILESTONES;
 
@@ -212,6 +213,7 @@ export default function AdminDashboard({ onBackToHome }) {
   // Tracking Modal State
   const [trackingModalOpen, setTrackingModalOpen] = useState(false);
   const [trackingBookingId, setTrackingBookingId] = useState(null);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
 
   // Clear notifications on tab switch or logout
   useEffect(() => {
@@ -912,10 +914,17 @@ export default function AdminDashboard({ onBackToHome }) {
         </nav>
 
         <div className="admin-header-actions">
-          <span className="admin-badge">
-            <span className="user-avatar-circle admin-avatar-circle">A</span>
+          <button
+            type="button"
+            className="admin-badge profile-trigger-btn"
+            onClick={() => setProfileModalOpen(true)}
+            title="View & edit administrator profile"
+          >
+            <span className="user-avatar-circle admin-avatar-circle">
+              {(currentAdmin?.first_name || currentAdmin?.full_name || 'A').charAt(0).toUpperCase()}
+            </span>
             <span className="user-name-text">{currentAdmin?.full_name || 'Admin'}</span>
-          </span>
+          </button>
           <button type="button" className="btn-secondary btn-sm" onClick={logout}>
             Sign Out
           </button>
@@ -2158,6 +2167,12 @@ export default function AdminDashboard({ onBackToHome }) {
           setTrackingModalOpen(false);
           setTrackingBookingId(null);
         }}
+      />
+
+      {/* Account Profile & Settings Modal */}
+      <AccountProfileModal
+        isOpen={profileModalOpen}
+        onClose={() => setProfileModalOpen(false)}
       />
     </div>
   );

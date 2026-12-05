@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import AccountProfileModal from './AccountProfileModal';
 
 export default function Navbar({ onOpenAuth, currentView = 'how-it-works', setCurrentView, onNavClick }) {
   const { user, isAuthenticated, logout } = useAuth();
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
 
   const handleNavigate = (target) => {
     if (onNavClick) {
@@ -59,14 +61,19 @@ export default function Navbar({ onOpenAuth, currentView = 'how-it-works', setCu
       <div className="shipper-header-actions">
         {isAuthenticated ? (
           <>
-            <span className="shipper-badge">
+            <button
+              type="button"
+              className="shipper-badge profile-trigger-btn"
+              onClick={() => setProfileModalOpen(true)}
+              title="View & edit account profile"
+            >
               <span className="user-avatar-circle">
-                {(user?.full_name || user?.email || 'U').charAt(0).toUpperCase()}
+                {(user?.first_name || user?.full_name || user?.email || 'U').charAt(0).toUpperCase()}
               </span>
               <span className="user-name-text">
                 {user?.full_name || user?.email?.split('@')[0] || 'Shipper'}
               </span>
-            </span>
+            </button>
             <button type="button" className="btn-secondary btn-sm" onClick={handleLogout}>
               Sign Out
             </button>
@@ -90,6 +97,11 @@ export default function Navbar({ onOpenAuth, currentView = 'how-it-works', setCu
           </>
         )}
       </div>
+
+      <AccountProfileModal
+        isOpen={profileModalOpen}
+        onClose={() => setProfileModalOpen(false)}
+      />
     </header>
   );
 }

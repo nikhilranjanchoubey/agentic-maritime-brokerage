@@ -24,6 +24,7 @@ import {
   cancelUserShipment,
 } from '../services/api';
 import ShipmentTrackingModal from './ShipmentTrackingModal';
+import AccountProfileModal from './AccountProfileModal';
 
 const CARGO_TYPES = [
   'Dry Container (General)',
@@ -87,6 +88,7 @@ export default function ShipperDashboard({
   // User Bookings State
   const [userBookings, setUserBookings] = useState([]);
   const [bookingsLoading, setBookingsLoading] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
 
   // Tracking Modal State
   const [trackingModalOpen, setTrackingModalOpen] = useState(false);
@@ -512,14 +514,19 @@ export default function ShipperDashboard({
         <div className="shipper-header-actions">
           {isAuthenticated ? (
             <>
-              <span className="shipper-badge">
+              <button
+                type="button"
+                className="shipper-badge profile-trigger-btn"
+                onClick={() => setProfileModalOpen(true)}
+                title="View & edit account profile"
+              >
                 <span className="user-avatar-circle">
-                  {(user?.full_name || user?.email || 'U').charAt(0).toUpperCase()}
+                  {(user?.first_name || user?.full_name || user?.email || 'U').charAt(0).toUpperCase()}
                 </span>
                 <span className="user-name-text">
                   {user?.full_name || user?.email?.split('@')[0] || 'Shipper'}
                 </span>
-              </span>
+              </button>
               <button type="button" className="btn-secondary btn-sm" onClick={logout}>
                 Sign Out
               </button>
@@ -1478,6 +1485,12 @@ export default function ShipperDashboard({
           setTrackingModalOpen(false);
           setTrackingBookingId(null);
         }}
+      />
+
+      {/* Account Profile & Settings Modal */}
+      <AccountProfileModal
+        isOpen={profileModalOpen}
+        onClose={() => setProfileModalOpen(false)}
       />
     </div>
   );
