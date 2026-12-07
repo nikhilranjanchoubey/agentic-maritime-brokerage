@@ -895,7 +895,7 @@ export default function AdminDashboard({ onBackToHome }) {
             className={`admin-nav-btn ${activeTab === 'shipments' ? 'active' : ''}`}
             onClick={() => setActiveTab('shipments')}
           >
-            Shipment Requests
+            Shipment Management
           </button>
           <button
             type="button"
@@ -1172,7 +1172,7 @@ export default function AdminDashboard({ onBackToHome }) {
         {activeTab === 'shipments' && (
           <div className="admin-section">
             <div className="section-header-block">
-              <h2>Shipment Requests Management</h2>
+              <h2>Shipment Management</h2>
               <p className="section-desc">Manage all commercial bookings, verify route parameters, and track dispatch status.</p>
             </div>
 
