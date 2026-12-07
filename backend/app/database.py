@@ -123,7 +123,8 @@ def init_db():
         ("status", "TEXT DEFAULT 'Active'"),
         ("phone", "TEXT DEFAULT ''"),
         ("address", "TEXT DEFAULT ''"),
-        ("country", "TEXT DEFAULT ''")
+        ("country", "TEXT DEFAULT ''"),
+        ("quotations_backfilled", "INTEGER DEFAULT 0")
     ]:
         try:
             cursor.execute(f"ALTER TABLE users ADD COLUMN {col} {col_type}")
@@ -239,6 +240,45 @@ def init_db():
             timestamp TEXT NOT NULL,
             created_at TEXT NOT NULL,
             FOREIGN KEY (booking_id) REFERENCES bookings(booking_id) ON DELETE CASCADE
+        )
+    """)
+
+    # User Quotations Table (stores customer-facing quotation history for PDF downloads; zero confidential margin fields)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS user_quotations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            quotation_ref TEXT UNIQUE NOT NULL,
+            user_id INTEGER NOT NULL,
+            route_id TEXT NOT NULL,
+            origin TEXT NOT NULL,
+            destination TEXT NOT NULL,
+            route_type TEXT DEFAULT 'Direct',
+            cargo_type TEXT NOT NULL,
+            containers INTEGER NOT NULL DEFAULT 1,
+            transit_days INTEGER DEFAULT 0,
+            distance_nm INTEGER DEFAULT 0,
+            transshipments INTEGER DEFAULT 0,
+            intermediate_port TEXT DEFAULT '',
+            base_freight_usd REAL DEFAULT 0.0,
+            fuel_surcharge_usd REAL DEFAULT 0.0,
+            port_charge_usd REAL DEFAULT 0.0,
+            risk_surcharge_usd REAL DEFAULT 0.0,
+            commercial_service_charge_usd REAL DEFAULT 0.0,
+            price_per_container_usd REAL DEFAULT 0.0,
+            total_quotation_usd REAL DEFAULT 0.0,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )
+    """)
+
+    # User Notification Read State Table
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS user_notification_reads (
+            user_id INTEGER NOT NULL,
+            event_key TEXT NOT NULL,
+            read_at TEXT NOT NULL,
+            PRIMARY KEY (user_id, event_key),
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         )
     """)
 
@@ -1019,7 +1059,17 @@ def build_structured_milestones(booking: Dict[str, Any], raw_timeline: Optional[
 
     # Find curr_idx in main stages
     curr_idx = -1
-    if current_milestone in stages:
+    if is_cancelled or is_rejected:
+        # Derive highest actually reached stage from recorded tracking events before cancellation/rejection
+        for idx, st_name in enumerate(stages):
+            if st_name in completed_map:
+                curr_idx = idx
+            elif st_name == "Transshipment Completed" and any(se in completed_map for se in TRANSSHIPMENT_SUB_EVENTS):
+                curr_idx = idx
+                is_trans_sub = True
+        if curr_idx == -1:
+            curr_idx = 0
+    elif current_milestone in stages:
         curr_idx = stages.index(current_milestone)
     elif is_trans_sub:
         curr_idx = stages.index("Transshipment Completed") if "Transshipment Completed" in stages else 4
@@ -1031,20 +1081,20 @@ def build_structured_milestones(booking: Dict[str, Any], raw_timeline: Optional[
         # Handling for Transshipment Completed (Milestone 5 on transshipment routes)
         if stage_name == "Transshipment Completed":
             sub_events = []
-            all_sub_completed = True
             latest_sub_ts = None
 
             # Sub-event index in TRANSSHIPMENT_SUB_EVENTS if currently in sub-events
-            curr_sub_idx = TRANSSHIPMENT_SUB_EVENTS.index(current_milestone) if is_trans_sub else (-1 if curr_idx < i else 4)
+            if is_cancelled or is_rejected:
+                recorded_sub_indices = [idx for idx, sn in enumerate(TRANSSHIPMENT_SUB_EVENTS) if sn in completed_map]
+                curr_sub_idx = max(recorded_sub_indices) if recorded_sub_indices else -1
+            else:
+                curr_sub_idx = TRANSSHIPMENT_SUB_EVENTS.index(current_milestone) if is_trans_sub else (-1 if curr_idx < i else 4)
 
             for s_idx, s_name in enumerate(TRANSSHIPMENT_SUB_EVENTS):
                 s_evt = completed_map.get(s_name)
                 s_location = get_milestone_location(s_name, booking)
 
-                if is_cancelled and (curr_idx < i or (is_trans_sub and s_idx > curr_sub_idx)):
-                    s_completed = False
-                    s_ts = None
-                elif is_rejected and (curr_idx < i or (is_trans_sub and s_idx > curr_sub_idx)):
+                if (is_cancelled or is_rejected) and s_evt is None:
                     s_completed = False
                     s_ts = None
                 elif s_evt is not None or (curr_idx > i) or (is_trans_sub and s_idx <= curr_sub_idx):
@@ -1054,28 +1104,36 @@ def build_structured_milestones(booking: Dict[str, Any], raw_timeline: Optional[
                 else:
                     s_completed = False
                     s_ts = None
-                    all_sub_completed = False
 
                 sub_events.append({
                     "name": s_name,
                     "is_completed": s_completed,
-                    "status": "Completed" if s_completed else "Pending",
+                    "status": "Completed" if s_completed else ("Cancelled" if is_cancelled else ("Rejected" if is_rejected else "Pending")),
                     "timestamp": s_ts,
                     "location": s_location,
                     "remarks": s_evt.get("remarks") if (s_evt and s_evt.get("updated_by") != "System") else None,
                     "updated_by": s_evt.get("updated_by") if s_evt else None
                 })
 
-            # Check if an explicit "Transshipment Completed" event exists
+            all_sub_completed = bool(sub_events) and all(se["is_completed"] for se in sub_events)
+
+            # Check if an explicit "Transshipment Completed" event exists (or non-cancelled shipment already passed stage i)
             trans_completed_evt = completed_map.get("Transshipment Completed")
-            if trans_completed_evt or (curr_idx > i):
+            if trans_completed_evt or (not is_cancelled and not is_rejected and curr_idx > i):
                 all_sub_completed = True
                 if trans_completed_evt:
                     latest_sub_ts = trans_completed_evt.get("timestamp") or latest_sub_ts
 
             is_completed = all_sub_completed
-            is_current = (curr_idx == i and not is_completed) or (curr_idx == i and is_completed and i == curr_idx)
-            status = "Completed" if is_completed else ("Current" if (curr_idx == i or is_trans_sub) else "Pending")
+            is_current = (not is_cancelled and not is_rejected) and (curr_idx == i)
+            if is_completed:
+                status = "Completed"
+            elif is_cancelled:
+                status = "Cancelled"
+            elif is_rejected:
+                status = "Rejected"
+            else:
+                status = "Current" if (curr_idx == i or is_trans_sub) else "Pending"
             timestamp = latest_sub_ts if is_completed else None
 
             milestones_list.append({
@@ -1111,7 +1169,7 @@ def build_structured_milestones(booking: Dict[str, Any], raw_timeline: Optional[
             updated_by = None
         elif evt is not None or (curr_idx != -1 and i <= curr_idx):
             is_completed = True
-            is_current = (i == curr_idx)
+            is_current = (not is_cancelled and not is_rejected) and (i == curr_idx)
             status = "Current" if is_current else "Completed"
             if evt:
                 timestamp = evt.get("timestamp") or evt.get("created_at")
@@ -1160,6 +1218,39 @@ def build_structured_milestones(booking: Dict[str, Any], raw_timeline: Optional[
             "remarks": remarks,
             "updated_by": updated_by
         })
+
+    if is_cancelled or is_rejected:
+        completed_only = [m for m in milestones_list if m.get("is_completed")]
+        if any(se in completed_map for se in TRANSSHIPMENT_SUB_EVENTS) and not any(m.get("name") == "Transshipment Completed" for m in completed_only):
+            for m in milestones_list:
+                if m.get("name") == "Transshipment Completed":
+                    partial_subs = [se for se in (m.get("sub_events") or []) if se.get("is_completed")]
+                    if partial_subs:
+                        m_copy = dict(m)
+                        m_copy["sub_events"] = partial_subs
+                        completed_only.append(m_copy)
+                    break
+
+        terminal_name = "Cancelled" if is_cancelled else "Rejected"
+        terminal_evt = completed_map.get("Booking Cancelled" if is_cancelled else "Booking Rejected")
+        terminal_ts = (
+            (terminal_evt.get("timestamp") or terminal_evt.get("created_at"))
+            if terminal_evt else (booking.get("updated_at") or booking.get("created_at"))
+        )
+        terminal_remarks = terminal_evt.get("remarks") if terminal_evt else None
+        completed_only.append({
+            "stage_number": len(completed_only) + 1,
+            "name": terminal_name,
+            "status": terminal_name,
+            "is_completed": False,
+            "is_current": False,
+            "is_terminal_error": True,
+            "timestamp": terminal_ts,
+            "location": "",
+            "remarks": terminal_remarks,
+            "updated_by": terminal_evt.get("updated_by") if terminal_evt else "System",
+        })
+        return completed_only
 
     return milestones_list
 
@@ -1457,7 +1548,7 @@ def get_booking_by_id(booking_id: str) -> Optional[Dict[str, Any]]:
 
 
 def get_user_bookings(user_id: int) -> List[Dict[str, Any]]:
-    """Retrieve all bookings created by a specific user."""
+    """Retrieve all bookings created by a specific user with milestone completion counts."""
     conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute("""
@@ -1466,12 +1557,31 @@ def get_user_bookings(user_id: int) -> List[Dict[str, Any]]:
         ORDER BY id DESC
     """, (user_id,))
     rows = cursor.fetchall()
+
+    # Batch-fetch tracking events for this user's bookings
+    events_by_booking: Dict[str, List[Dict[str, Any]]] = {}
+    if rows:
+        cursor.execute("""
+            SELECT e.* FROM shipment_tracking_events e
+            INNER JOIN bookings b ON UPPER(e.booking_id) = UPPER(b.booking_id)
+            WHERE b.user_id = ?
+            ORDER BY e.id ASC
+        """, (user_id,))
+        for erow in cursor.fetchall():
+            ed = dict(erow)
+            bid = (ed.get("booking_id") or "").strip().upper()
+            events_by_booking.setdefault(bid, []).append(ed)
+
     conn.close()
     result = []
     for r in rows:
         d = dict(r)
         d["dispatch_status"] = normalize_milestone_name(d.get("dispatch_status", ""), "", d.get("booking_status", ""))
         d["current_status"] = normalize_milestone_name(d.get("current_status", ""), "", d.get("booking_status", ""))
+        bid = (d.get("booking_id") or "").strip().upper()
+        structured = build_structured_milestones(d, events_by_booking.get(bid, []))
+        d["completed_milestones"] = sum(1 for m in structured if m.get("is_completed"))
+        d["total_milestones"] = len(structured)
         result.append(d)
     return result
 
@@ -1683,4 +1793,291 @@ def delete_booking(booking_id: str) -> bool:
     conn.commit()
     conn.close()
     return deleted
+
+
+# ==============================================================================
+# USER QUOTATION HISTORY & NOTIFICATIONS
+# ==============================================================================
+
+def _generate_quotation_ref(cursor) -> str:
+    year = datetime.utcnow().strftime("%Y")
+    for _ in range(15):
+        rand_num = random.randint(100000, 999999)
+        qref = f"QT-{year}-{rand_num}"
+        cursor.execute("SELECT id FROM user_quotations WHERE quotation_ref = ?", (qref,))
+        if not cursor.fetchone():
+            return qref
+    return f"QT-{year}-{int(datetime.utcnow().timestamp()) % 1000000:06d}"
+
+
+def save_user_quotation(
+    user_id: int,
+    origin: str,
+    destination: str,
+    cargo_type: str,
+    containers: int,
+    result: Dict[str, Any],
+    created_at: Optional[str] = None
+) -> Optional[Dict[str, Any]]:
+    """Save a customer-facing quotation snapshot for My Quotations & PDF export."""
+    rec = result.get("recommended_route") or {}
+    pricing = result.get("pricing") or rec.get("pricing") or {}
+    quotation = result.get("quotation") or rec.get("quotation") or {}
+    if not rec or not quotation:
+        return None
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    qref = _generate_quotation_ref(cursor)
+    now_iso = created_at or datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    cursor.execute("""
+        INSERT INTO user_quotations (
+            quotation_ref, user_id, route_id, origin, destination, route_type,
+            cargo_type, containers, transit_days, distance_nm, transshipments,
+            intermediate_port, base_freight_usd, fuel_surcharge_usd,
+            port_charge_usd, risk_surcharge_usd, commercial_service_charge_usd,
+            price_per_container_usd, total_quotation_usd, created_at
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        qref,
+        user_id,
+        str(rec.get("route_id", pricing.get("route_id", "R-GEN"))),
+        origin.strip(),
+        destination.strip(),
+        str(rec.get("route_type", "Direct")),
+        cargo_type.strip(),
+        max(1, int(containers)),
+        int(rec.get("transit_days", 0) or 0),
+        int(rec.get("distance_nm", 0) or 0),
+        int(rec.get("transshipments", 0) or 0),
+        str(rec.get("intermediate_port", "") or "").strip(),
+        float(pricing.get("base_freight_usd", rec.get("base_freight_usd", 0.0)) or 0.0),
+        float(pricing.get("fuel_surcharge_usd", 0.0) or 0.0),
+        float(pricing.get("port_charge_usd", 0.0) or 0.0),
+        float(pricing.get("risk_surcharge_usd", 0.0) or 0.0),
+        float(pricing.get("commercial_service_charge_usd", 0.0) or 0.0),
+        float(quotation.get("price_per_container_usd", 0.0) or 0.0),
+        float(quotation.get("total_quotation_usd", 0.0) or 0.0),
+        now_iso
+    ))
+    new_id = cursor.lastrowid
+    conn.commit()
+    cursor.execute("SELECT * FROM user_quotations WHERE id = ?", (new_id,))
+    row = cursor.fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+
+def _to_utc_iso(ts: Optional[str]) -> Optional[str]:
+    if not ts:
+        return None
+    s = str(ts).strip()
+    if not s:
+        return None
+    if "T" not in s and " " in s:
+        s = s.replace(" ", "T", 1)
+    if not s.endswith("Z") and "+" not in s:
+        s = f"{s}Z"
+    return s
+
+
+def get_user_quotations(user_id: int, limit: int = 50) -> List[Dict[str, Any]]:
+    """Return customer-facing quotation history for a user, enriched with Admin approval date."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT * FROM user_quotations
+        WHERE user_id = ?
+        ORDER BY id DESC LIMIT ?
+    """, (user_id, limit))
+    rows = [dict(r) for r in cursor.fetchall()]
+
+    # Fetch user's approved bookings and their Admin 'Booking Confirmed' timestamps
+    cursor.execute("""
+        SELECT
+            b.booking_id,
+            b.route_id,
+            b.origin,
+            b.destination,
+            b.containers,
+            b.updated_at,
+            (
+                SELECT COALESCE(e.timestamp, e.created_at)
+                FROM shipment_tracking_events e
+                WHERE UPPER(e.booking_id) = UPPER(b.booking_id)
+                  AND LOWER(e.status) IN ('booking confirmed', 'booking approved', 'approved')
+                ORDER BY e.id ASC
+                LIMIT 1
+            ) AS confirmed_ts
+        FROM bookings b
+        WHERE b.user_id = ?
+          AND LOWER(b.booking_status) = 'approved'
+        ORDER BY b.id DESC
+    """, (user_id,))
+    approved_bookings = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+
+    for q in rows:
+        q_route = (q.get("route_id") or "").strip().upper()
+        q_orig = (q.get("origin") or "").strip().lower()
+        q_dest = (q.get("destination") or "").strip().lower()
+        q_cont = int(q.get("containers") or 1)
+
+        matched = None
+        for b in approved_bookings:
+            if (
+                (b.get("route_id") or "").strip().upper() == q_route
+                and (b.get("origin") or "").strip().lower() == q_orig
+                and (b.get("destination") or "").strip().lower() == q_dest
+                and int(b.get("containers") or 1) == q_cont
+            ):
+                matched = b
+                break
+
+        if matched:
+            q["approved_at"] = _to_utc_iso(matched.get("confirmed_ts") or matched.get("updated_at"))
+            q["approved_booking_id"] = matched.get("booking_id")
+        else:
+            q["approved_at"] = None
+            q["approved_booking_id"] = None
+
+    return rows
+
+
+def delete_user_quotation(user_id: int, quotation_id: int) -> bool:
+    """Delete a saved quotation belonging to the user."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM user_quotations WHERE id = ? AND user_id = ?", (quotation_id, user_id))
+    deleted = cursor.rowcount > 0
+    conn.commit()
+    conn.close()
+    return deleted
+
+
+def mark_user_quotations_backfilled(user_id: int) -> None:
+    """Record that initial quotation history backfill from shipment_searches is complete."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE users SET quotations_backfilled = 1 WHERE id = ?", (user_id,))
+    conn.commit()
+    conn.close()
+
+
+def _clean_notification_remark(raw_remarks: Optional[str]) -> Optional[str]:
+    if not raw_remarks:
+        return None
+    low = raw_remarks.lower()
+    boilerplate = [
+        "shipment booking request submitted", "awaiting administrator", "awaiting port administrator",
+        "booking approved by the port administrator", "system update", "loaded container entered",
+        "container safely stowed", "vessel departed from", "vessel berthed at",
+        "container discharged at", "container loaded onto", "connecting vessel departed",
+        "container discharged from vessel", "container exited", "cargo safely delivered",
+        "shipment status transitioned to", "booking submitted"
+    ]
+    if any(p in low for p in boilerplate):
+        return None
+    return raw_remarks.strip()
+
+
+def get_user_notifications(user_id: int, limit: int = 60) -> Dict[str, Any]:
+    """Build real-time booking & shipment milestone notifications from database events."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT
+            e.id AS event_id,
+            e.booking_id,
+            e.status,
+            e.remarks,
+            e.updated_by,
+            e.timestamp,
+            e.created_at,
+            b.origin,
+            b.destination,
+            b.route_id,
+            b.booking_status,
+            b.containers,
+            CASE WHEN r.event_key IS NOT NULL THEN 1 ELSE 0 END AS is_read
+        FROM shipment_tracking_events e
+        INNER JOIN bookings b ON UPPER(e.booking_id) = UPPER(b.booking_id)
+        LEFT JOIN user_notification_reads r
+            ON r.user_id = b.user_id AND r.event_key = ('evt-' || e.id)
+        WHERE b.user_id = ?
+        ORDER BY e.id DESC
+        LIMIT ?
+    """, (user_id, limit))
+    rows = cursor.fetchall()
+    conn.close()
+
+    notifications = []
+    unread_count = 0
+    for row in rows:
+        d = dict(row)
+        raw_status = (d.get("status") or "").strip()
+        norm_status = normalize_milestone_name(raw_status, d.get("remarks") or "", d.get("booking_status") or "")
+        low_status = norm_status.lower()
+        if "cancel" in low_status or "reject" in low_status or norm_status in ("Booking Request Submitted", "Booking Confirmed"):
+            category = "booking"
+        else:
+            category = "shipment"
+
+        is_read = bool(d.get("is_read"))
+        if not is_read:
+            unread_count += 1
+
+        note = _clean_notification_remark(d.get("remarks"))
+        event_key = f"evt-{d['event_id']}"
+        corridor = f"{d['origin']} -> {d['destination']}"
+        message = f"Consignment {d['booking_id']} ({corridor}, {d['containers']} TEU) updated to: {norm_status}."
+
+        notifications.append({
+            "event_key": event_key,
+            "booking_id": d["booking_id"],
+            "route_id": d["route_id"],
+            "origin": d["origin"],
+            "destination": d["destination"],
+            "title": norm_status,
+            "message": message,
+            "remarks": note,
+            "category": category,
+            "timestamp": d.get("timestamp") or d.get("created_at"),
+            "is_read": is_read,
+        })
+
+    return {
+        "notifications": notifications,
+        "unread_count": unread_count
+    }
+
+
+def mark_user_notifications_read(user_id: int, event_keys: Optional[List[str]] = None) -> int:
+    """Mark specific or all user notifications as read. Returns remaining unread count."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    now_iso = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    if event_keys:
+        keys_to_mark = [str(k).strip() for k in event_keys if str(k).strip()]
+    else:
+        cursor.execute("""
+            SELECT ('evt-' || e.id) AS event_key
+            FROM shipment_tracking_events e
+            INNER JOIN bookings b ON UPPER(e.booking_id) = UPPER(b.booking_id)
+            WHERE b.user_id = ?
+        """, (user_id,))
+        keys_to_mark = [r["event_key"] for r in cursor.fetchall()]
+
+    for key in keys_to_mark:
+        cursor.execute("""
+            INSERT OR IGNORE INTO user_notification_reads (user_id, event_key, read_at)
+            VALUES (?, ?, ?)
+        """, (user_id, key, now_iso))
+
+    conn.commit()
+    conn.close()
+    return get_user_notifications(user_id)["unread_count"]
 

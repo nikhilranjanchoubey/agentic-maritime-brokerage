@@ -12,6 +12,9 @@ import {
   Container,
   MapPin,
   ShieldCheck,
+  Download,
+  Bell,
+  CheckCheck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -22,9 +25,13 @@ import {
   createShipmentBooking,
   fetchUserBookings,
   cancelUserShipment,
+  fetchUserQuotations,
+  fetchUserNotifications,
+  markUserNotificationsRead,
 } from '../services/api';
+import Navbar from './Navbar';
 import ShipmentTrackingModal from './ShipmentTrackingModal';
-import AccountProfileModal from './AccountProfileModal';
+import { downloadQuotationPdf } from '../utils/quotationPdf';
 
 const CARGO_TYPES = [
   'Dry Container (General)',
@@ -50,6 +57,8 @@ export default function ShipperDashboard({
   activeTab: controlledActiveTab,
   setActiveTab: controlledSetActiveTab,
   onNavClick,
+  unreadNotificationsCount = 0,
+  setUnreadNotificationsCount,
 }) {
   const { user, isAuthenticated, logout } = useAuth();
 
@@ -88,7 +97,24 @@ export default function ShipperDashboard({
   // User Bookings State
   const [userBookings, setUserBookings] = useState([]);
   const [bookingsLoading, setBookingsLoading] = useState(false);
-  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [bookingFilter, setBookingFilter] = useState('all');
+  const [consignmentFilter, setConsignmentFilter] = useState('all');
+
+  // My Quotations State
+  const [userQuotations, setUserQuotations] = useState([]);
+  const [quotationsLoading, setQuotationsLoading] = useState(false);
+
+  // Notifications State
+  const [notifications, setNotifications] = useState([]);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [notificationFilter, setNotificationFilter] = useState('all');
+  const [localUnreadCount, setLocalUnreadCount] = useState(unreadNotificationsCount);
+
+  const effectiveUnreadCount = setUnreadNotificationsCount ? unreadNotificationsCount : localUnreadCount;
+  const updateUnreadCount = (val) => {
+    setLocalUnreadCount(val);
+    if (setUnreadNotificationsCount) setUnreadNotificationsCount(val);
+  };
 
   // Tracking Modal State
   const [trackingModalOpen, setTrackingModalOpen] = useState(false);
@@ -124,15 +150,17 @@ export default function ShipperDashboard({
     };
   }, [showBookingModal, trackingModalOpen]);
 
-  // Load Origins and User Bookings on mount or authentication change
+  // Load Origins, Bookings, Quotations, and Notifications on mount or authentication change
   useEffect(() => {
     async function initData() {
       try {
         const fetchTasks = [fetchRouteOrigins()];
         if (isAuthenticated) {
           fetchTasks.push(fetchUserBookings().catch(() => []));
+          fetchTasks.push(fetchUserQuotations().catch(() => []));
+          fetchTasks.push(fetchUserNotifications().catch(() => ({ notifications: [], unread_count: 0 })));
         }
-        const [origs, bks] = await Promise.all(fetchTasks);
+        const [origs, bks, qts, notifRes] = await Promise.all(fetchTasks);
         if (origs && origs.length > 0) {
           setOrigins(origs);
           if (origs.includes('Chennai')) {
@@ -146,10 +174,16 @@ export default function ShipperDashboard({
           setOrigins(pNames);
           if (pNames.length > 0) setSelectedOrigin(pNames[0]);
         }
-        if (isAuthenticated && bks) {
+        if (isAuthenticated) {
           setUserBookings(bks || []);
+          setUserQuotations(qts || []);
+          setNotifications(notifRes?.notifications || []);
+          updateUnreadCount(Number(notifRes?.unread_count || 0));
         } else {
           setUserBookings([]);
+          setUserQuotations([]);
+          setNotifications([]);
+          updateUnreadCount(0);
         }
       } catch (err) {
         console.error('Initialization error:', err);
@@ -158,29 +192,20 @@ export default function ShipperDashboard({
     initData();
   }, [isAuthenticated]);
 
-  // Keep booking form values synced with authenticated user profile
-  useEffect(() => {
-    if (user) {
-      setBookingForm((prev) => ({
-        ...prev,
-        shipper_name: user.full_name || prev.shipper_name,
-        contact_phone: user.phone || prev.contact_phone,
-        pickup_address: user.address || prev.pickup_address,
-      }));
-    }
-  }, [user]);
-
   // Handle Tab Switch with Authentication Guard
   const handleTabClick = (tab) => {
     if (tab === 'how-it-works' || tab === 'manual') {
       if (onNavClick) onNavClick('how-it-works');
       return;
     }
-    if (tab === 'consignments' && !isAuthenticated) {
+    if (['quotations', 'bookings', 'consignments', 'notifications'].includes(tab) && !isAuthenticated) {
       if (onOpenAuth) onOpenAuth('login');
       return;
     }
     setActiveTab(tab);
+    if (tab === 'quotations') loadQuotations();
+    if (tab === 'bookings' || tab === 'consignments') loadBookings();
+    if (tab === 'notifications') loadNotifications();
   };
 
   // Whenever origin changes, load valid destinations for that origin
@@ -213,6 +238,18 @@ export default function ShipperDashboard({
     loadDestinationsForOrigin();
   }, [selectedOrigin]);
 
+  // Keep booking form values synced with authenticated user profile
+  useEffect(() => {
+    if (user) {
+      setBookingForm((prev) => ({
+        ...prev,
+        shipper_name: user.full_name || prev.shipper_name,
+        contact_phone: user.phone || prev.contact_phone,
+        pickup_address: user.address || prev.pickup_address,
+      }));
+    }
+  }, [user]);
+
   // Load User Bookings
   const loadBookings = async () => {
     setBookingsLoading(true);
@@ -226,6 +263,49 @@ export default function ShipperDashboard({
     }
   };
 
+  // Load User Quotations
+  const loadQuotations = async () => {
+    if (!isAuthenticated) return;
+    setQuotationsLoading(true);
+    try {
+      const data = await fetchUserQuotations();
+      setUserQuotations(data || []);
+    } catch (err) {
+      console.error('Failed to fetch user quotations:', err);
+    } finally {
+      setQuotationsLoading(false);
+    }
+  };
+
+  // Load Notifications
+  const loadNotifications = async () => {
+    if (!isAuthenticated) return;
+    setNotificationsLoading(true);
+    try {
+      const data = await fetchUserNotifications();
+      setNotifications(data?.notifications || []);
+      updateUnreadCount(Number(data?.unread_count || 0));
+    } catch (err) {
+      console.error('Failed to fetch notifications:', err);
+    } finally {
+      setNotificationsLoading(false);
+    }
+  };
+
+  const handleMarkNotificationsRead = async (eventKeys = null) => {
+    try {
+      const res = await markUserNotificationsRead(eventKeys);
+      updateUnreadCount(Number(res?.unread_count ?? 0));
+      setNotifications((prev) =>
+        prev.map((n) =>
+          !eventKeys || eventKeys.includes(n.event_key) ? { ...n, is_read: true } : n
+        )
+      );
+    } catch (err) {
+      console.error('Failed to mark notifications read:', err);
+    }
+  };
+
   const handleCancelConsignment = async (bookingId) => {
     if (!window.confirm(`Are you sure you want to cancel consignment ${bookingId}?`)) {
       return;
@@ -234,6 +314,7 @@ export default function ShipperDashboard({
       await cancelUserShipment(bookingId);
       setBookingSuccess(`Consignment ${bookingId} has been successfully cancelled.`);
       loadBookings();
+      loadNotifications();
     } catch (err) {
       alert(err.message || 'Failed to cancel consignment.');
     }
@@ -283,6 +364,9 @@ export default function ShipperDashboard({
       } else {
         setAnalysisResult(res);
         setSelectedRouteForBooking(res.recommended_route || null);
+        if (isAuthenticated) {
+          loadQuotations();
+        }
       }
     } catch (err) {
       setAnalysisError(err.message || 'Failed to analyze optimal maritime route.');
@@ -316,6 +400,8 @@ export default function ShipperDashboard({
       margin: rawTarget.margin || analysisResult?.margin,
       origin: rawTarget.origin || analysisResult?.origin,
       destination: rawTarget.destination || analysisResult?.destination,
+      cargo_type: rawTarget.cargo_type || cargoType,
+      containers: rawTarget.containers || parseInt(containers, 10) || 1,
     };
     setSelectedRouteForBooking(target);
     setBookingError('');
@@ -370,7 +456,7 @@ export default function ShipperDashboard({
 
     setBookingLoading(true);
     try {
-      const contCount = parseInt(containers, 10) || 1;
+      const contCount = parseInt(target.containers || containers, 10) || 1;
       const quotedTotal = target.quotation?.total_quotation_usd ?? target.total_quotation_usd;
       if (quotedTotal === undefined || quotedTotal === null) {
         setBookingError('Cannot submit booking: Commercial quotation is missing for this corridor. Unadjusted base freight cannot be booked.');
@@ -381,20 +467,21 @@ export default function ShipperDashboard({
 
       const bookingPayload = {
         route_id: target.route_id,
-        origin: analysisResult.origin,
-        destination: analysisResult.destination,
+        origin: target.origin || analysisResult?.origin || '',
+        destination: target.destination || analysisResult?.destination || '',
         cargo_desc: bookingForm.cargo_desc.trim(),
-        cargo_type: cargoType,
+        cargo_type: target.cargo_type || cargoType,
         containers: contCount,
         shipper_name: bookingForm.shipper_name.trim(),
         contact_phone: bookingForm.contact_phone.trim(),
         pickup_address: bookingForm.pickup_address.trim(),
         delivery_address: bookingForm.delivery_address.trim(),
         pickup_date: bookingForm.pickup_date,
-        transit_days: target.transit_days,
-        distance_nm: target.distance_nm,
-        transshipments: target.transshipments,
+        transit_days: target.transit_days || 0,
+        distance_nm: target.distance_nm || 0,
+        transshipments: target.transshipments || 0,
         freight_usd: totalFreight,
+        intermediate_port: target.intermediate_port || '',
       };
 
       const res = await createShipmentBooking(bookingPayload);
@@ -413,8 +500,10 @@ export default function ShipperDashboard({
       });
       setShowBookingModal(false);
       setSelectedRouteForBooking(null);
-      setActiveTab('consignments');
+      setActiveTab('bookings');
       loadBookings();
+      loadQuotations();
+      loadNotifications();
     } catch (err) {
       setBookingError(err.message || 'Failed to submit shipment booking request.');
     } finally {
@@ -479,78 +568,13 @@ export default function ShipperDashboard({
 
   return (
     <div className="shipper-container">
-      {/* Top Header */}
-      <header className="shipper-header-nav">
-        <div className="shipper-header-brand" onClick={() => handleTabClick('home')} style={{ cursor: 'pointer' }}>
-          <img src="/searoute-logo.jpg" alt="SeaRoute Logo" className="brand-logo-img" />
-          <h1 className="shipper-brand-title">SeaRoute</h1>
-        </div>
-
-        {/* Shipper Navigation Tabs */}
-        <nav className="shipper-nav-tabs">
-          <button
-            type="button"
-            className={`shipper-nav-btn ${activeTab === 'home' ? 'active' : ''}`}
-            onClick={() => handleTabClick('home')}
-          >
-            Home
-          </button>
-          <button
-            type="button"
-            className={`shipper-nav-btn ${activeTab === 'consignments' ? 'active' : ''}`}
-            onClick={() => handleTabClick('consignments')}
-          >
-            My Consignment
-          </button>
-          <button
-            type="button"
-            className={`shipper-nav-btn ${activeTab === 'how-it-works' ? 'active' : ''}`}
-            onClick={() => handleTabClick('how-it-works')}
-          >
-            How It Works
-          </button>
-        </nav>
-
-        <div className="shipper-header-actions">
-          {isAuthenticated ? (
-            <>
-              <button
-                type="button"
-                className="shipper-badge profile-trigger-btn"
-                onClick={() => setProfileModalOpen(true)}
-                title="View & edit account profile"
-              >
-                <span className="user-avatar-circle">
-                  {(user?.first_name || user?.full_name || user?.email || 'U').charAt(0).toUpperCase()}
-                </span>
-                <span className="user-name-text">
-                  {user?.full_name || user?.email?.split('@')[0] || 'Shipper'}
-                </span>
-              </button>
-              <button type="button" className="btn-secondary btn-sm" onClick={logout}>
-                Sign Out
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="btn-secondary btn-sm"
-                onClick={() => onOpenAuth && onOpenAuth('login')}
-              >
-                Sign In
-              </button>
-              <button
-                type="button"
-                className="btn-primary btn-sm"
-                onClick={() => onOpenAuth && onOpenAuth('signup')}
-              >
-                Register
-              </button>
-            </>
-          )}
-        </div>
-      </header>
+      {/* Shared Top Header (6 Navigation Sections + User Profile) */}
+      <Navbar
+        onOpenAuth={onOpenAuth}
+        currentView={activeTab}
+        onNavClick={handleTabClick}
+        unreadCount={effectiveUnreadCount}
+      />
 
       <div className="shipper-body">
         {bookingSuccess && (
@@ -721,7 +745,7 @@ export default function ShipperDashboard({
               </div>
 
               <div className="metric-cell metric-cell-highlight">
-                <div className="metric-label">Total Estimated Price</div>
+                <div className="metric-label">Total Price</div>
                 <div className="metric-val font-bold text-navy">
                   ${Number(analysisResult.quotation?.total_quotation_usd || analysisResult.recommended_route.total_freight_usd).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
@@ -792,7 +816,7 @@ export default function ShipperDashboard({
                   </div>
 
                   <div className="quotation-summary-total">
-                    <span className="quotation-total-label">Total Estimated Price</span>
+                    <span className="quotation-total-label">Total Price</span>
                     <span className="quotation-total-val">
                       ${Number(analysisResult.quotation.total_quotation_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
@@ -866,7 +890,7 @@ export default function ShipperDashboard({
                     <th>Distance</th>
                     <th>Transshipments</th>
                     <th>Base Freight</th>
-                    <th>Total Estimated Price</th>
+                    <th>Total Price</th>
                     <th style={{ textAlign: 'center' }}>Action</th>
                   </tr>
                 </thead>
@@ -991,7 +1015,7 @@ export default function ShipperDashboard({
                                     </span>
                                   </div>
                                   <div className="table-breakdown-total">
-                                    <span className="tb-total-label">Total Estimated Price:</span>
+                                    <span className="tb-total-label">Total Price:</span>
                                     <span className="tb-total-val">
                                       ${Number(r.total_quotation_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                     </span>
@@ -1181,7 +1205,313 @@ export default function ShipperDashboard({
         )}
 
         {/* =========================================================================
-            TAB 2: MY CONSIGNMENT (MY CONSIGNMENT BOOKINGS & STATUS)
+            TAB 2: MY QUOTATIONS (PREVIOUS QUOTATIONS & PDF DOWNLOADS)
+        ========================================================================= */}
+        {activeTab === 'quotations' && (
+          !isAuthenticated ? (
+            <section className="card-box" style={{ textAlign: 'center', padding: '48px 24px' }}>
+              <div style={{ fontSize: '42px', marginBottom: '16px' }}>🔒</div>
+              <h2 className="card-box-title" style={{ fontSize: '20px', marginBottom: '8px' }}>
+                Sign In Required to View My Quotations
+              </h2>
+              <p className="card-box-subtitle" style={{ maxWidth: '480px', margin: '0 auto 24px' }}>
+                Please sign in to access your saved freight quotations and download official PDF estimates.
+              </p>
+              <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
+                <button type="button" className="btn-primary" onClick={() => onOpenAuth && onOpenAuth('login')}>Sign In</button>
+                <button type="button" className="btn-secondary" onClick={() => onOpenAuth && onOpenAuth('signup')}>Register New Account</button>
+              </div>
+            </section>
+          ) : (
+            <section id="my-quotations-section" className="card-box">
+              <div className="card-box-header">
+                <div>
+                  <h2 className="card-box-title">My Quotations</h2>
+                  <p className="card-box-subtitle">
+                    Review your previous commercial freight quotations and download official PDF estimates.
+                  </p>
+                </div>
+                <div className="booking-actions-row">
+                  <button type="button" className="btn-secondary btn-sm" onClick={loadQuotations}>
+                    Refresh
+                  </button>
+                  <button type="button" className="btn-primary btn-sm" onClick={() => setActiveTab('home')}>
+                    + New Quotation
+                  </button>
+                </div>
+              </div>
+
+              {quotationsLoading ? (
+                <div className="loading-state">Loading your freight quotations...</div>
+              ) : userQuotations.length === 0 ? (
+                <div className="empty-state-notice">
+                  No quotations recorded yet. Use the Home tab to analyze a shipping corridor and generate an itemized freight quotation.
+                </div>
+              ) : (
+                <div className="table-responsive">
+                  <table className="clean-table">
+                    <thead>
+                      <tr>
+                        <th>Quotation Ref</th>
+                        <th>Date</th>
+                        <th>Corridor &amp; Route</th>
+                        <th>Cargo &amp; Volume</th>
+                        <th>Itemized Charges (per TEU)</th>
+                        <th>Total Price</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {userQuotations.map((q) => {
+                        const displayDateRaw = q.approved_at || q.created_at;
+                        const dt = displayDateRaw ? new Date(displayDateRaw) : null;
+                        const formattedDate = dt && !Number.isNaN(dt.getTime())
+                          ? dt.toLocaleString(undefined, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+                          : (displayDateRaw || '-');
+                        return (
+                          <tr key={q.booking_id || q.id || q.quotation_ref}>
+                            <td>
+                              <span className="font-mono font-bold text-navy">{q.quotation_ref}</span>
+                              {q.booking_id && (
+                                <div className="text-muted text-xs font-mono">{q.booking_id}</div>
+                              )}
+                              <div className="text-muted text-xs">{q.route_id} • {q.route_type}</div>
+                            </td>
+                            <td className="text-xs text-muted">
+                              <div>{formattedDate}</div>
+                            </td>
+                            <td>
+                              <strong>{q.origin}</strong> → <strong>{q.destination}</strong>
+                              <div className="text-muted text-xs">
+                                {q.transit_days} Days • {Number(q.distance_nm || 0).toLocaleString()} NM
+                                {q.transshipments > 0 ? ` • Via ${q.intermediate_port || `${q.transshipments} stop`}` : ' • Direct'}
+                              </div>
+                            </td>
+                            <td>
+                              <div>{q.cargo_type}</div>
+                              <div className="text-muted text-xs"><strong>{q.containers} {Number(q.containers) === 1 ? 'TEU' : 'TEUs'}</strong></div>
+                            </td>
+                            <td className="text-xs">
+                              <div>Base: ${Number(q.base_freight_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                              <div className="text-muted">
+                                Fuel ${Number(q.fuel_surcharge_usd || 0).toFixed(2)} • Port ${Number(q.port_charge_usd || 0).toFixed(2)} • Risk ${Number(q.risk_surcharge_usd || 0).toFixed(2)}
+                              </div>
+                              <div className="text-muted">
+                                Commercial Service Charge: +${Number(q.commercial_service_charge_usd || 0).toFixed(2)}
+                              </div>
+                            </td>
+                            <td>
+                              <strong style={{ color: '#1769AA', fontSize: '15px' }}>
+                                ${Number(q.total_quotation_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </strong>
+                              <div className="text-muted text-xs">
+                                (${Number(q.price_per_container_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / TEU)
+                              </div>
+                            </td>
+                            <td>
+                              <div className="booking-actions-row">
+                                <button
+                                  type="button"
+                                  className="btn-outline btn-xs btn-download-pdf"
+                                  onClick={() => downloadQuotationPdf(q, user)}
+                                  title="Download quotation as PDF"
+                                >
+                                  <Download size={12} />
+                                  <span>Download PDF</span>
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          )
+        )}
+
+        {/* =========================================================================
+            TAB 3: MY BOOKINGS (PENDING, CONFIRMED & COMPLETED BOOKINGS)
+        ========================================================================= */}
+        {activeTab === 'bookings' && (
+          !isAuthenticated ? (
+            <section className="card-box" style={{ textAlign: 'center', padding: '48px 24px' }}>
+              <div style={{ fontSize: '42px', marginBottom: '16px' }}>🔒</div>
+              <h2 className="card-box-title" style={{ fontSize: '20px', marginBottom: '8px' }}>
+                Sign In Required to View My Bookings
+              </h2>
+              <p className="card-box-subtitle" style={{ maxWidth: '480px', margin: '0 auto 24px' }}>
+                Please sign in to review your pending, confirmed, and completed freight bookings.
+              </p>
+              <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
+                <button type="button" className="btn-primary" onClick={() => onOpenAuth && onOpenAuth('login')}>Sign In</button>
+                <button type="button" className="btn-secondary" onClick={() => onOpenAuth && onOpenAuth('signup')}>Register New Account</button>
+              </div>
+            </section>
+          ) : (() => {
+            const classified = userBookings.map((b) => {
+              const bStatus = (b.booking_status || '').trim();
+              const dStatus = (b.dispatch_status || b.current_status || '').trim();
+              const isCancelled = bStatus === 'Cancelled' || dStatus.toLowerCase().includes('cancelled');
+              const isRejected = bStatus === 'Rejected';
+              const isDelivered = !isCancelled && !isRejected && (
+                dStatus === 'Shipment Released & Delivered' ||
+                dStatus === 'Shipment Delivered to Final Destination' ||
+                dStatus === 'Delivered'
+              );
+              const isConfirmed = !isCancelled && !isRejected && !isDelivered && bStatus === 'Approved';
+              const isPending = !isCancelled && !isRejected && !isDelivered && !isConfirmed;
+              const category = isPending ? 'pending' : isConfirmed ? 'confirmed' : isDelivered ? 'completed' : 'closed';
+              const canCancel = !isCancelled && !isRejected && !isDelivered &&
+                !dStatus.toLowerCase().includes('departed') &&
+                !dStatus.toLowerCase().includes('transit') &&
+                !dStatus.toLowerCase().includes('arrived') &&
+                !dStatus.toLowerCase().includes('released');
+              return { ...b, category, isCancelled, isRejected, isDelivered, isConfirmed, isPending, canCancel };
+            });
+
+            const counts = {
+              all: classified.length,
+              pending: classified.filter((b) => b.category === 'pending').length,
+              confirmed: classified.filter((b) => b.category === 'confirmed').length,
+              completed: classified.filter((b) => b.category === 'completed').length,
+              closed: classified.filter((b) => b.category === 'closed').length,
+            };
+            const filteredBookings = bookingFilter === 'all'
+              ? classified
+              : classified.filter((b) => b.category === bookingFilter);
+
+            return (
+              <section id="my-bookings-tab-section" className="card-box">
+                <div className="card-box-header">
+                  <div>
+                    <h2 className="card-box-title">My Bookings</h2>
+                    <p className="card-box-subtitle">
+                      Manage your pending, confirmed, and completed commercial shipment bookings.
+                    </p>
+                  </div>
+                  <button type="button" className="btn-secondary btn-sm" onClick={loadBookings}>
+                    Refresh Bookings
+                  </button>
+                </div>
+
+                <div className="dashboard-filter-pills">
+                  {[
+                    { key: 'all', label: `All (${counts.all})` },
+                    { key: 'pending', label: `Pending (${counts.pending})` },
+                    { key: 'confirmed', label: `Confirmed (${counts.confirmed})` },
+                    { key: 'completed', label: `Completed (${counts.completed})` },
+                    { key: 'closed', label: `Cancelled / Rejected (${counts.closed})` },
+                  ].map((f) => (
+                    <button
+                      key={f.key}
+                      type="button"
+                      className={`filter-pill-btn ${bookingFilter === f.key ? 'active' : ''}`}
+                      onClick={() => setBookingFilter(f.key)}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+
+                {bookingsLoading ? (
+                  <div className="loading-state">Loading your bookings...</div>
+                ) : filteredBookings.length === 0 ? (
+                  <div className="empty-state-notice">
+                    No bookings found in this category.
+                  </div>
+                ) : (
+                  <div className="table-responsive">
+                    <table className="clean-table">
+                      <thead>
+                        <tr>
+                          <th>Booking ID</th>
+                          <th>Origin → Destination</th>
+                          <th>Cargo &amp; Containers</th>
+                          <th>Pickup Date</th>
+                          <th>Total Price</th>
+                          <th>Booking Status</th>
+                          <th>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredBookings.map((b) => (
+                          <tr key={b.booking_id}>
+                            <td>
+                              <span className="font-mono font-bold text-navy">{b.booking_id}</span>
+                              <div className="text-muted text-xs">Route {b.route_id}</div>
+                            </td>
+                            <td>
+                              <strong>{b.origin}</strong> → <strong>{b.destination}</strong>
+                              <div className="text-muted text-xs">{b.transit_days} Days</div>
+                            </td>
+                            <td>
+                              <div>{b.containers} TEU • {b.cargo_type}</div>
+                              <div className="text-muted text-xs">{b.cargo_desc}</div>
+                            </td>
+                            <td className="text-xs">{b.pickup_date || '-'}</td>
+                            <td><strong>${Number(b.freight_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
+                            <td>
+                              <span
+                                className={`status-badge ${
+                                  b.isPending
+                                    ? 'status-pending'
+                                    : b.isConfirmed || b.isDelivered
+                                    ? 'status-approved'
+                                    : b.isCancelled
+                                    ? 'status-cancelled'
+                                    : 'status-rejected'
+                                }`}
+                              >
+                                {b.isDelivered
+                                  ? 'Completed'
+                                  : b.isConfirmed
+                                  ? 'Confirmed'
+                                  : b.isCancelled
+                                  ? 'Cancelled'
+                                  : b.isRejected
+                                  ? 'Rejected'
+                                  : 'Pending'}
+                              </span>
+                            </td>
+                            <td>
+                              <div className="booking-actions-row">
+                                <button
+                                  type="button"
+                                  className="btn-outline btn-xs"
+                                  onClick={() => {
+                                    setTrackingBookingId(b.booking_id);
+                                    setTrackingModalOpen(true);
+                                  }}
+                                >
+                                  View Status
+                                </button>
+                                {b.canCancel && (
+                                  <button
+                                    type="button"
+                                    className="btn-cancel-consignment btn-xs"
+                                    onClick={() => handleCancelConsignment(b.booking_id)}
+                                  >
+                                    Cancel
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            );
+          })()
+        )}
+
+        {/* =========================================================================
+            TAB 4: MY CONSIGNMENTS (SHIPMENT TRACKING & DELIVERY STATUS)
         ========================================================================= */}
         {activeTab === 'consignments' && (
           !isAuthenticated ? (
@@ -1191,130 +1521,299 @@ export default function ShipperDashboard({
                 Sign In Required to View Consignments
               </h2>
               <p className="card-box-subtitle" style={{ maxWidth: '480px', margin: '0 auto 24px' }}>
-                Please sign in to access your consignment tracking records, shipment milestones, and order history.
+                Please sign in to access your consignment tracking records, shipment milestones, and delivery status.
               </p>
               <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
-                <button
-                  type="button"
-                  className="btn-primary"
-                  onClick={() => onOpenAuth && onOpenAuth('login')}
-                >
-                  Sign In
-                </button>
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => onOpenAuth && onOpenAuth('signup')}
-                >
-                  Register New Account
-                </button>
+                <button type="button" className="btn-primary" onClick={() => onOpenAuth && onOpenAuth('login')}>Sign In</button>
+                <button type="button" className="btn-secondary" onClick={() => onOpenAuth && onOpenAuth('signup')}>Register New Account</button>
               </div>
             </section>
-          ) : (
-          <section id="my-bookings-section" className="card-box">
-            <div className="card-box-header">
-              <div>
-                <h2 className="card-box-title">My Consignment Bookings & Status</h2>
-                <p className="card-box-subtitle">
-                  Track and manage your submitted shipment orders and review approval progress.
-                </p>
-              </div>
-              <button type="button" className="btn-secondary btn-sm" onClick={loadBookings}>
-                Refresh Status
-              </button>
-            </div>
+          ) : (() => {
+            const activeAndDone = userBookings.filter((b) => {
+              const bs = (b.booking_status || '').trim();
+              return bs !== 'Cancelled' && bs !== 'Rejected';
+            });
+            const filteredConsignments = activeAndDone.filter((b) => {
+              const ds = (b.dispatch_status || b.current_status || '').trim();
+              const isDeliv = ds === 'Shipment Released & Delivered' || ds === 'Shipment Delivered to Final Destination' || ds === 'Delivered';
+              if (consignmentFilter === 'active') return !isDeliv;
+              if (consignmentFilter === 'delivered') return isDeliv;
+              return true;
+            });
 
-            {bookingsLoading ? (
-              <div className="loading-state">Loading your shipments...</div>
-            ) : userBookings.length === 0 ? (
-              <div className="empty-state-notice">
-                You do not have any active shipment bookings yet. Switch to the Home tab to analyze routes and request a booking.
+            return (
+              <section id="my-consignments-section" className="card-box">
+                <div className="card-box-header">
+                  <div>
+                    <h2 className="card-box-title">My Consignments — Live Shipment Tracking</h2>
+                    <p className="card-box-subtitle">
+                      Monitor real-time vessel milestones, transshipment updates, and final delivery status.
+                    </p>
+                  </div>
+                  <button type="button" className="btn-secondary btn-sm" onClick={loadBookings}>
+                    Refresh Tracking
+                  </button>
+                </div>
+
+                <div className="dashboard-filter-pills">
+                  {[
+                    { key: 'all', label: `All Consignments (${activeAndDone.length})` },
+                    {
+                      key: 'active',
+                      label: `In Progress (${activeAndDone.filter((b) => {
+                        const ds = (b.dispatch_status || b.current_status || '').trim();
+                        return ds !== 'Shipment Released & Delivered' && ds !== 'Shipment Delivered to Final Destination' && ds !== 'Delivered';
+                      }).length})`,
+                    },
+                    {
+                      key: 'delivered',
+                      label: `Delivered (${activeAndDone.filter((b) => {
+                        const ds = (b.dispatch_status || b.current_status || '').trim();
+                        return ds === 'Shipment Released & Delivered' || ds === 'Shipment Delivered to Final Destination' || ds === 'Delivered';
+                      }).length})`,
+                    },
+                  ].map((f) => (
+                    <button
+                      key={f.key}
+                      type="button"
+                      className={`filter-pill-btn ${consignmentFilter === f.key ? 'active' : ''}`}
+                      onClick={() => setConsignmentFilter(f.key)}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+
+                {bookingsLoading ? (
+                  <div className="loading-state">Loading consignment tracking...</div>
+                ) : filteredConsignments.length === 0 ? (
+                  <div className="empty-state-notice">
+                    No consignments found matching this tracking filter.
+                  </div>
+                ) : (
+                  <div className="table-responsive">
+                    <table className="clean-table">
+                      <thead>
+                        <tr>
+                          <th>Consignment / Route</th>
+                          <th>Origin → Destination</th>
+                          <th>Cargo</th>
+                          <th>Milestone Progress</th>
+                          <th>Current Delivery Status</th>
+                          <th>Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredConsignments.map((b) => {
+                          const totalM = b.total_milestones || (b.transshipments > 0 || b.intermediate_port ? 7 : 6);
+                          const doneM = b.completed_milestones ?? 1;
+                          const pct = Math.min(100, Math.round((doneM / totalM) * 100));
+                          const ds = (b.dispatch_status || b.current_status || 'Booking Request Submitted').trim();
+                          const isDelivered = ds === 'Shipment Released & Delivered' || ds === 'Shipment Delivered to Final Destination' || ds === 'Delivered';
+                          const isPendingApproval = b.booking_status === 'Pending';
+
+                          return (
+                            <tr key={b.booking_id}>
+                              <td>
+                                <span className="font-mono font-bold text-navy">{b.booking_id}</span>
+                                <div className="text-muted text-xs">Route {b.route_id} • {b.transit_days} Days</div>
+                              </td>
+                              <td>
+                                <strong>{b.origin}</strong> → <strong>{b.destination}</strong>
+                                {b.intermediate_port && (
+                                  <div className="text-muted text-xs">Via {b.intermediate_port}</div>
+                                )}
+                              </td>
+                              <td>
+                                <div>{b.containers} TEU • {b.cargo_type}</div>
+                                <div className="text-muted text-xs">{b.cargo_desc}</div>
+                              </td>
+                              <td style={{ minWidth: '170px' }}>
+                                <div className="consignment-progress-label">
+                                  <span>{doneM} of {totalM} Milestones</span>
+                                  <span>{pct}%</span>
+                                </div>
+                                <div className="consignment-progress-track">
+                                  <div
+                                    className={`consignment-progress-fill ${isDelivered ? 'is-complete' : ''}`}
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                              </td>
+                              <td>
+                                <span className={`status-badge ${isDelivered ? 'status-approved' : isPendingApproval ? 'status-pending' : 'status-dispatch'}`}>
+                                  {ds}
+                                </span>
+                              </td>
+                              <td>
+                                <button
+                                  type="button"
+                                  className="btn-primary btn-xs"
+                                  onClick={() => {
+                                    setTrackingBookingId(b.booking_id);
+                                    setTrackingModalOpen(true);
+                                  }}
+                                >
+                                  Track Shipment
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            );
+          })()
+        )}
+
+        {/* =========================================================================
+            TAB 5: NOTIFICATIONS (BOOKING & SHIPMENT UPDATES)
+        ========================================================================= */}
+        {activeTab === 'notifications' && (
+          !isAuthenticated ? (
+            <section className="card-box" style={{ textAlign: 'center', padding: '48px 24px' }}>
+              <div style={{ fontSize: '42px', marginBottom: '16px' }}>🔒</div>
+              <h2 className="card-box-title" style={{ fontSize: '20px', marginBottom: '8px' }}>
+                Sign In Required to View Notifications
+              </h2>
+              <p className="card-box-subtitle" style={{ maxWidth: '480px', margin: '0 auto 24px' }}>
+                Please sign in to view real-time booking approvals and shipment milestone updates.
+              </p>
+              <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
+                <button type="button" className="btn-primary" onClick={() => onOpenAuth && onOpenAuth('login')}>Sign In</button>
+                <button type="button" className="btn-secondary" onClick={() => onOpenAuth && onOpenAuth('signup')}>Register New Account</button>
               </div>
-            ) : (
-              <div className="table-responsive">
-                <table className="clean-table">
-                  <thead>
-                    <tr>
-                      <th>Booking ID</th>
-                      <th>Origin → Destination</th>
-                      <th>Cargo Type</th>
-                      <th>Container Quantity</th>
-                      <th>Transit Days</th>
-                      <th>Estimated Total Freight</th>
-                      <th>Booking Status</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {userBookings.map((b) => {
-                      const isPending = b.booking_status === 'Pending' || b.current_status === 'Pending' || b.current_status === 'Order Placed';
-                      const isApproved = b.booking_status === 'Approved' || b.current_status === 'Approved';
-                      const isRejected = b.booking_status === 'Rejected' || b.current_status === 'Rejected';
-                      const isCancelled = b.booking_status === 'Cancelled' || b.current_status === 'Cancelled' || (b.dispatch_status && b.dispatch_status.toLowerCase().includes('cancelled'));
+            </section>
+          ) : (() => {
+            const filteredNotifications = notifications.filter((n) => {
+              if (notificationFilter === 'unread') return !n.is_read;
+              if (notificationFilter === 'booking') return n.category === 'booking';
+              if (notificationFilter === 'shipment') return n.category === 'shipment';
+              return true;
+            });
+
+            return (
+              <section id="notifications-section" className="card-box">
+                <div className="card-box-header">
+                  <div>
+                    <h2 className="card-box-title">Notifications</h2>
+                    <p className="card-box-subtitle">
+                      Real-time booking status changes and shipment milestone updates.
+                    </p>
+                  </div>
+                  <div className="booking-actions-row">
+                    {effectiveUnreadCount > 0 && (
+                      <button
+                        type="button"
+                        className="btn-outline btn-sm btn-download-pdf"
+                        onClick={() => handleMarkNotificationsRead(null)}
+                      >
+                        <CheckCheck size={14} />
+                        <span>Mark All as Read</span>
+                      </button>
+                    )}
+                    <button type="button" className="btn-secondary btn-sm" onClick={loadNotifications}>
+                      Refresh
+                    </button>
+                  </div>
+                </div>
+
+                <div className="dashboard-filter-pills">
+                  {[
+                    { key: 'all', label: 'All' },
+                    { key: 'unread', label: `Unread (${effectiveUnreadCount})` },
+                    { key: 'booking', label: 'Booking Updates' },
+                    { key: 'shipment', label: 'Shipment Milestones' },
+                  ].map((f) => (
+                    <button
+                      key={f.key}
+                      type="button"
+                      className={`filter-pill-btn ${notificationFilter === f.key ? 'active' : ''}`}
+                      onClick={() => setNotificationFilter(f.key)}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+
+                {notificationsLoading ? (
+                  <div className="loading-state">Loading notifications...</div>
+                ) : filteredNotifications.length === 0 ? (
+                  <div className="empty-state-notice">
+                    You are all caught up — no notifications match this filter.
+                  </div>
+                ) : (
+                  <div className="notifications-feed-list">
+                    {filteredNotifications.map((n) => {
+                      const ts = n.timestamp ? new Date(n.timestamp) : null;
+                      const formattedTs = ts && !Number.isNaN(ts.getTime())
+                        ? ts.toLocaleString(undefined, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+                        : (n.timestamp || '');
 
                       return (
-                        <tr key={b.booking_id}>
-                          <td className="font-mono font-bold text-navy">{b.booking_id}</td>
-                          <td>
-                            <strong>{b.origin}</strong> → <strong>{b.destination}</strong>
-                          </td>
-                          <td>
-                            <div>{b.cargo_type}</div>
-                            <div className="text-muted text-xs">{b.cargo_desc}</div>
-                          </td>
-                          <td><strong>{b.containers} TEU</strong></td>
-                          <td>{b.transit_days} Days</td>
-                          <td><strong>${Number(b.freight_usd || 0).toLocaleString()}</strong></td>
-                          <td>
-                            <span
-                              className={`status-badge ${
-                                isPending
-                                  ? 'status-pending'
-                                  : isApproved
-                                  ? 'status-approved'
-                                  : isCancelled
-                                  ? 'status-cancelled'
-                                  : isRejected
-                                  ? 'status-rejected'
-                                  : 'status-info'
-                              }`}
-                            >
-                              {isCancelled ? 'Cancelled' : isRejected ? 'Rejected' : b.booking_status || b.current_status || 'Pending'}
-                            </span>
-                          </td>
-                          <td>
-                            <div className="booking-actions-row">
+                        <div
+                          key={n.event_key}
+                          className={`notification-feed-item ${!n.is_read ? 'is-unread' : ''}`}
+                        >
+                          <div className="notification-icon-wrap">
+                            {n.category === 'booking' ? <FileCheck size={18} /> : <Bell size={18} />}
+                          </div>
+
+                          <div className="notification-body">
+                            <div className="notification-top-row">
+                              <div className="notification-title-group">
+                                {!n.is_read && <span className="notif-unread-dot" aria-label="Unread" />}
+                                <strong className="notification-title">{n.title}</strong>
+                                <span className={`notif-category-pill ${n.category === 'booking' ? 'cat-booking' : 'cat-shipment'}`}>
+                                  {n.category === 'booking' ? 'Booking Update' : 'Shipment Milestone'}
+                                </span>
+                              </div>
+                              <span className="notification-time">{formattedTs}</span>
+                            </div>
+
+                            <p className="notification-message">{n.message}</p>
+
+                            {n.remarks && (
+                              <div className="notification-remark-box">
+                                <strong>Admin Note:</strong> {n.remarks}
+                              </div>
+                            )}
+
+                            <div className="notification-actions">
                               <button
                                 type="button"
                                 className="btn-outline btn-xs"
                                 onClick={() => {
-                                  setTrackingBookingId(b.booking_id);
+                                  if (!n.is_read) handleMarkNotificationsRead([n.event_key]);
+                                  setTrackingBookingId(n.booking_id);
                                   setTrackingModalOpen(true);
                                 }}
                               >
-                                Track Shipment
+                                Track {n.booking_id}
                               </button>
-                              {!isCancelled && !isRejected && !b.dispatch_status?.toLowerCase().includes('departed') && !b.dispatch_status?.toLowerCase().includes('transit') && !b.dispatch_status?.toLowerCase().includes('arrived') && !b.dispatch_status?.toLowerCase().includes('delivered') && !b.dispatch_status?.toLowerCase().includes('released') && (
+                              {!n.is_read && (
                                 <button
                                   type="button"
-                                  className="btn-cancel-consignment btn-xs"
-                                  onClick={() => handleCancelConsignment(b.booking_id)}
-                                  title="Cancel consignment booking"
+                                  className="btn-secondary btn-xs"
+                                  onClick={() => handleMarkNotificationsRead([n.event_key])}
                                 >
-                                  Cancel
+                                  Mark as Read
                                 </button>
                               )}
                             </div>
-                          </td>
-                        </tr>
+                          </div>
+                        </div>
                       );
                     })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-        ) )}
+                  </div>
+                )}
+              </section>
+            );
+          })()
+        )}
       </div>
 
       {/* =========================================================================
@@ -1353,7 +1852,7 @@ export default function ShipperDashboard({
                 {/* Selected Route Summary Banner */}
                 {(() => {
                   const targetRoute = selectedRouteForBooking || analysisResult?.recommended_route;
-                  const contCount = parseInt(containers, 10) || 1;
+                  const contCount = parseInt(targetRoute?.containers || containers, 10) || 1;
                   const totalFreight = targetRoute?.quotation?.total_quotation_usd
                     ?? targetRoute?.total_quotation_usd
                     ?? targetRoute?.total_freight_usd
@@ -1361,7 +1860,7 @@ export default function ShipperDashboard({
                   return (
                     <div className="booking-summary-banner">
                       <div>
-                        <strong>Selected Route:</strong> {targetRoute?.route_id} ({analysisResult?.origin} → {analysisResult?.destination})
+                        <strong>Selected Route:</strong> {targetRoute?.route_id} ({targetRoute?.origin || analysisResult?.origin} → {targetRoute?.destination || analysisResult?.destination})
                       </div>
                       <div>
                         <strong>Cargo & Freight:</strong> {contCount} TEU • ${Number(totalFreight).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD
@@ -1485,12 +1984,6 @@ export default function ShipperDashboard({
           setTrackingModalOpen(false);
           setTrackingBookingId(null);
         }}
-      />
-
-      {/* Account Profile & Settings Modal */}
-      <AccountProfileModal
-        isOpen={profileModalOpen}
-        onClose={() => setProfileModalOpen(false)}
       />
     </div>
   );

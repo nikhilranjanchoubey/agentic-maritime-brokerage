@@ -2,7 +2,13 @@ import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import AccountProfileModal from './AccountProfileModal';
 
-export default function Navbar({ onOpenAuth, currentView = 'how-it-works', setCurrentView, onNavClick }) {
+export default function Navbar({
+  onOpenAuth,
+  currentView = 'how-it-works',
+  setCurrentView,
+  onNavClick,
+  unreadCount = 0,
+}) {
   const { user, isAuthenticated, logout } = useAuth();
   const [profileModalOpen, setProfileModalOpen] = useState(false);
 
@@ -20,6 +26,15 @@ export default function Navbar({ onOpenAuth, currentView = 'how-it-works', setCu
     handleNavigate('home');
   };
 
+  const navItems = [
+    { key: 'home', label: 'Home', active: currentView === 'home' || currentView === 'main' },
+    { key: 'quotations', label: 'My Quotations', active: currentView === 'quotations' },
+    { key: 'bookings', label: 'My Bookings', active: currentView === 'bookings' },
+    { key: 'consignments', label: 'My Consignments', active: currentView === 'consignments' || currentView === 'dashboard' },
+    { key: 'notifications', label: 'Notifications', active: currentView === 'notifications', badge: isAuthenticated && unreadCount > 0 ? unreadCount : 0 },
+    { key: 'how-it-works', label: 'How It Works', active: currentView === 'manual' || currentView === 'how-it-works' },
+  ];
+
   return (
     <header className="shipper-header-nav">
       <div
@@ -33,29 +48,21 @@ export default function Navbar({ onOpenAuth, currentView = 'how-it-works', setCu
         <h1 className="shipper-brand-title">SeaRoute</h1>
       </div>
 
-      {/* Navigation Tabs */}
-      <nav className="shipper-nav-tabs">
-        <button
-          type="button"
-          className={`shipper-nav-btn ${currentView === 'home' || currentView === 'main' ? 'active' : ''}`}
-          onClick={() => handleNavigate('home')}
-        >
-          Home
-        </button>
-        <button
-          type="button"
-          className={`shipper-nav-btn ${currentView === 'consignments' || currentView === 'dashboard' ? 'active' : ''}`}
-          onClick={() => handleNavigate('consignments')}
-        >
-          My Consignment
-        </button>
-        <button
-          type="button"
-          className={`shipper-nav-btn ${currentView === 'manual' || currentView === 'how-it-works' ? 'active' : ''}`}
-          onClick={() => handleNavigate('how-it-works')}
-        >
-          How It Works
-        </button>
+      {/* Navigation Tabs (6 Shipper Dashboard Sections) */}
+      <nav className="shipper-nav-tabs" aria-label="Primary Navigation">
+        {navItems.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            className={`shipper-nav-btn ${item.active ? 'active' : ''}`}
+            onClick={() => handleNavigate(item.key)}
+          >
+            <span>{item.label}</span>
+            {item.badge > 0 && (
+              <span className="nav-unread-badge">{item.badge > 99 ? '99+' : item.badge}</span>
+            )}
+          </button>
+        ))}
       </nav>
 
       <div className="shipper-header-actions">

@@ -169,6 +169,44 @@ export async function changeUserPassword({ current_password, new_password }) {
   return data;
 }
 
+export async function fetchUserQuotations() {
+  const res = await fetch(`${API_BASE_URL}/user/quotations`, {
+    headers: getAuthHeaders(),
+  });
+  if (!res.ok) throw new Error('Failed to fetch quotations');
+  const data = await res.json();
+  return data.quotations || [];
+}
+
+export async function deleteUserQuotation(quotationId) {
+  const res = await fetch(`${API_BASE_URL}/user/quotations/${quotationId}`, {
+    method: 'DELETE',
+    headers: getAuthHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Failed to delete quotation');
+  return data;
+}
+
+export async function fetchUserNotifications() {
+  const res = await fetch(`${API_BASE_URL}/user/notifications`, {
+    headers: getAuthHeaders(),
+  });
+  if (!res.ok) throw new Error('Failed to fetch notifications');
+  return await res.json();
+}
+
+export async function markUserNotificationsRead(eventKeys = null) {
+  const res = await fetch(`${API_BASE_URL}/user/notifications/read`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ event_keys: eventKeys }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Failed to mark notifications as read');
+  return data;
+}
+
 // Admin Dashboard APIs
 export async function fetchAdminStats() {
   const res = await fetch(`${API_BASE_URL}/admin/stats`, {

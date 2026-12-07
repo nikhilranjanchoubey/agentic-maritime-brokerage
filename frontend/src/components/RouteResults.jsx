@@ -114,7 +114,7 @@ export default function RouteResults({ resultState, onReset, onBookRoute }) {
             </div>
 
             <div className="rec-metric-item">
-              <span className="metric-label">Total Estimated Price</span>
+              <span className="metric-label">Total Price</span>
               <span className="metric-value price-highlight">
                 ${Number(data.quotation?.total_quotation_usd || rec.total_freight_usd || rec.base_freight_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD
               </span>
@@ -181,7 +181,7 @@ export default function RouteResults({ resultState, onReset, onBookRoute }) {
                 </div>
 
                 <div className="quotation-summary-total">
-                  <span className="quotation-total-label">Total Estimated Price</span>
+                  <span className="quotation-total-label">Total Price</span>
                   <span className="quotation-total-val">
                     ${Number(data.quotation.total_quotation_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
@@ -207,7 +207,7 @@ export default function RouteResults({ resultState, onReset, onBookRoute }) {
                     <th>Transshipments</th>
                     <th>Route Type</th>
                     <th>Base Freight</th>
-                    <th>Total Estimated Price</th>
+                    <th>Total Price</th>
                     <th>Score</th>
                     {onBookRoute && <th>Action</th>}
                   </tr>
@@ -340,7 +340,7 @@ export default function RouteResults({ resultState, onReset, onBookRoute }) {
                                     </span>
                                   </div>
                                   <div className="table-breakdown-total">
-                                    <span className="tb-total-label">Total Estimated Price:</span>
+                                    <span className="tb-total-label">Total Price:</span>
                                     <span className="tb-total-val">
                                       ${Number(alt.quotation.total_quotation_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                     </span>

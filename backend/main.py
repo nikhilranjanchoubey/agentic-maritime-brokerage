@@ -71,7 +71,13 @@ from app.database import (
     reject_booking,
     get_pending_bookings,
     cancel_booking,
-    delete_booking
+    delete_booking,
+    save_user_quotation,
+    get_user_quotations,
+    delete_user_quotation,
+    mark_user_quotations_backfilled,
+    get_user_notifications,
+    mark_user_notifications_read
 )
 
 # Initialize database tables and seed default accounts
@@ -378,6 +384,20 @@ def analyze_route(request_body: RouteRequest, request: Request):
             user_id=user_id,
             user_email=user_email
         )
+        if user_id and result.get("pricing") and result.get("quotation"):
+            saved_qt = save_user_quotation(
+                user_id=user_id,
+                origin=request_body.origin,
+                destination=request_body.destination,
+                cargo_type=request_body.cargo_type,
+                containers=request_body.containers,
+                result=result
+            )
+            if saved_qt:
+                result = dict(result)
+                q_copy = dict(result["quotation"])
+                q_copy["quotation_ref"] = saved_qt["quotation_ref"]
+                result["quotation"] = q_copy
 
     # Restrict confidential margin, profit, and internal cost details to authorized administrators
     is_admin = bool(user and user.get("role") == "admin")
@@ -776,6 +796,138 @@ def remove_saved_route(saved_id: int, user: dict = Depends(get_current_user)):
     if not deleted:
         raise HTTPException(status_code=404, detail="Saved route not found or unauthorized.")
     return {"status": "success", "message": "Saved route removed successfully."}
+
+
+@app.get("/user/quotations")
+def list_user_quotations(user: dict = Depends(get_current_user)):
+    """
+    Return customer-facing freight quotations aligned 1-to-1 with the user's bookings.
+    Each quotation carries the exact Admin approval timestamp ('approved_at') as its PDF issue date.
+    """
+    bookings = get_user_bookings(user["id"])
+    routes_df = route_agent.routes
+    quotations = []
+
+    def _to_utc_iso(ts: Optional[str]) -> Optional[str]:
+        if not ts:
+            return None
+        s = str(ts).strip()
+        if not s:
+            return None
+        if "T" not in s and " " in s:
+            s = s.replace(" ", "T", 1)
+        if not s.endswith("Z") and "+" not in s:
+            s = f"{s}Z"
+        return s
+
+    for b in bookings:
+        b_id = b["booking_id"]
+        r_id = str(b.get("route_id") or "").strip()
+        cont = max(1, int(b.get("containers") or 1))
+        freight_total = float(b.get("freight_usd") or 0.0)
+        b_status = (b.get("booking_status") or "Pending").strip()
+
+        # Lookup route metadata
+        route_type = "Standard"
+        base_freight = round(freight_total / cont, 2)
+        if not routes_df.empty and r_id:
+            match = routes_df[routes_df["route_id"].astype(str).str.strip().str.upper() == r_id.upper()]
+            if not match.empty:
+                row0 = match.iloc[0]
+                route_type = str(row0.get("route_type") or "Standard")
+                base_freight = float(row0.get("base_freight_usd") or base_freight)
+
+        # Calculate public surcharge breakdown via PricingAgent + MarginAgent
+        fuel_usd = 0.0
+        port_usd = 0.0
+        risk_usd = 0.0
+        csc_usd = 0.0
+        per_teu_price = round(freight_total / cont, 2)
+
+        pr = quotation_service.pricing_agent.calculate_cost(route_id=r_id, base_freight=base_freight)
+        if pr.get("status") == "success":
+            mr = quotation_service.margin_agent.calculate_margin(
+                cost_per_container=pr["demand_adjusted_cost_usd"],
+                target_margin_percent=pr["target_margin_percent"],
+            )
+            if mr.get("status") == "success":
+                expected_total = round(mr["selling_price_per_container_usd"] * cont, 2)
+                if abs(freight_total - expected_total) <= 1.0:
+                    fuel_usd = float(pr["fuel_surcharge_usd"])
+                    port_usd = float(pr["port_charge_usd"])
+                    risk_usd = float(pr["risk_surcharge_usd"])
+                    demand_adj = round(pr["demand_adjusted_cost_usd"] - pr["operating_cost_usd"], 2)
+                    csc_usd = round(demand_adj + mr["profit_per_container_usd"], 2)
+                else:
+                    # Legacy booking recorded at base freight before itemized CSC rollout
+                    base_freight = per_teu_price
+            else:
+                base_freight = per_teu_price
+        else:
+            base_freight = per_teu_price
+
+        # Exact Admin approval timestamp from tracking timeline
+        approved_at = None
+        if b_status.lower() == "approved":
+            events = get_tracking_history(b_id)
+            for ev in events:
+                ev_status = (ev.get("status") or "").strip().lower()
+                if ev_status in ("booking confirmed", "booking approved", "approved"):
+                    approved_at = _to_utc_iso(ev.get("timestamp") or ev.get("created_at"))
+                    break
+            if not approved_at:
+                approved_at = _to_utc_iso(b.get("updated_at") or b.get("created_at"))
+
+        quotations.append({
+            "id": b.get("id"),
+            "quotation_ref": f"QT-{b_id.replace('BK-', '')}",
+            "booking_id": b_id,
+            "booking_status": b_status,
+            "route_id": r_id,
+            "origin": b.get("origin", ""),
+            "destination": b.get("destination", ""),
+            "route_type": route_type,
+            "cargo_type": b.get("cargo_type", "Standard Dry"),
+            "containers": cont,
+            "transit_days": int(b.get("transit_days") or 0),
+            "distance_nm": int(b.get("distance_nm") or 0),
+            "transshipments": int(b.get("transshipments") or 0),
+            "intermediate_port": b.get("intermediate_port", "") or "",
+            "base_freight_usd": round(base_freight, 2),
+            "fuel_surcharge_usd": round(fuel_usd, 2),
+            "port_charge_usd": round(port_usd, 2),
+            "risk_surcharge_usd": round(risk_usd, 2),
+            "commercial_service_charge_usd": round(csc_usd, 2),
+            "price_per_container_usd": per_teu_price,
+            "total_quotation_usd": round(freight_total, 2),
+            "created_at": _to_utc_iso(b.get("created_at")),
+            "approved_at": approved_at,
+        })
+
+    return {"quotations": quotations, "total": len(quotations)}
+
+
+@app.delete("/user/quotations/{quotation_id}")
+def remove_user_quotation(quotation_id: int, user: dict = Depends(get_current_user)):
+    """Delete a saved quotation belonging to the authenticated user."""
+    deleted = delete_user_quotation(user["id"], quotation_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Quotation not found or unauthorized.")
+    return {"status": "success", "message": "Quotation removed successfully."}
+
+
+@app.get("/user/notifications")
+def list_user_notifications(user: dict = Depends(get_current_user)):
+    """Return chronological booking & shipment milestone notifications for the user."""
+    return get_user_notifications(user["id"], limit=60)
+
+
+@app.post("/user/notifications/read")
+def read_user_notifications(payload: Optional[dict] = None, user: dict = Depends(get_current_user)):
+    """Mark specified or all notifications as read for the authenticated user."""
+    event_keys = (payload or {}).get("event_keys")
+    remaining = mark_user_notifications_read(user["id"], event_keys=event_keys)
+    return {"status": "success", "unread_count": remaining}
 
 
 # ==============================================================================

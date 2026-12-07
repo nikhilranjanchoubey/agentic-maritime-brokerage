@@ -47,9 +47,18 @@ export default function Footer({ onNavClick, onOpenAuth }) {
                 <button
                   type="button"
                   className="footer-link-btn"
-                  onClick={() => onNavClick && onNavClick('quotation')}
+                  onClick={() => onNavClick && onNavClick('quotations')}
                 >
-                  Freight Quotation
+                  My Quotations
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  className="footer-link-btn"
+                  onClick={() => onNavClick && onNavClick('bookings')}
+                >
+                  My Bookings
                 </button>
               </li>
               <li>
@@ -58,7 +67,16 @@ export default function Footer({ onNavClick, onOpenAuth }) {
                   className="footer-link-btn"
                   onClick={() => onNavClick && onNavClick('consignments')}
                 >
-                  My Consignment
+                  My Consignments
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  className="footer-link-btn"
+                  onClick={() => onNavClick && onNavClick('notifications')}
+                >
+                  Notifications
                 </button>
               </li>
               <li>

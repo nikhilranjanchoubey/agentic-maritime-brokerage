@@ -483,7 +483,7 @@ export default function ShipmentTrackingModal({
                   </div>
 
                   <div className="t-meta-item">
-                    <span className="t-meta-label">Total Freight</span>
+                    <span className="t-meta-label">Total Price</span>
                     <span className="t-meta-val font-bold text-navy">${Number(booking.freight_usd || 0).toLocaleString()}</span>
                   </div>
 
@@ -516,49 +516,77 @@ export default function ShipmentTrackingModal({
                   <h4 className="timeline-section-title" style={{ margin: 0 }}>
                     Commercial Shipment Milestones
                   </h4>
-                  <span style={{ fontSize: '12px', fontWeight: 600, color: '#1769AA', backgroundColor: '#EAF3FB', padding: '3px 8px', borderRadius: '4px' }}>
-                    {completedCount} of {totalCount} Milestones Completed
-                  </span>
+                  {isCancelled ? (
+                    <span className="milestone-terminal-badge is-cancelled">Cancelled</span>
+                  ) : isRejected ? (
+                    <span className="milestone-terminal-badge is-rejected">Rejected</span>
+                  ) : (
+                    <span style={{ fontSize: '12px', fontWeight: 600, color: '#1769AA', backgroundColor: '#EAF3FB', padding: '3px 8px', borderRadius: '4px' }}>
+                      {completedCount} of {totalCount} Milestones Completed
+                    </span>
+                  )}
                 </div>
 
                 <div className="timeline-stepper">
                   {structuredMilestones.map((stage, idx) => {
                     const formattedTime = formatMilestoneTimestamp(stage.timestamp);
                     const isLast = idx === structuredMilestones.length - 1;
+                    const isTerminalError = Boolean(stage.is_terminal_error || stage.status === 'Cancelled' || stage.status === 'Rejected');
+                    const nextStage = !isLast ? structuredMilestones[idx + 1] : null;
+                    const nextIsTerminalError = Boolean(nextStage && (nextStage.is_terminal_error || nextStage.status === 'Cancelled' || nextStage.status === 'Rejected'));
 
                     return (
                       <div
                         key={`${stage.name}-${stage.stage_number || idx}`}
-                        className={`timeline-step ${stage.is_completed ? 'completed' : 'pending'} ${stage.is_current ? 'is-current-stage' : ''}`}
+                        className={`timeline-step ${isTerminalError ? 'terminal-error' : stage.is_completed ? 'completed' : 'pending'} ${stage.is_current ? 'is-current-stage' : ''}`}
                       >
                         <div className="step-marker">
-                          {stage.is_completed ? (
+                          {isTerminalError ? (
+                            <span className="marker-icon-error">✕</span>
+                          ) : stage.is_completed ? (
                             <span className="marker-icon">✓</span>
                           ) : (
                             <span className="marker-number">{stage.stage_number || idx + 1}</span>
                           )}
                           {!isLast && (
-                            <span className={`step-connector ${stage.is_completed && !stage.is_current ? 'completed' : 'pending'}`}></span>
+                            <span
+                              className={`step-connector ${
+                                nextIsTerminalError
+                                  ? 'error-connector'
+                                  : stage.is_completed && !stage.is_current
+                                  ? 'completed'
+                                  : 'pending'
+                              }`}
+                            ></span>
                           )}
                         </div>
 
                         <div className="step-content">
                           <div className="step-header">
-                            <span className={`step-name ${stage.is_completed ? '' : 'pending'}`}>
+                            <span className={`step-name ${isTerminalError ? 'error-step' : stage.is_completed ? '' : 'pending'}`}>
                               {stage.name}
                             </span>
+                            {isTerminalError && (
+                              <span className="terminal-error-pill">{stage.status || stage.name}</span>
+                            )}
                             {stage.is_current && !isCancelled && !isRejected && (
                               <span className="current-pulse-badge">Current Status</span>
                             )}
-                            {!stage.is_completed && !isCancelled && !isRejected && (
+                            {!stage.is_completed && !isTerminalError && !isCancelled && !isRejected && (
                               <span className="pending-pill">Pending</span>
                             )}
                           </div>
 
-                          {/* Timestamp - Rendered ONLY for completed milestones */}
-                          {stage.is_completed && formattedTime && (
+                          {/* Timestamp - Rendered for completed milestones and terminal cancellation/rejection */}
+                          {(stage.is_completed || isTerminalError) && formattedTime && (
                             <div className="step-timestamp">
                               {formattedTime}
+                            </div>
+                          )}
+
+                          {isTerminalError && stage.remarks && (
+                            <div className="step-remarks terminal-error-note">
+                              <span className="remark-text">{stage.remarks}</span>
                             </div>
                           )}
 

@@ -2237,11 +2237,51 @@ button:disabled {
   z-index: 2;
 }
 
+.marker-icon-error {
+  width: 22px;
+  height: 22px;
+  background-color: #DC2626;
+  color: #FFFFFF;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+
 .step-connector {
   width: 2px;
   flex: 1;
   background-color: #2e7d32;
   margin: 3px 0;
+}
+
+.step-connector.error-connector {
+  background-color: #DC2626 !important;
+}
+
+.step-name.error-step {
+  color: #B91C1C;
+}
+
+.terminal-error-pill,
+.milestone-terminal-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background-color: #FEE2E2;
+  color: #B91C1C;
+  border: 1px solid #FECACA;
+}
+
+.step-remarks.terminal-error-note {
+  background-color: #FEF2F2;
+  border-color: #FECACA;
+  border-left: 3px solid #DC2626;
+  color: #991B1B;
 }
 
 .step-content {
@@ -2942,7 +2982,8 @@ button:disabled {
 .shipper-nav-tabs {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .admin-nav-btn,
@@ -2951,12 +2992,25 @@ button:disabled {
   color: #EAF3FB;
   border: 1px solid transparent;
   border-radius: 6px;
-  padding: 8px 18px;
-  font-size: 14px;
+  padding: 8px 13px;
+  font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.nav-unread-badge {
+  background-color: #EF4444;
+  color: #FFFFFF;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  line-height: 1.4;
 }
 
 .admin-nav-btn:hover,
@@ -2979,6 +3033,192 @@ button:disabled {
   align-items: center;
   gap: 8px;
   white-space: nowrap;
+}
+
+.btn-download-pdf {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Filter Pills for My Bookings, My Consignments, Notifications */
+.dashboard-filter-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.filter-pill-btn {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid #DCE4EC;
+  background-color: #F8FAFC;
+  color: #486581;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.filter-pill-btn:hover {
+  background-color: #EAF3FB;
+  color: #123456;
+  border-color: #BAE3FF;
+}
+
+.filter-pill-btn.active {
+  background-color: #1769AA;
+  color: #FFFFFF;
+  border-color: #1769AA;
+}
+
+/* Consignment Progress Bar */
+.consignment-progress-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #334E68;
+  margin-bottom: 5px;
+}
+
+.consignment-progress-track {
+  width: 100%;
+  height: 7px;
+  background-color: #E2E8F0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.consignment-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #1976D2 0%, #0284C7 100%);
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.consignment-progress-fill.is-complete {
+  background: linear-gradient(90deg, #16A34A 0%, #15803D 100%);
+}
+
+/* Notifications Feed */
+.notifications-feed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.notification-feed-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px 16px;
+  background-color: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.notification-feed-item.is-unread {
+  background-color: #F0F7FF;
+  border-color: #BAE3FF;
+  border-left: 4px solid #1769AA;
+}
+
+.notification-icon-wrap {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background-color: #EAF3FB;
+  color: #1769AA;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.notification-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.notification-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.notification-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.notif-unread-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #1769AA;
+  flex-shrink: 0;
+}
+
+.notification-title {
+  font-size: 14px;
+  color: #123456;
+}
+
+.notif-category-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.notif-category-pill.cat-booking {
+  background-color: #EDE9FE;
+  color: #5B21B6;
+}
+
+.notif-category-pill.cat-shipment {
+  background-color: #DCFCE7;
+  color: #166534;
+}
+
+.notification-time {
+  font-size: 11.5px;
+  color: #627D98;
+}
+
+.notification-message {
+  margin: 0 0 8px 0;
+  font-size: 13px;
+  color: #334E68;
+  line-height: 1.45;
+}
+
+.notification-remark-box {
+  font-size: 12px;
+  color: #486581;
+  background-color: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 4px;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+}
+
+.notification-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .btn-cancel-consignment {

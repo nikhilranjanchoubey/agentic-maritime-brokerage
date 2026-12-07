@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { fetchPorts } from './services/api';
+import { fetchPorts, fetchUserNotifications } from './services/api';
 import Navbar from './components/Navbar';
 import HeroSection from './components/HeroSection';
 import SearchCard from './components/SearchCard';
@@ -33,6 +33,24 @@ function MainApp() {
   const [selectedRouteForBooking, setSelectedRouteForBooking] = useState(null);
   const [trackingModalOpen, setTrackingModalOpen] = useState(false);
   const [trackingBookingId, setTrackingBookingId] = useState(null);
+  const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
+
+  const refreshUnreadCount = async () => {
+    if (!isAuthenticated || isAdmin) {
+      setUnreadNotificationsCount(0);
+      return;
+    }
+    try {
+      const data = await fetchUserNotifications();
+      setUnreadNotificationsCount(Number(data?.unread_count || 0));
+    } catch {
+      // Non-critical
+    }
+  };
+
+  useEffect(() => {
+    refreshUnreadCount();
+  }, [isAuthenticated, isAdmin]);
 
   useEffect(() => {
     async function loadData() {
@@ -67,12 +85,12 @@ function MainApp() {
         if (el) el.scrollIntoView({ behavior: 'smooth' });
         else window.scrollTo({ top: 0, behavior: 'smooth' });
       }, 50);
-    } else if (target === 'consignments') {
+    } else if (['quotations', 'bookings', 'consignments', 'notifications'].includes(target)) {
       if (!isAuthenticated) {
         handleOpenAuth('login');
       } else {
         setViewState('auto');
-        setShipperTab('consignments');
+        setShipperTab(target);
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     } else if (target === 'admin_dashboard') {
@@ -124,6 +142,7 @@ function MainApp() {
           onOpenAuth={handleOpenAuth}
           currentView="how-it-works"
           onNavClick={handleNavClick}
+          unreadCount={unreadNotificationsCount}
         />
         <UserManual
           onBackToHome={() => handleNavClick('home')}
@@ -169,6 +188,8 @@ function MainApp() {
         activeTab={shipperTab}
         setActiveTab={setShipperTab}
         onNavClick={handleNavClick}
+        unreadNotificationsCount={unreadNotificationsCount}
+        setUnreadNotificationsCount={setUnreadNotificationsCount}
       />
       <Footer
         onNavClick={handleNavClick}
