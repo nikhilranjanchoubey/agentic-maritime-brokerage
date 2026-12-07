@@ -50,6 +50,7 @@ from app.database import (
     get_saved_routes,
     delete_saved_route,
     get_platform_stats,
+    get_admin_analytics,
     update_user_profile,
     update_user_password,
     split_full_name,
@@ -998,19 +999,39 @@ def get_shipment_details(booking_id: str, user: dict = Depends(get_current_user)
 
 @app.delete("/shipments/{booking_id}")
 @app.post("/shipments/{booking_id}/cancel")
-def delete_user_shipment(booking_id: str, user: dict = Depends(get_current_user)):
-    """User endpoint: Cancel own shipment booking without hard-deleting the record."""
+def delete_user_shipment(
+    booking_id: str,
+    payload: Optional[dict] = None,
+    user: dict = Depends(get_current_user)
+):
+    """User endpoint: Cancel own shipment booking with a mandatory cancellation reason."""
     booking = get_booking_by_id(booking_id)
     if not booking:
         raise HTTPException(status_code=404, detail=f"Booking '{booking_id}' not found.")
     if user.get("role") != "admin" and booking["user_id"] != user["id"]:
         raise HTTPException(status_code=403, detail="Access forbidden: You cannot cancel another user's booking.")
 
-    if booking.get("current_status") in ["In Transit", "Delivered"]:
+    if booking.get("booking_status") == "Cancelled":
+        raise HTTPException(status_code=400, detail="Shipment has already been cancelled.")
+    if booking.get("booking_status") == "Rejected":
+        raise HTTPException(status_code=400, detail="Rejected shipment bookings cannot be cancelled.")
+    if (
+        booking.get("current_status") in ["In Transit", "Delivered", "Shipment Released & Delivered"]
+        or booking.get("dispatch_status") in ["Delivered", "Shipment Released & Delivered"]
+    ):
         raise HTTPException(status_code=400, detail="Cannot cancel consignment once ocean transit or delivery has commenced.")
 
+    reason = (payload or {}).get("reason", "").strip()
+    if not reason:
+        raise HTTPException(status_code=400, detail="Cancellation reason is required.")
+
     canceller = user.get("full_name") or "Shipper"
-    cancelled = cancel_booking(booking_id, cancelled_by=canceller, reason="Consignment cancelled by shipper")
+    cancelled = cancel_booking(
+        booking_id,
+        cancelled_by=canceller,
+        reason=reason,
+        is_admin=(user.get("role") == "admin")
+    )
     if not cancelled:
         raise HTTPException(status_code=500, detail="Failed to cancel shipment booking.")
     return {
@@ -1032,6 +1053,21 @@ def admin_stats(admin: dict = Depends(require_admin)):
     stats = get_platform_stats(total_routes_count=len(route_agent.routes))
     stats["active_ports"] = len(get_all_ports())
     return stats
+
+
+@app.get("/admin/analytics")
+def admin_analytics(range: str = "7d", admin: dict = Depends(require_admin)):
+    """Executive commercial & operational analytics (revenue, profit, 7d/30d/all trends, top lanes, cargo mix)."""
+    pricing_df = quotation_service.pricing_agent.pricing
+    route_margin_map = {}
+    if pricing_df is not None and not pricing_df.empty and "route_id" in pricing_df.columns:
+        for _, p_row in pricing_df.iterrows():
+            rid = str(p_row["route_id"]).strip()
+            try:
+                route_margin_map[rid] = float(p_row.get("target_margin_percent", 12.0))
+            except (TypeError, ValueError):
+                route_margin_map[rid] = 12.0
+    return get_admin_analytics(route_margin_map=route_margin_map, range_key=range)
 
 
 @app.get("/admin/users")
@@ -1637,7 +1673,7 @@ def admin_cancel_shipment(
     if not booking:
         raise HTTPException(status_code=404, detail=f"Booking '{booking_id}' not found.")
 
-    if booking.get("dispatch_status") == "Delivered":
+    if booking.get("dispatch_status") in ["Delivered", "Shipment Released & Delivered"]:
         raise HTTPException(status_code=400, detail="Cannot cancel shipment that has already been Delivered.")
 
     if booking.get("booking_status") == "Cancelled":

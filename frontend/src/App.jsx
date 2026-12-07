@@ -23,6 +23,7 @@ function MainApp() {
   // Navigation / View state: 'auto', 'manual', 'login', 'register'
   const [viewState, setViewState] = useState('auto');
   const [shipperTab, setShipperTab] = useState('home');
+  const [adminTab, setAdminTab] = useState('dashboard');
   const [ports, setPorts] = useState([]);
   const [searchResult, setSearchResult] = useState(null);
 
@@ -93,8 +94,15 @@ function MainApp() {
         setShipperTab(target);
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
-    } else if (target === 'admin_dashboard') {
+    } else if (target === 'admin_dashboard' || target === 'admin_shipments' || target === 'admin_routes' || target === 'admin_shippers') {
+      const tabMap = {
+        admin_dashboard: 'dashboard',
+        admin_shipments: 'shipments',
+        admin_routes: 'routes',
+        admin_shippers: 'shippers',
+      };
       setViewState('auto');
+      setAdminTab(tabMap[target] || 'dashboard');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else if (target === 'login') {
       handleOpenAuth('login');
@@ -128,7 +136,11 @@ function MainApp() {
   if (isAuthenticated && isAdmin) {
     return (
       <div className="app-layout">
-        <AdminDashboard onBackToHome={() => handleNavClick('home')} />
+        <AdminDashboard
+          activeTab={adminTab}
+          onTabChange={setAdminTab}
+          onBackToHome={() => handleNavClick('admin_dashboard')}
+        />
         <Footer onNavClick={handleNavClick} onOpenAuth={handleOpenAuth} />
       </div>
     );

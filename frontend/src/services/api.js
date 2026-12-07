@@ -216,6 +216,15 @@ export async function fetchAdminStats() {
   return await res.json();
 }
 
+export async function fetchAdminAnalytics(range = '7d') {
+  const params = new URLSearchParams({ range });
+  const res = await fetch(`${API_BASE_URL}/admin/analytics?${params.toString()}`, {
+    headers: getAuthHeaders(),
+  });
+  if (!res.ok) throw new Error('Failed to fetch admin analytics');
+  return await res.json();
+}
+
 export async function fetchAdminUsers() {
   const res = await fetch(`${API_BASE_URL}/admin/users`, {
     headers: getAuthHeaders(),
@@ -485,16 +494,17 @@ export async function deleteAdminShipment(bookingId) {
   return data;
 }
 
-export async function cancelUserShipment(bookingId) {
+export async function cancelUserShipment(bookingId, reason = '') {
   const res = await fetch(`${API_BASE_URL}/shipments/${encodeURIComponent(bookingId)}/cancel`, {
     method: 'POST',
     headers: getAuthHeaders(),
+    body: JSON.stringify({ reason }),
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.detail || 'Failed to cancel consignment');
   return data;
 }
 
-export async function deleteUserShipment(bookingId) {
-  return cancelUserShipment(bookingId);
+export async function deleteUserShipment(bookingId, reason = '') {
+  return cancelUserShipment(bookingId, reason);
 }

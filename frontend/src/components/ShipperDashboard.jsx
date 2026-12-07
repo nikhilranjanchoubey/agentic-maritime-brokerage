@@ -31,6 +31,7 @@ import {
 } from '../services/api';
 import Navbar from './Navbar';
 import ShipmentTrackingModal from './ShipmentTrackingModal';
+import CancelShipmentModal from './CancelShipmentModal';
 import { downloadQuotationPdf } from '../utils/quotationPdf';
 
 const CARGO_TYPES = [
@@ -139,8 +140,12 @@ export default function ShipperDashboard({
   }, [bookingSuccess]);
 
   // Prevent background scrolling while any modal is open
+  const [cancelTargetBooking, setCancelTargetBooking] = useState(null);
+  const [cancelLoading, setCancelLoading] = useState(false);
+  const [cancelError, setCancelError] = useState('');
+
   useEffect(() => {
-    if (showBookingModal || trackingModalOpen) {
+    if (showBookingModal || trackingModalOpen || cancelTargetBooking) {
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = 'unset';
@@ -148,7 +153,7 @@ export default function ShipperDashboard({
     return () => {
       document.body.style.overflow = 'unset';
     };
-  }, [showBookingModal, trackingModalOpen]);
+  }, [showBookingModal, trackingModalOpen, cancelTargetBooking]);
 
   // Load Origins, Bookings, Quotations, and Notifications on mount or authentication change
   useEffect(() => {
@@ -306,17 +311,25 @@ export default function ShipperDashboard({
     }
   };
 
-  const handleCancelConsignment = async (bookingId) => {
-    if (!window.confirm(`Are you sure you want to cancel consignment ${bookingId}?`)) {
-      return;
-    }
+  const handleCancelConsignment = (booking) => {
+    setCancelError('');
+    setCancelTargetBooking(booking);
+  };
+
+  const handleConfirmCancelConsignment = async (reason) => {
+    if (!cancelTargetBooking) return;
+    setCancelLoading(true);
+    setCancelError('');
     try {
-      await cancelUserShipment(bookingId);
-      setBookingSuccess(`Consignment ${bookingId} has been successfully cancelled.`);
+      await cancelUserShipment(cancelTargetBooking.booking_id, reason);
+      setBookingSuccess(`Consignment ${cancelTargetBooking.booking_id} has been successfully cancelled.`);
+      setCancelTargetBooking(null);
       loadBookings();
       loadNotifications();
     } catch (err) {
-      alert(err.message || 'Failed to cancel consignment.');
+      setCancelError(err.message || 'Failed to cancel consignment.');
+    } finally {
+      setCancelLoading(false);
     }
   };
 
@@ -1492,7 +1505,7 @@ export default function ShipperDashboard({
                                   <button
                                     type="button"
                                     className="btn-cancel-consignment btn-xs"
-                                    onClick={() => handleCancelConsignment(b.booking_id)}
+                                    onClick={() => handleCancelConsignment(b)}
                                   >
                                     Cancel
                                   </button>
@@ -1984,6 +1997,22 @@ export default function ShipperDashboard({
           setTrackingModalOpen(false);
           setTrackingBookingId(null);
         }}
+      />
+
+      {/* Mandatory Reason Cancellation Modal */}
+      <CancelShipmentModal
+        isOpen={Boolean(cancelTargetBooking)}
+        shipment={cancelTargetBooking}
+        isAdmin={false}
+        loading={cancelLoading}
+        error={cancelError}
+        onClose={() => {
+          if (!cancelLoading) {
+            setCancelTargetBooking(null);
+            setCancelError('');
+          }
+        }}
+        onConfirm={handleConfirmCancelConsignment}
       />
     </div>
   );

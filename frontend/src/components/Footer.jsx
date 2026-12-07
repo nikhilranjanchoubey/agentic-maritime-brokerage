@@ -5,9 +5,34 @@ export default function Footer({ onNavClick, onOpenAuth }) {
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
 
   const handleBrandClick = () => {
-    if (onNavClick) onNavClick('home');
-    else window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (!onNavClick) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    onNavClick(isAuthenticated && isAdmin ? 'admin_dashboard' : 'home');
   };
+
+  const quickLinks = isAuthenticated && isAdmin
+    ? [
+        { key: 'admin_dashboard', label: 'Executive Dashboard' },
+        { key: 'admin_shipments', label: 'Shipment Management' },
+        { key: 'admin_routes', label: 'Route & Pricing Management' },
+        { key: 'admin_shippers', label: 'Registered Shippers' },
+      ]
+    : isAuthenticated
+      ? [
+          { key: 'home', label: 'Home' },
+          { key: 'quotations', label: 'My Quotations' },
+          { key: 'bookings', label: 'My Bookings' },
+          { key: 'consignments', label: 'My Consignments' },
+          { key: 'notifications', label: 'Notifications' },
+          { key: 'how-it-works', label: 'How It Works' },
+        ]
+      : [
+          { key: 'home', label: 'Home' },
+          { key: 'quotation', label: 'Search Routes' },
+          { key: 'how-it-works', label: 'How It Works' },
+        ];
 
   return (
     <footer className="footer-full">
@@ -20,74 +45,46 @@ export default function Footer({ onNavClick, onOpenAuth }) {
               onClick={handleBrandClick}
               role="button"
               tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleBrandClick();
+                }
+              }}
               style={{ cursor: 'pointer' }}
             >
               <img src="/searoute-logo.jpg" alt="SeaRoute Logo" className="footer-logo-img" />
-              <span className="footer-brand-name">SeaRoute</span>
+              <div>
+                <span className="footer-brand-name">SeaRoute</span>
+                {isAuthenticated && isAdmin && (
+                  <span className="footer-portal-tag">Admin Portal</span>
+                )}
+              </div>
             </div>
             <p className="footer-brand-desc">
-              Maritime freight benchmarking, corridor intelligence, and end-to-end consignment milestone tracking platform.
+              {isAuthenticated && isAdmin
+                ? 'Port Administration & Freight Governance — commercial analytics, shipment approvals, corridor pricing control, and shipper governance.'
+                : 'Maritime freight benchmarking, corridor intelligence, and end-to-end consignment milestone tracking platform.'}
             </p>
           </div>
 
-          {/* Quick Links */}
+          {/* Quick Links (Role-Aware) */}
           <div className="footer-links-col">
-            <h4 className="footer-col-title">Quick Links</h4>
-            <ul className="footer-links-list">
-              <li>
-                <button
-                  type="button"
-                  className="footer-link-btn"
-                  onClick={() => onNavClick && onNavClick('home')}
-                >
-                  Home
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  className="footer-link-btn"
-                  onClick={() => onNavClick && onNavClick('quotations')}
-                >
-                  My Quotations
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  className="footer-link-btn"
-                  onClick={() => onNavClick && onNavClick('bookings')}
-                >
-                  My Bookings
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  className="footer-link-btn"
-                  onClick={() => onNavClick && onNavClick('consignments')}
-                >
-                  My Consignments
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  className="footer-link-btn"
-                  onClick={() => onNavClick && onNavClick('notifications')}
-                >
-                  Notifications
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  className="footer-link-btn"
-                  onClick={() => onNavClick && onNavClick('how-it-works')}
-                >
-                  How It Works
-                </button>
-              </li>
+            <h4 className="footer-col-title">
+              {isAuthenticated && isAdmin ? 'Administration' : 'Quick Links'}
+            </h4>
+            <ul className={`footer-links-list ${quickLinks.length >= 4 ? 'is-two-col' : ''}`}>
+              {quickLinks.map((item) => (
+                <li key={item.key}>
+                  <button
+                    type="button"
+                    className="footer-link-btn"
+                    onClick={() => onNavClick && onNavClick(item.key)}
+                  >
+                    {item.label}
+                  </button>
+                </li>
+              ))}
             </ul>
           </div>
 
@@ -118,22 +115,27 @@ export default function Footer({ onNavClick, onOpenAuth }) {
                 </>
               ) : (
                 <>
-                  <li style={{ fontSize: '13px', color: '#123456', fontWeight: 600 }}>
-                    {isAdmin ? 'Admin' : (user?.full_name || user?.email?.split('@')[0] || 'Shipper')}
+                  <li className="footer-account-identity">
+                    <span className="footer-account-name">
+                      {isAdmin ? (user?.full_name || 'Admin') : (user?.full_name || user?.email?.split('@')[0] || 'Shipper')}
+                    </span>
                   </li>
+                  {user?.email && (
+                    <li className="footer-account-email">{user.email}</li>
+                  )}
                   <li>
                     <button
                       type="button"
                       className="footer-link-btn"
                       onClick={() => onNavClick && onNavClick(isAdmin ? 'admin_dashboard' : 'consignments')}
                     >
-                      {isAdmin ? 'Operational Dashboard' : 'Track Consignments'}
+                      {isAdmin ? 'Executive Dashboard' : 'Track Consignments'}
                     </button>
                   </li>
                   <li>
                     <button
                       type="button"
-                      className="footer-link-btn"
+                      className="footer-link-btn footer-signout-link"
                       onClick={logout}
                     >
                       Sign Out
@@ -148,7 +150,7 @@ export default function Footer({ onNavClick, onOpenAuth }) {
         {/* Copyright */}
         <div className="footer-bottom-row">
           <p className="footer-copyright-text">
-            © 2026 SeaRoute. All rights reserved.
+            © 2026 SeaRoute Maritime Brokerage Platform. All rights reserved.
           </p>
         </div>
       </div>

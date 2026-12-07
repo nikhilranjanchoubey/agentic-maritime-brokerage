@@ -7,7 +7,7 @@ import os
 import sqlite3
 import random
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Optional, List, Dict, Any
 from app.auth import hash_password
 
@@ -718,6 +718,296 @@ def get_platform_stats(total_routes_count: int) -> Dict[str, Any]:
         "unique_corridors_searched": unique_searched_corridors,
         "platform_status": "Operational",
         "engine_version": "Agentic Maritime Brokerage 2.0"
+    }
+
+
+def _parse_local_booking_date(created_at_str: str) -> Optional[datetime.date]:
+    """Parse UTC SQLite timestamp string and convert to local calendar date."""
+    if not created_at_str:
+        return None
+    raw = str(created_at_str).strip()
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
+        try:
+            dt = datetime.strptime(raw[:19] if len(raw) >= 19 else raw, fmt)
+            if fmt != "%Y-%m-%d":
+                dt = dt.replace(tzinfo=timezone.utc).astimezone()
+            return dt.date()
+        except ValueError:
+            continue
+    return None
+
+
+def get_admin_analytics(
+    route_margin_map: Dict[str, float],
+    range_key: str = "7d"
+) -> Dict[str, Any]:
+    """
+    Compute executive maritime brokerage analytics from live SQLite bookings
+    and route margin configurations:
+    - Freight revenue, operating cost, and net profit time series (7d / 30d / all)
+    - Booking & dispatch status distributions
+    - Top profitable trade lanes
+    - Cargo type & container volume (TEU) mix
+    """
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT
+            booking_id, route_id, origin, destination, cargo_type,
+            containers, freight_usd, booking_status, dispatch_status, created_at
+        FROM bookings
+        ORDER BY created_at ASC
+    """)
+    rows = cursor.fetchall()
+    conn.close()
+
+    norm_range = (range_key or "7d").strip().lower()
+    if norm_range not in ("7d", "30d", "all"):
+        norm_range = "7d"
+
+    today = datetime.now().date()
+    if norm_range == "7d":
+        cutoff_date = today - timedelta(days=6)
+    elif norm_range == "30d":
+        cutoff_date = today - timedelta(days=29)
+    else:
+        cutoff_date = None
+
+    all_time_freight = 0.0
+    all_time_profit = 0.0
+    all_time_cost = 0.0
+    all_time_approved_count = 0
+    all_time_teu = 0
+
+    period_freight = 0.0
+    period_profit = 0.0
+    period_cost = 0.0
+    period_bookings_count = 0
+    period_approved_count = 0
+    period_teu_count = 0
+    pending_freight = 0.0
+    cancelled_freight = 0.0
+
+    daily_map: Dict[str, Dict[str, Any]] = {}
+    status_counts = {
+        "Approved": {"count": 0, "freight_usd": 0.0},
+        "Pending": {"count": 0, "freight_usd": 0.0},
+        "Cancelled": {"count": 0, "freight_usd": 0.0},
+        "Rejected": {"count": 0, "freight_usd": 0.0},
+    }
+    lane_map: Dict[str, Dict[str, Any]] = {}
+    cargo_map: Dict[str, Dict[str, Any]] = {}
+    dispatch_counts: Dict[str, int] = {}
+
+    earliest_date = None
+
+    for row in rows:
+        b_date = _parse_local_booking_date(row["created_at"]) or today
+        if earliest_date is None or b_date < earliest_date:
+            earliest_date = b_date
+
+        route_id = str(row["route_id"] or "").strip()
+        margin_pct = float(route_margin_map.get(route_id, 12.0))
+        if margin_pct < 0 or margin_pct >= 100:
+            margin_pct = 12.0
+
+        freight = float(row["freight_usd"] or 0.0)
+        profit = round(freight * (margin_pct / 100.0), 2)
+        cost = round(freight - profit, 2)
+        containers = max(1, int(row["containers"] or 1))
+        b_status = (row["booking_status"] or "Pending").strip()
+        d_status = (row["dispatch_status"] or "Pending Approval").strip()
+        if b_status.lower() == "cancelled" or "cancelled" in d_status.lower():
+            b_status_norm = "Cancelled"
+        elif b_status.lower() == "approved":
+            b_status_norm = "Approved"
+        elif b_status.lower() == "rejected":
+            b_status_norm = "Rejected"
+        else:
+            b_status_norm = "Pending"
+
+        if b_status_norm == "Approved":
+            all_time_freight += freight
+            all_time_profit += profit
+            all_time_cost += cost
+            all_time_approved_count += 1
+            all_time_teu += containers
+        elif b_status_norm == "Pending":
+            pending_freight += freight
+        elif b_status_norm == "Cancelled":
+            cancelled_freight += freight
+
+        in_period = (cutoff_date is None) or (b_date >= cutoff_date)
+        if not in_period:
+            continue
+
+        period_bookings_count += 1
+        status_counts[b_status_norm]["count"] += 1
+        status_counts[b_status_norm]["freight_usd"] = round(
+            status_counts[b_status_norm]["freight_usd"] + freight, 2
+        )
+
+        date_iso = b_date.strftime("%Y-%m-%d")
+        if date_iso not in daily_map:
+            daily_map[date_iso] = {
+                "date": date_iso,
+                "label": b_date.strftime("%d %b"),
+                "short_label": b_date.strftime("%b %d"),
+                "freight_usd": 0.0,
+                "profit_usd": 0.0,
+                "cost_usd": 0.0,
+                "bookings_count": 0,
+                "approved_count": 0,
+                "pending_count": 0,
+                "cancelled_count": 0,
+                "containers": 0,
+            }
+
+        bucket = daily_map[date_iso]
+        bucket["bookings_count"] += 1
+        if b_status_norm == "Approved":
+            bucket["approved_count"] += 1
+            bucket["freight_usd"] = round(bucket["freight_usd"] + freight, 2)
+            bucket["profit_usd"] = round(bucket["profit_usd"] + profit, 2)
+            bucket["cost_usd"] = round(bucket["cost_usd"] + cost, 2)
+            bucket["containers"] += containers
+
+            period_freight += freight
+            period_profit += profit
+            period_cost += cost
+            period_approved_count += 1
+            period_teu_count += containers
+
+            lane_key = f"{row['origin']} -> {row['destination']}"
+            if lane_key not in lane_map:
+                lane_map[lane_key] = {
+                    "lane": lane_key,
+                    "origin": row["origin"],
+                    "destination": row["destination"],
+                    "freight_usd": 0.0,
+                    "profit_usd": 0.0,
+                    "bookings_count": 0,
+                    "containers": 0,
+                }
+            lane_map[lane_key]["freight_usd"] = round(lane_map[lane_key]["freight_usd"] + freight, 2)
+            lane_map[lane_key]["profit_usd"] = round(lane_map[lane_key]["profit_usd"] + profit, 2)
+            lane_map[lane_key]["bookings_count"] += 1
+            lane_map[lane_key]["containers"] += containers
+
+            cargo_key = (row["cargo_type"] or "Dry Container (General)").strip()
+            if cargo_key not in cargo_map:
+                cargo_map[cargo_key] = {
+                    "cargo_type": cargo_key,
+                    "freight_usd": 0.0,
+                    "profit_usd": 0.0,
+                    "bookings_count": 0,
+                    "containers": 0,
+                }
+            cargo_map[cargo_key]["freight_usd"] = round(cargo_map[cargo_key]["freight_usd"] + freight, 2)
+            cargo_map[cargo_key]["profit_usd"] = round(cargo_map[cargo_key]["profit_usd"] + profit, 2)
+            cargo_map[cargo_key]["bookings_count"] += 1
+            cargo_map[cargo_key]["containers"] += containers
+
+            norm_stage = normalize_milestone_name(d_status, booking_status=b_status)
+            dispatch_counts[norm_stage] = dispatch_counts.get(norm_stage, 0) + 1
+        elif b_status_norm == "Pending":
+            bucket["pending_count"] += 1
+        elif b_status_norm == "Cancelled":
+            bucket["cancelled_count"] += 1
+
+    # Build contiguous daily timeline for smooth charting
+    if norm_range == "7d":
+        start_date = today - timedelta(days=6)
+    elif norm_range == "30d":
+        start_date = today - timedelta(days=29)
+    else:
+        start_date = earliest_date if earliest_date else (today - timedelta(days=6))
+        if (today - start_date).days > 45:
+            start_date = today - timedelta(days=45)
+
+    daily_series: List[Dict[str, Any]] = []
+    cur_date = start_date
+    while cur_date <= today:
+        d_iso = cur_date.strftime("%Y-%m-%d")
+        if d_iso in daily_map:
+            daily_series.append(daily_map[d_iso])
+        else:
+            daily_series.append({
+                "date": d_iso,
+                "label": cur_date.strftime("%d %b"),
+                "short_label": cur_date.strftime("%b %d"),
+                "freight_usd": 0.0,
+                "profit_usd": 0.0,
+                "cost_usd": 0.0,
+                "bookings_count": 0,
+                "approved_count": 0,
+                "pending_count": 0,
+                "cancelled_count": 0,
+                "containers": 0,
+            })
+        cur_date += timedelta(days=1)
+
+    top_lanes = sorted(
+        lane_map.values(),
+        key=lambda x: (x["freight_usd"], x["bookings_count"]),
+        reverse=True
+    )[:6]
+
+    cargo_mix_raw = sorted(
+        cargo_map.values(),
+        key=lambda x: (x["freight_usd"], x["containers"]),
+        reverse=True
+    )
+    cargo_total_freight = sum(c["freight_usd"] for c in cargo_mix_raw) or 1.0
+    cargo_mix = [
+        {
+            **c,
+            "share_percent": round((c["freight_usd"] / cargo_total_freight) * 100, 1)
+        }
+        for c in cargo_mix_raw
+    ]
+
+    status_breakdown = [
+        {
+            "status": k,
+            "count": v["count"],
+            "freight_usd": round(v["freight_usd"], 2)
+        }
+        for k, v in status_counts.items()
+    ]
+
+    dispatch_breakdown = [
+        {"stage": k, "count": v}
+        for k, v in sorted(dispatch_counts.items(), key=lambda item: item[1], reverse=True)
+    ]
+
+    all_time_margin_pct = round((all_time_profit / all_time_freight) * 100, 2) if all_time_freight > 0 else 0.0
+    period_margin_pct = round((period_profit / period_freight) * 100, 2) if period_freight > 0 else 0.0
+
+    return {
+        "range": norm_range,
+        "summary": {
+            "all_time_freight_usd": round(all_time_freight, 2),
+            "all_time_profit_usd": round(all_time_profit, 2),
+            "all_time_cost_usd": round(all_time_cost, 2),
+            "all_time_approved_count": all_time_approved_count,
+            "all_time_teu": all_time_teu,
+            "avg_margin_percent": all_time_margin_pct,
+            "period_freight_usd": round(period_freight, 2),
+            "period_profit_usd": round(period_profit, 2),
+            "period_cost_usd": round(period_cost, 2),
+            "period_margin_percent": period_margin_pct,
+            "period_bookings_count": period_bookings_count,
+            "period_approved_count": period_approved_count,
+            "period_teu_count": period_teu_count,
+            "pending_freight_usd": round(pending_freight, 2),
+            "cancelled_freight_usd": round(cancelled_freight, 2),
+        },
+        "daily_series": daily_series,
+        "status_breakdown": status_breakdown,
+        "dispatch_breakdown": dispatch_breakdown,
+        "top_trade_lanes": top_lanes,
+        "cargo_mix": cargo_mix,
     }
 
 
@@ -1635,7 +1925,7 @@ def get_all_bookings(
             params.append(sf)
             params.extend([a.lower() for a in aliases])
 
-    query += " ORDER BY id DESC"
+    query += " ORDER BY created_at DESC, id DESC"
     cursor.execute(query, params)
     rows = cursor.fetchall()
     conn.close()

@@ -1,8 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import { Route, Calculator } from 'lucide-react';
+import {
+  Route,
+  Calculator,
+  Search,
+  RefreshCw,
+  RotateCcw,
+  PackageOpen,
+  Filter,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
   fetchAdminStats,
+  fetchAdminAnalytics,
   fetchAdminUsers,
   toggleAdminUserStatus,
   deleteAdminUser,
@@ -32,6 +41,8 @@ import ShipmentTrackingModal, {
   normalizeStatusName
 } from './ShipmentTrackingModal';
 import AccountProfileModal from './AccountProfileModal';
+import AdminAnalyticsSection from './AdminAnalyticsCharts';
+import CancelShipmentModal from './CancelShipmentModal';
 
 const SHIPMENT_STAGES = UNIFIED_MAIN_MILESTONES;
 
@@ -120,14 +131,22 @@ function getNextDispatchMilestone(currentDispatchStatus, shipment = {}) {
   return null;
 }
 
-export default function AdminDashboard({ onBackToHome }) {
+export default function AdminDashboard({ onBackToHome, activeTab: controlledTab, onTabChange }) {
   const { user: currentAdmin, logout } = useAuth();
   // 4 sections from instructor requirements
-  const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard', 'shipments', 'routes', 'shippers'
+  const [internalTab, setInternalTab] = useState('dashboard'); // 'dashboard', 'shipments', 'routes', 'shippers'
+  const activeTab = controlledTab ?? internalTab;
+  const setActiveTab = (tab) => {
+    setInternalTab(tab);
+    if (onTabChange) onTabChange(tab);
+  };
 
-  // Operational Dashboard Stats & Queue
+  // Operational Dashboard Stats, Analytics & Queue
   const [stats, setStats] = useState(null);
   const [statsLoading, setStatsLoading] = useState(true);
+  const [analytics, setAnalytics] = useState(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(true);
+  const [analyticsRange, setAnalyticsRange] = useState('7d');
   const [pendingQueue, setPendingQueue] = useState([]);
   const [queueLoading, setQueueLoading] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
@@ -214,6 +233,12 @@ export default function AdminDashboard({ onBackToHome }) {
   const [trackingModalOpen, setTrackingModalOpen] = useState(false);
   const [trackingBookingId, setTrackingBookingId] = useState(null);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [cancelTargetShipment, setCancelTargetShipment] = useState(null);
+  const [cancelLoading, setCancelLoading] = useState(false);
+  const [cancelError, setCancelError] = useState('');
+  const [rejectTargetShipment, setRejectTargetShipment] = useState(null);
+  const [rejectLoading, setRejectLoading] = useState(false);
+  const [rejectError, setRejectError] = useState('');
 
   // Clear notifications on tab switch or logout
   useEffect(() => {
@@ -354,21 +379,74 @@ export default function AdminDashboard({ onBackToHome }) {
   }, [shipperError]);
 
   // Load Operational Dashboard Data
-  const loadDashboardData = async () => {
+  const loadDashboardData = async (rangeOverride = null) => {
+    const targetRange = typeof rangeOverride === 'string' ? rangeOverride : analyticsRange;
     setStatsLoading(true);
     setQueueLoading(true);
+    setAnalyticsLoading(true);
     try {
-      const [statsData, queueData] = await Promise.all([
+      const [statsData, queueData, analyticsData] = await Promise.all([
         fetchAdminStats(),
         fetchPendingAdminShipments(),
+        fetchAdminAnalytics(targetRange),
       ]);
       setStats(statsData);
       setPendingQueue(queueData || []);
+      setAnalytics(analyticsData);
     } catch (err) {
       console.error('Failed to load operational dashboard data:', err);
     } finally {
       setStatsLoading(false);
       setQueueLoading(false);
+      setAnalyticsLoading(false);
+    }
+  };
+
+  const handleAnalyticsRangeChange = async (newRange) => {
+    setAnalyticsRange(newRange);
+    setAnalyticsLoading(true);
+    try {
+      const analyticsData = await fetchAdminAnalytics(newRange);
+      setAnalytics(analyticsData);
+    } catch (err) {
+      console.error('Failed to reload analytics for range:', err);
+    } finally {
+      setAnalyticsLoading(false);
+    }
+  };
+
+  // Interactive Drill-Down Navigation from Dashboard KPI Cards & Charts
+  const handleDashboardDrillDown = (target, options = {}) => {
+    if (target === 'shipments') {
+      const nextBookingStatus = options.bookingStatus || 'All';
+      const nextDispatchStatus = options.dispatchStatus || 'All';
+      const nextSearch = options.search || '';
+      setShipmentSearch(nextSearch);
+      setBookingStatusFilter(nextBookingStatus);
+      setDispatchStatusFilter(nextDispatchStatus);
+      setActiveTab('shipments');
+      loadShipments({
+        search: nextSearch,
+        booking_status: nextBookingStatus,
+        dispatch_status: nextDispatchStatus,
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (target === 'routes') {
+      const nextSubTab = options.subTab || 'routes';
+      setRoutePricingSubTab(nextSubTab);
+      setRouteSearch('');
+      setRouteTypeFilter('All');
+      setActiveTab('routes');
+      if (nextSubTab === 'routes') {
+        loadRoutes(1, '', 'All');
+      } else {
+        loadPricing(1, '');
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (target === 'shippers') {
+      setActiveTab('shippers');
+      loadShippers();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
@@ -523,25 +601,25 @@ export default function AdminDashboard({ onBackToHome }) {
     }
   };
 
-  // Handle Reject from Queue or Table (Mandatory reason)
-  const handleReject = async (bookingId) => {
+  // Handle Reject from Queue or Table (Mandatory reason modal)
+  const handleReject = (shipment) => {
     if (processingBookingId) return;
-    const reason = window.prompt(
-      'Please enter the required rejection reason for this booking:',
-      'Capacity constraints or unserviceable cargo specification'
-    );
-    if (reason === null) return; // User cancelled prompt
-    if (!reason.trim()) {
-      alert('Rejection reason is mandatory.');
-      return;
-    }
+    setRejectError('');
+    setRejectTargetShipment(shipment);
+  };
 
+  const handleConfirmAdminReject = async (reason) => {
+    if (!rejectTargetShipment) return;
+    const bookingId = rejectTargetShipment.booking_id;
+    setRejectLoading(true);
+    setRejectError('');
     setProcessingBookingId(bookingId);
     setActionMessage('');
     setActionError('');
     try {
-      await rejectAdminShipment(bookingId, reason.trim());
+      await rejectAdminShipment(bookingId, reason);
       setActionMessage(`Booking ${bookingId} has been rejected.`);
+      setRejectTargetShipment(null);
       // Immediately remove from pending queue in local state
       setPendingQueue((prev) => prev.filter((b) => b.booking_id !== bookingId));
       setStats((prev) =>
@@ -555,35 +633,39 @@ export default function AdminDashboard({ onBackToHome }) {
       // Synchronize both views
       await Promise.all([loadDashboardData(), loadShipments()]);
     } catch (err) {
+      setRejectError(err.message || 'Failed to reject booking.');
       setActionError(err.message || 'Failed to reject booking.');
     } finally {
+      setRejectLoading(false);
       setProcessingBookingId(null);
     }
   };
 
-  // Handle Administrator Cancellation of Approved Booking (Mandatory reason)
-  const handleCancelShipment = async (bookingId) => {
+  // Handle Administrator Cancellation of Approved Booking (Mandatory reason modal)
+  const handleCancelShipment = (shipment) => {
     if (processingBookingId) return;
-    const reason = window.prompt(
-      `Please enter a mandatory cancellation reason for shipment ${bookingId}:`,
-      'Operational carrier schedule disruption or customer requested cancellation'
-    );
-    if (reason === null) return;
-    if (!reason.trim()) {
-      alert('Cancellation reason is required.');
-      return;
-    }
+    setCancelError('');
+    setCancelTargetShipment(shipment);
+  };
 
+  const handleConfirmAdminCancel = async (reason) => {
+    if (!cancelTargetShipment) return;
+    const bookingId = cancelTargetShipment.booking_id;
+    setCancelLoading(true);
+    setCancelError('');
     setProcessingBookingId(bookingId);
     setActionMessage('');
     setActionError('');
     try {
-      await cancelAdminShipment(bookingId, reason.trim());
+      await cancelAdminShipment(bookingId, reason);
       setActionMessage(`Shipment ${bookingId} has been cancelled by Administrator.`);
+      setCancelTargetShipment(null);
       await Promise.all([loadDashboardData(), loadShipments()]);
     } catch (err) {
+      setCancelError(err.message || 'Failed to cancel shipment.');
       setActionError(err.message || 'Failed to cancel shipment.');
     } finally {
+      setCancelLoading(false);
       setProcessingBookingId(null);
     }
   };
@@ -1044,45 +1126,101 @@ export default function AdminDashboard({ onBackToHome }) {
         ========================================================================= */}
         {activeTab === 'dashboard' && (
           <div className="admin-section">
-            <div className="section-header-block">
-              <h2>Dashboard</h2>
-              <p className="section-desc">Real-time summary metrics calculated from actual backend database records.</p>
+            <div className="section-header-block header-flex">
+              <div>
+                <h2>Executive & Operational Dashboard</h2>
+                <p className="section-desc">Real-time bookings, profit margins, and commercial analytics calculated from live database records.</p>
+              </div>
+              <button type="button" className="btn-secondary btn-sm" onClick={() => loadDashboardData()}>
+                Refresh Metrics
+              </button>
             </div>
 
-            {/* 5 Summary Cards */}
+            {/* 5 Interactive Summary Cards */}
             <div className="stats-card-grid">
-              <div className="stat-card">
-                <div className="stat-title">Total Bookings</div>
+              <button
+                type="button"
+                className="stat-card stat-card-clickable stat-highlight-navy"
+                onClick={() => handleDashboardDrillDown('shipments', { bookingStatus: 'All' })}
+                title="Open all shipment bookings (latest first)"
+              >
+                <div className="stat-card-top">
+                  <span className="stat-title">Total Bookings</span>
+                  <span className="stat-action-hint">View →</span>
+                </div>
                 <div className="stat-number">{statsLoading ? '...' : (stats?.total_bookings ?? 0)}</div>
-                <div className="stat-footnote">All recorded shipment orders</div>
-              </div>
+                <div className="stat-footnote">All recorded orders (latest first)</div>
+              </button>
 
-              <div className="stat-card stat-highlight-orange">
-                <div className="stat-title">Pending Approvals</div>
+              <button
+                type="button"
+                className="stat-card stat-card-clickable stat-highlight-orange"
+                onClick={() => handleDashboardDrillDown('shipments', { bookingStatus: 'Pending' })}
+                title="Open pending bookings awaiting approval (latest first)"
+              >
+                <div className="stat-card-top">
+                  <span className="stat-title">Pending Approvals</span>
+                  <span className="stat-action-hint">Review →</span>
+                </div>
                 <div className="stat-number">{statsLoading ? '...' : (stats?.pending_approvals ?? 0)}</div>
                 <div className="stat-footnote">Requires administrator review</div>
-              </div>
+              </button>
 
-              <div className="stat-card">
-                <div className="stat-title">Total Routes</div>
+              <button
+                type="button"
+                className="stat-card stat-card-clickable stat-highlight-blue"
+                onClick={() => handleDashboardDrillDown('routes', { subTab: 'routes' })}
+                title="Open Route & Pricing Management"
+              >
+                <div className="stat-card-top">
+                  <span className="stat-title">Total Routes</span>
+                  <span className="stat-action-hint">Manage →</span>
+                </div>
                 <div className="stat-number">{statsLoading ? '...' : (stats?.total_routes ?? routesTotal ?? 511)}</div>
                 <div className="stat-footnote">Active shipping corridors</div>
-              </div>
+              </button>
 
-              <div className="stat-card">
-                <div className="stat-title">Registered Shippers</div>
+              <button
+                type="button"
+                className="stat-card stat-card-clickable stat-highlight-teal"
+                onClick={() => handleDashboardDrillDown('shippers')}
+                title="Open Registered Shippers"
+              >
+                <div className="stat-card-top">
+                  <span className="stat-title">Registered Shippers</span>
+                  <span className="stat-action-hint">Accounts →</span>
+                </div>
                 <div className="stat-number">{statsLoading ? '...' : (stats?.registered_shippers ?? stats?.total_users ?? 0)}</div>
                 <div className="stat-footnote">Verified customer accounts</div>
-              </div>
+              </button>
 
-              <div className="stat-card stat-highlight-green">
-                <div className="stat-title">Total Freight Booked</div>
+              <button
+                type="button"
+                className="stat-card stat-card-clickable stat-highlight-green"
+                onClick={() => handleDashboardDrillDown('shipments', { bookingStatus: 'Approved' })}
+                title="Open approved bookings contributing to freight & profit (latest first)"
+              >
+                <div className="stat-card-top">
+                  <span className="stat-title">Total Freight Booked</span>
+                  <span className="stat-action-hint">Orders →</span>
+                </div>
                 <div className="stat-number">
                   {statsLoading ? '...' : `$${Number(stats?.total_freight_booked || 0).toLocaleString()}`}
                 </div>
-                <div className="stat-footnote">Total commercial cargo volume</div>
-              </div>
+                <div className="stat-footnote">
+                  Est. Profit: ${Number(analytics?.summary?.all_time_profit_usd || 0).toLocaleString()}
+                </div>
+              </button>
             </div>
+
+            {/* Analytical Charts & Revenue Intelligence */}
+            <AdminAnalyticsSection
+              analytics={analytics}
+              loading={analyticsLoading}
+              range={analyticsRange}
+              onRangeChange={handleAnalyticsRangeChange}
+              onDrillDown={handleDashboardDrillDown}
+            />
 
             {/* Pending Shipment Approvals Queue */}
             <div className="card-box mt-4">
@@ -1091,7 +1229,7 @@ export default function AdminDashboard({ onBackToHome }) {
                   <h3 className="card-box-title">Pending Shipment Approvals Queue</h3>
                   <p className="card-box-subtitle">Review new booking requests submitted by commercial shippers.</p>
                 </div>
-                <button type="button" className="btn-secondary btn-sm" onClick={loadDashboardData}>
+                <button type="button" className="btn-secondary btn-sm" onClick={() => loadDashboardData()}>
                   Refresh Queue
                 </button>
               </div>
@@ -1149,7 +1287,7 @@ export default function AdminDashboard({ onBackToHome }) {
                                 <button
                                   type="button"
                                   className="btn-danger btn-xs"
-                                  onClick={() => handleReject(req.booking_id)}
+                                  onClick={() => handleReject(req)}
                                   disabled={processingBookingId === req.booking_id}
                                 >
                                   {processingBookingId === req.booking_id ? 'Rejecting...' : 'Reject'}
@@ -1171,79 +1309,150 @@ export default function AdminDashboard({ onBackToHome }) {
         ========================================================================= */}
         {activeTab === 'shipments' && (
           <div className="admin-section">
-            <div className="section-header-block">
-              <h2>Shipment Management</h2>
-              <p className="section-desc">Manage all commercial bookings, verify route parameters, and track dispatch status.</p>
+            <div className="section-header-block header-flex">
+              <div>
+                <h2>Shipment Management</h2>
+                <p className="section-desc">
+                  Manage all commercial bookings, verify route parameters, and track dispatch status.
+                </p>
+              </div>
+              <div className="shipment-header-meta">
+                <span className="shipment-count-pill">
+                  {shipmentsLoading ? 'Loading...' : `${shipments.length} Shipment${shipments.length === 1 ? '' : 's'}`}
+                </span>
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm btn-with-icon"
+                  onClick={() => loadShipments()}
+                  disabled={shipmentsLoading}
+                >
+                  <RefreshCw size={14} />
+                  <span>Refresh</span>
+                </button>
+              </div>
             </div>
 
-            {/* Dedicated Status Filter Panel: Separate Booking & Dispatch Status Filters */}
-            <div className="filter-bar-card filter-controls-panel">
-              <div className="filter-search-row">
-                <div className="filter-search-box flex-grow">
+            {/* Organized 2-Row Filter & Search Toolbar */}
+            <div className="shipment-toolbar-card">
+              <div className="shipment-toolbar-top">
+                <div className="shipment-search-input-wrap">
+                  <Search size={16} className="shipment-search-icon" />
                   <input
                     type="text"
-                    className="input-field"
-                    placeholder="Search Booking ID, Shipper, Port, Route..."
+                    className="input-field shipment-search-input"
+                    placeholder="Search Booking ID, Shipper, Port, or Route..."
                     value={shipmentSearch}
                     onChange={(e) => setShipmentSearch(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && loadShipments()}
                   />
-                  <button type="button" className="btn-primary btn-sm" onClick={loadShipments}>
+                </div>
+
+                <div className="shipment-dispatch-select-wrap">
+                  <label htmlFor="dispatch-stage-select" className="dispatch-select-label">
+                    <Filter size={13} />
+                    <span>Dispatch Stage</span>
+                  </label>
+                  <select
+                    id="dispatch-stage-select"
+                    className="input-field shipment-dispatch-select"
+                    value={dispatchStatusFilter}
+                    onChange={(e) => setDispatchStatusFilter(e.target.value)}
+                  >
+                    {DISPATCH_FILTER_OPTIONS.map((status) => (
+                      <option key={status} value={status}>
+                        {status === 'All' ? 'All Dispatch Milestones' : status}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="shipment-toolbar-actions">
+                  <button
+                    type="button"
+                    className="btn-primary btn-sm btn-nowrap"
+                    onClick={() => loadShipments()}
+                  >
                     Search
                   </button>
                   {(bookingStatusFilter !== 'All' || dispatchStatusFilter !== 'All' || shipmentSearch) && (
                     <button
                       type="button"
-                      className="btn-secondary btn-sm"
+                      className="btn-secondary btn-sm btn-with-icon btn-nowrap"
                       onClick={handleResetFilters}
                     >
-                      Reset Filters
+                      <RotateCcw size={13} />
+                      <span>Reset Filters</span>
                     </button>
                   )}
                 </div>
               </div>
 
-              <div className="filter-groups-wrap">
-                <div className="filter-row">
-                  <span className="filter-row-label">Booking Status:</span>
-                  <div className="filter-tabs">
+              <div className="shipment-toolbar-bottom">
+                <div className="shipment-status-group">
+                  <span className="filter-row-label">Booking Status</span>
+                  <div className="segmented-filter-track" role="group" aria-label="Filter by booking status">
                     {['All', 'Pending', 'Approved', 'Rejected', 'Cancelled'].map((status) => (
                       <button
                         key={status}
                         type="button"
-                        className={`filter-tab-btn ${bookingStatusFilter === status ? 'active' : ''}`}
+                        className={`segmented-filter-btn ${bookingStatusFilter === status ? 'active' : ''}`}
                         onClick={() => setBookingStatusFilter(status)}
                       >
-                        {status}
+                        <span className={`status-dot dot-${status.toLowerCase()}`} />
+                        <span>{status}</span>
                       </button>
                     ))}
                   </div>
                 </div>
 
-                <div className="filter-row">
-                  <span className="filter-row-label">Dispatch Status:</span>
-                  <div className="filter-tabs">
-                    {DISPATCH_FILTER_OPTIONS.map((status) => (
-                      <button
-                        key={status}
-                        type="button"
-                        className={`filter-tab-btn ${dispatchStatusFilter === status ? 'active' : ''}`}
-                        onClick={() => setDispatchStatusFilter(status)}
-                      >
-                        {status}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                <span className="shipment-sort-tag">Sorted: Latest first</span>
               </div>
             </div>
 
             {/* Shipments Table */}
             <div className="card-box table-card-box mt-3">
+              {!shipmentsLoading && shipments.length > 0 && (
+                <div className="shipment-table-summary-bar">
+                  <span className="summary-bar-text">
+                    Showing <strong>{shipments.length}</strong> record{shipments.length === 1 ? '' : 's'}
+                    {bookingStatusFilter !== 'All' ? ` • Status: ${bookingStatusFilter}` : ''}
+                    {dispatchStatusFilter !== 'All' ? ` • Milestone: ${dispatchStatusFilter}` : ''}
+                  </span>
+                  <span className="summary-bar-value">
+                    Visible Freight Total:{' '}
+                    <strong>
+                      $
+                      {shipments
+                        .reduce((acc, item) => acc + Number(item.freight_usd || 0), 0)
+                        .toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </strong>
+                  </span>
+                </div>
+              )}
+
               {shipmentsLoading ? (
                 <div className="loading-state">Loading shipments list...</div>
               ) : shipments.length === 0 ? (
-                <div className="empty-state-notice">No shipments found matching the selected filter criteria.</div>
+                <div className="shipment-empty-state">
+                  <div className="empty-state-icon-circle">
+                    <PackageOpen size={24} />
+                  </div>
+                  <h4 className="empty-state-title">No shipments match the selected criteria</h4>
+                  <p className="empty-state-desc">
+                    {bookingStatusFilter !== 'All'
+                      ? `There are currently no bookings under "${bookingStatusFilter}" status${dispatchStatusFilter !== 'All' ? ` at milestone "${dispatchStatusFilter}"` : ''}.`
+                      : 'Try adjusting your search query or dispatch stage filter.'}
+                  </p>
+                  {(bookingStatusFilter !== 'All' || dispatchStatusFilter !== 'All' || shipmentSearch) && (
+                    <button
+                      type="button"
+                      className="btn-primary btn-sm"
+                      onClick={handleResetFilters}
+                    >
+                      Show All Shipments
+                    </button>
+                  )}
+                </div>
               ) : (
                 <div className="table-responsive">
                   <table className="clean-table shipments-management-table">
@@ -1326,7 +1535,7 @@ export default function AdminDashboard({ onBackToHome }) {
                                     <button
                                       type="button"
                                       className="btn-danger btn-xs"
-                                      onClick={() => handleReject(s.booking_id)}
+                                      onClick={() => handleReject(s)}
                                       disabled={processingBookingId === s.booking_id}
                                       title="Reject booking"
                                     >
@@ -1347,7 +1556,7 @@ export default function AdminDashboard({ onBackToHome }) {
                                     <button
                                       type="button"
                                       className="btn-outline-danger btn-xs"
-                                      onClick={() => handleCancelShipment(s.booking_id)}
+                                      onClick={() => handleCancelShipment(s)}
                                       disabled={processingBookingId === s.booking_id}
                                       title="Cancel approved shipment"
                                     >
@@ -2173,6 +2382,40 @@ export default function AdminDashboard({ onBackToHome }) {
       <AccountProfileModal
         isOpen={profileModalOpen}
         onClose={() => setProfileModalOpen(false)}
+      />
+
+      {/* Mandatory Reason Cancellation Modal */}
+      <CancelShipmentModal
+        isOpen={Boolean(cancelTargetShipment)}
+        mode="cancel"
+        shipment={cancelTargetShipment}
+        isAdmin={true}
+        loading={cancelLoading}
+        error={cancelError}
+        onClose={() => {
+          if (!cancelLoading) {
+            setCancelTargetShipment(null);
+            setCancelError('');
+          }
+        }}
+        onConfirm={handleConfirmAdminCancel}
+      />
+
+      {/* Mandatory Reason Rejection Modal */}
+      <CancelShipmentModal
+        isOpen={Boolean(rejectTargetShipment)}
+        mode="reject"
+        shipment={rejectTargetShipment}
+        isAdmin={true}
+        loading={rejectLoading}
+        error={rejectError}
+        onClose={() => {
+          if (!rejectLoading) {
+            setRejectTargetShipment(null);
+            setRejectError('');
+          }
+        }}
+        onConfirm={handleConfirmAdminReject}
       />
     </div>
   );
