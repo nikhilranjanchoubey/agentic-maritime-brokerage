@@ -669,8 +669,8 @@ export async function downloadQuotationPdf(quotation, user = null, booking = nul
       fmtUsd(baseTotal),
     ],
     [
-      'Carrier & Terminal Surcharges',
-      'Bunker fuel adjustment (BAF), terminal handling & port compliance fees',
+      'Additional Charges',
+      'Applicable port, transit & service fees per TEU',
       fmtUsd(additionalCharges),
       unitLabel,
       fmtUsd(addlTotal),

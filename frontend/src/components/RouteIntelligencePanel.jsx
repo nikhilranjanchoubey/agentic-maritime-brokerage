@@ -44,6 +44,7 @@ function getWeatherBadgeClass(level) {
 function getCustomsBadgeClass(status) {
   const norm = String(status || '').trim().toUpperCase();
   if (norm === 'RESTRICTED') return 'intel-badge intel-badge-danger';
+  if (norm === 'NEEDS REVIEW') return 'intel-badge intel-badge-review';
   if (norm === 'WARNING') return 'intel-badge intel-badge-warning';
   return 'intel-badge intel-badge-success';
 }
@@ -148,7 +149,13 @@ export function WeatherReportCard({ routeId, weatherData, weatherError, loading,
 export function CustomsReportCard({ routeId, customsData, customsError, loading, compact = false, hideRouteId = false }) {
   const customsStatus = String(customsData?.customs_status || '').toUpperCase();
   const docEntries = customsData?.documents ? Object.entries(customsData.documents) : [];
+  const docDetails = customsData?.document_readiness?.document_details || {};
   const missingDocs = Array.isArray(customsData?.missing_documents) ? customsData.missing_documents : [];
+  const validationErrors = Array.isArray(customsData?.validation_errors) ? customsData.validation_errors : [];
+  const riskExplanations = Array.isArray(customsData?.risk_explanations) ? customsData.risk_explanations : [];
+  const nextActions = Array.isArray(customsData?.recommended_next_actions) ? customsData.recommended_next_actions : [];
+  const hsAssess = customsData?.hs_code_assessment;
+  const restrictedFindings = customsData?.restricted_cargo_findings;
 
   return (
     <article className={`intel-report-panel ${compact ? 'is-compact' : ''}`}>
@@ -164,7 +171,7 @@ export function CustomsReportCard({ routeId, customsData, customsError, loading,
                 ? (hideRouteId
                     ? `${customsData.country_of_origin} → ${customsData.destination_country}`
                     : `${customsData.route_id} • ${customsData.country_of_origin} → ${customsData.destination_country}`)
-                : (hideRouteId ? 'Clearance & Compliance Verification' : `Route ${routeId || '—'} Clearance & Compliance`)}
+                : (hideRouteId ? 'Preliminary Compliance Screening' : `Route ${routeId || '—'} Clearance & Compliance`)}
             </p>
           </div>
         </div>
@@ -177,7 +184,7 @@ export function CustomsReportCard({ routeId, customsData, customsError, loading,
       </div>
 
       {loading ? (
-        <div className="intel-loading-box">Loading customs & document clearance...</div>
+        <div className="intel-loading-box">Loading customs & document screening...</div>
       ) : customsError ? (
         <div className="intel-error-box">
           <AlertTriangle size={18} />
@@ -194,31 +201,63 @@ export function CustomsReportCard({ routeId, customsData, customsError, loading,
                 <Package size={13} />
                 <span>Cargo Type</span>
               </div>
-              <div className="intel-metric-val">{customsData.cargo_type}</div>
+              <div className="intel-metric-val">
+                {customsData.cargo_type}
+                {customsData.cargo_details?.cargo_description ? (
+                  <div className="text-xs text-muted" style={{ fontWeight: 500, marginTop: '2px' }}>
+                    {customsData.cargo_details.cargo_description}
+                    {customsData.cargo_details?.cargo_weight_kg ? ` • ${Number(customsData.cargo_details.cargo_weight_kg).toLocaleString()} kg` : ''}
+                  </div>
+                ) : null}
+              </div>
             </div>
 
             <div className="intel-metric-tile">
               <div className="intel-metric-label">
                 <FileCheck2 size={13} />
-                <span>HS Code</span>
+                <span>HS Code &amp; Terms</span>
               </div>
-              <div className="intel-metric-val font-mono">{customsData.hs_code}</div>
+              <div className="intel-metric-val font-mono">
+                {customsData.hs_code || '—'}
+                {customsData.incoterm && <span className="text-xs text-muted" style={{ fontFamily: 'inherit', marginLeft: '6px' }}>• {customsData.incoterm}</span>}
+                {hsAssess?.chapter_title && (
+                  <div className="text-xs text-muted" style={{ fontFamily: 'inherit', fontWeight: 500, marginTop: '2px' }}>
+                    Ch. {hsAssess.chapter}: {hsAssess.chapter_title}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
           <div className="intel-docs-block">
             <div className="intel-subblock-header">
-              <span>Required Documents</span>
+              <span>
+                {customsData.document_readiness?.readiness_summary
+                  ? `Documents (${customsData.document_readiness.readiness_summary})`
+                  : 'Required Documents'}
+              </span>
               <span className={getCustomsBadgeClass(customsStatus)}>{customsStatus}</span>
             </div>
             <div className="intel-docs-grid">
               {docEntries.map(([docKey, docStatus]) => {
-                const isAvailable = String(docStatus || '').trim().toLowerCase() === 'available';
+                const low = String(docStatus || '').trim().toLowerCase();
+                const isAvailable = low === 'available' || low === 'ready';
+                const isPending = low === 'pending';
+                const isNA = low === 'not applicable' || low === 'na' || low === 'n/a';
+                const stateCls = isAvailable ? 'is-ok' : isPending ? 'is-pending' : isNA ? 'is-na' : 'is-missing';
+                const detailMeta = docDetails[docKey];
                 return (
-                  <div key={docKey} className={`intel-doc-item ${isAvailable ? 'is-ok' : 'is-missing'}`}>
-                    <span className="intel-doc-name">{formatDocName(docKey)}</span>
-                    <span className={`intel-doc-pill ${isAvailable ? 'is-ok' : 'is-missing'}`}>
-                      {isAvailable ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
+                  <div key={docKey} className={`intel-doc-item ${stateCls}`} title={detailMeta?.verification_state || ''}>
+                    <div>
+                      <span className="intel-doc-name">{formatDocName(docKey)}</span>
+                      {detailMeta?.verification_state && (
+                        <div className="text-xs text-muted" style={{ fontSize: '10.5px', lineHeight: 1.2 }}>
+                          {detailMeta.verification_state}
+                        </div>
+                      )}
+                    </div>
+                    <span className={`intel-doc-pill ${stateCls}`}>
+                      {isAvailable ? <CheckCircle2 size={12} /> : isPending || isNA ? <AlertTriangle size={12} /> : <XCircle size={12} />}
                       <span>{docStatus}</span>
                     </span>
                   </div>
@@ -253,9 +292,35 @@ export function CustomsReportCard({ routeId, customsData, customsError, loading,
             </div>
           </div>
 
-          <div className={`intel-recommendation-box tone-${customsStatus === 'RESTRICTED' ? 'danger' : customsStatus === 'WARNING' ? 'warning' : 'success'}`}>
-            <div className="intel-rec-label">Recommendation</div>
+          {(validationErrors.length > 0 || riskExplanations.length > 0 || restrictedFindings?.matched_rules?.length > 0) && (
+            <div className="intel-findings-box">
+              <div className="intel-rec-label" style={{ marginBottom: '4px' }}>Validation &amp; Risk Findings</div>
+              <ul className="intel-findings-list">
+                {riskExplanations.map((item, idx) => (
+                  <li key={`risk-${idx}`}>{item}</li>
+                ))}
+                {riskExplanations.length === 0 && validationErrors.map((err, idx) => (
+                  <li key={`err-${idx}`}>{err}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className={`intel-recommendation-box tone-${customsStatus === 'RESTRICTED' ? 'danger' : (customsStatus === 'WARNING' || customsStatus === 'NEEDS REVIEW') ? 'warning' : 'success'}`}>
+            <div className="intel-rec-label">
+              {customsData.screening_stage || 'Preliminary Recommendation'}
+            </div>
             <div className="intel-rec-text">{customsData.recommendation}</div>
+            {nextActions.length > 0 && (
+              <div className="text-xs" style={{ marginTop: '6px', opacity: 0.92 }}>
+                <strong>Next Action:</strong> {nextActions[0]}
+              </div>
+            )}
+            {(customsData.disclaimer || customsData.data_note) && (
+              <div className="text-xs text-muted" style={{ marginTop: '5px', fontSize: '10.5px' }}>
+                {customsData.disclaimer || customsData.data_note}
+              </div>
+            )}
           </div>
         </div>
       ) : null}

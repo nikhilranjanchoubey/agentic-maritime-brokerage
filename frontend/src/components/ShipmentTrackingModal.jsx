@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { fetchShipmentDetails } from '../services/api';
+import { Star } from 'lucide-react';
+import { fetchShipmentDetails, submitDeliveryReview } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 export const MAIN_MILESTONES_DIRECT = [
@@ -74,6 +75,7 @@ export function isSystemBoilerplate(remarks) {
     r.includes('awaiting administrator review') ||
     r.includes('awaiting port administrator') ||
     r.includes('booking approved by the port administrator') ||
+    r.includes('booking approved by admin') ||
     r.includes('system update') ||
     r.includes('loaded container entered') ||
     r.includes('container safely stowed') ||
@@ -253,6 +255,7 @@ export default function ShipmentTrackingModal({
   isOpen,
   bookingId,
   onClose,
+  onReviewSubmitted,
 }) {
   const { user } = useAuth();
   const isAdminUser = user?.role === 'admin';
@@ -260,6 +263,11 @@ export default function ShipmentTrackingModal({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [expandedTransshipment, setExpandedTransshipment] = useState(true);
+  const [selectedRating, setSelectedRating] = useState(0);
+  const [hoverRating, setHoverRating] = useState(0);
+  const [reviewText, setReviewText] = useState('');
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewError, setReviewError] = useState('');
   const modalScrollRef = useRef(null);
 
   useEffect(() => {
@@ -269,6 +277,10 @@ export default function ShipmentTrackingModal({
     async function loadShipment() {
       setLoading(true);
       setError('');
+      setSelectedRating(0);
+      setHoverRating(0);
+      setReviewText('');
+      setReviewError('');
       try {
         const res = await fetchShipmentDetails(bookingId);
         if (mounted) {
@@ -424,6 +436,30 @@ export default function ShipmentTrackingModal({
 
   const completedCount = structuredMilestones.filter((m) => m.is_completed).length;
   const totalCount = structuredMilestones.length || (isTransshipment ? 7 : 6);
+  const isEligibleNewCargo = Boolean(booking?.uses_pdf_verification);
+  const allMilestonesCompleted = totalCount > 0 && completedCount === totalCount;
+  const isFullyDelivered = isApproved && isDelivered && allMilestonesCompleted;
+  const existingRating = Number(booking?.delivery_rating || 0);
+  const activeStars = hoverRating || selectedRating;
+  const ratingLabels = { 1: 'Poor', 2: 'Fair', 3: 'Good', 4: 'Very Good', 5: 'Excellent' };
+
+  const handleSubmitReview = async (e) => {
+    e.preventDefault();
+    if (!selectedRating || reviewSubmitting) return;
+    setReviewSubmitting(true);
+    setReviewError('');
+    try {
+      const res = await submitDeliveryReview(booking.booking_id, selectedRating, reviewText.trim());
+      if (res?.booking) {
+        setData((prev) => (prev ? { ...prev, booking: { ...prev.booking, ...res.booking } } : prev));
+      }
+      if (onReviewSubmitted) onReviewSubmitted(res?.booking);
+    } catch (err) {
+      setReviewError(err.message || 'Failed to submit delivery feedback.');
+    } finally {
+      setReviewSubmitting(false);
+    }
+  };
 
   return (
     <div className="modal-backdrop" onClick={(e) => { if (e.target.classList.contains('modal-backdrop')) onClose(); }}>
@@ -541,8 +577,99 @@ export default function ShipmentTrackingModal({
               )}
               {isRejected && (
                 <div className="alert-banner alert-danger">
-                  <strong>Booking Rejected:</strong> {rejectEvent?.remarks || 'This shipment request was rejected by the Port Administrator.'}
+                  <strong>Booking Rejected:</strong>{' '}
+                  {(rejectEvent?.remarks || 'This shipment request was rejected by Admin.').replace(/by\s+(the\s+)?Port Administrator/gi, 'by Admin')}
                   <div className="text-xs text-muted mt-1">Recorded: {formatMilestoneTimestamp(rejectEvent?.timestamp || booking.updated_at)}</div>
+                </div>
+              )}
+
+              {/* Post-Delivery Rating & Feedback (New bookings only, after all milestones delivered) */}
+              {isEligibleNewCargo && isFullyDelivered && (!isAdminUser || existingRating > 0) && (
+                <div className="delivery-review-card">
+                  {existingRating > 0 ? (
+                    <div>
+                      <div className="drc-header">
+                        <div>
+                          <div className="drc-title">
+                            {isAdminUser ? 'Customer Delivery Rating' : 'Your Delivery Rating'}
+                          </div>
+                          {booking.delivery_reviewed_at && (
+                            <div className="text-xs text-muted">
+                              Submitted {formatMilestoneTimestamp(booking.delivery_reviewed_at)}
+                            </div>
+                          )}
+                        </div>
+                        <div className="drc-stars-display" aria-label={`Rated ${existingRating} out of 5 stars`}>
+                          {[1, 2, 3, 4, 5].map((n) => (
+                            <Star
+                              key={n}
+                              size={16}
+                              fill={n <= existingRating ? '#F59E0B' : 'none'}
+                              color={n <= existingRating ? '#D97706' : '#CBD5E1'}
+                            />
+                          ))}
+                          <span className="drc-score-badge">{existingRating}/5</span>
+                        </div>
+                      </div>
+                      {booking.delivery_review && (
+                        <div className="drc-quote">“{booking.delivery_review}”</div>
+                      )}
+                    </div>
+                  ) : (
+                    <form onSubmit={handleSubmitReview}>
+                      <div className="drc-header">
+                        <div>
+                          <div className="drc-title">Rate Your Delivery</div>
+                          <div className="text-xs text-muted">
+                            All {totalCount} milestones are complete. Share your feedback for {booking.origin} → {booking.destination}.
+                          </div>
+                        </div>
+                        {activeStars > 0 && (
+                          <span className="drc-score-badge">{activeStars}/5 • {ratingLabels[activeStars]}</span>
+                        )}
+                      </div>
+
+                      {reviewError && <div className="alert-banner alert-danger mt-2">{reviewError}</div>}
+
+                      <div className="review-stars-row" role="radiogroup" aria-label="Delivery star rating">
+                        {[1, 2, 3, 4, 5].map((n) => {
+                          const lit = n <= activeStars;
+                          return (
+                            <button
+                              key={n}
+                              type="button"
+                              className={`review-star-btn ${lit ? 'is-lit' : ''}`}
+                              onMouseEnter={() => setHoverRating(n)}
+                              onMouseLeave={() => setHoverRating(0)}
+                              onClick={() => setSelectedRating(n)}
+                              aria-label={`Rate ${n} star${n > 1 ? 's' : ''}`}
+                            >
+                              <Star size={22} fill={lit ? '#F59E0B' : 'none'} color={lit ? '#D97706' : '#94A3B8'} />
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <textarea
+                        rows={2}
+                        maxLength={600}
+                        className="input-field"
+                        placeholder="Optional comment about transit timing, cargo condition, or service..."
+                        value={reviewText}
+                        onChange={(e) => setReviewText(e.target.value)}
+                      />
+
+                      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '10px' }}>
+                        <button
+                          type="submit"
+                          className="btn-primary btn-sm"
+                          disabled={!selectedRating || reviewSubmitting}
+                        >
+                          {reviewSubmitting ? 'Submitting...' : 'Submit Rating'}
+                        </button>
+                      </div>
+                    </form>
+                  )}
                 </div>
               )}
 
@@ -622,7 +749,9 @@ export default function ShipmentTrackingModal({
 
                           {isTerminalError && stage.remarks && (
                             <div className="step-remarks terminal-error-note">
-                              <span className="remark-text">{stage.remarks}</span>
+                              <span className="remark-text">
+                                {stage.remarks.replace(/by\s+(the\s+)?Port Administrator/gi, 'by Admin').replace(/Port Administrator/gi, 'Admin')}
+                              </span>
                             </div>
                           )}
 

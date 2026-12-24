@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Layers } from 'lucide-react';
 import { fetchAdminShipmentBreakdown } from '../services/api';
-import { WeatherReportCard, CustomsReportCard } from './RouteIntelligencePanel';
+import { WeatherReportCard } from './RouteIntelligencePanel';
 
 function fmtUsd(val) {
   return Number(val || 0).toLocaleString(undefined, {
@@ -39,10 +39,8 @@ function AdminShipmentBreakdownModalContent({ bookingId, onClose }) {
   const margin = data?.margin;
   const quotation = data?.quotation;
   const weather = data?.weather;
-  const customs = data?.customs;
 
   const weatherError = weather?.status === 'error' ? weather.message : '';
-  const customsError = customs?.status === 'error' ? customs.message : '';
   const containers = Math.max(1, Number(booking?.containers || 1));
 
   return (
@@ -116,11 +114,13 @@ function AdminShipmentBreakdownModalContent({ bookingId, onClose }) {
                     <span className="abs-label">Total Freight</span>
                     <strong className="text-navy">${fmtUsd(booking.freight_usd)}</strong>
                   </div>
-                  {(booking.hs_code || booking.invoice_number) && (
+                  {(booking.hs_code || booking.invoice_number || booking.incoterm) && (
                     <div>
-                      <span className="abs-label">Customs / Invoice</span>
+                      <span className="abs-label">Incoterm / Reference</span>
                       <strong className="font-mono">
-                        {booking.hs_code || '—'}{booking.invoice_number ? ` • ${booking.invoice_number}` : ''}
+                        {booking.incoterm || 'CIF'}
+                        {booking.hs_code ? ` • HS ${booking.hs_code}` : ''}
+                        {booking.invoice_number ? ` • ${booking.invoice_number}` : ''}
                       </strong>
                     </div>
                   )}
@@ -241,23 +241,16 @@ function AdminShipmentBreakdownModalContent({ bookingId, onClose }) {
                 </div>
               )}
 
-              {/* Weather & Customs Intelligence Reports */}
+              {/* Weather Intelligence Report */}
               <div>
                 <div className="breakdown-sub-heading breakdown-intel-heading" style={{ marginTop: '4px', paddingTop: '12px' }}>
-                  Weather &amp; Customs Intelligence ({booking?.route_id})
+                  Weather Intelligence ({booking?.route_id})
                 </div>
-                <div className="intel-reports-grid mt-2">
+                <div className="mt-2">
                   <WeatherReportCard
                     routeId={booking?.route_id}
                     weatherData={weatherError ? null : weather}
                     weatherError={weatherError}
-                    loading={false}
-                    compact={true}
-                  />
-                  <CustomsReportCard
-                    routeId={booking?.route_id}
-                    customsData={customsError ? null : customs}
-                    customsError={customsError}
                     loading={false}
                     compact={true}
                   />

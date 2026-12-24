@@ -5,14 +5,17 @@ import {
   Package,
   ShieldCheck,
   AlertTriangle,
-  CheckCircle2,
-  Clock,
-  XCircle,
   Loader2,
   FileCheck2,
+  FileUp,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { createShipmentBooking } from '../services/api';
+import {
+  createShipmentBooking,
+  fetchDocumentRequirements,
+  uploadShipmentDocument,
+} from '../services/api';
+import PdfUploadCard from './PdfUploadCard';
 
 const getTodayDateString = () => {
   const today = new Date();
@@ -22,81 +25,39 @@ const getTodayDateString = () => {
   return `${y}-${m}-${d}`;
 };
 
-const DOC_DEFINITIONS = [
-  { key: 'commercial_invoice', label: 'Commercial Invoice', hint: 'Required for customs valuation' },
-  { key: 'packing_list', label: 'Packing List', hint: 'Itemized container manifest' },
-  { key: 'certificate_of_origin', label: 'Certificate of Origin', hint: 'Trade & tariff origin proof' },
-  { key: 'bill_of_lading', label: 'Bill of Lading', hint: 'Typically issued post-booking' },
-];
-
-export const DEFAULT_CUSTOMS_DOCS = {
-  commercial_invoice: 'Available',
-  packing_list: 'Available',
-  certificate_of_origin: 'Available',
-  bill_of_lading: 'Pending',
+const FALLBACK_DOC_REQUIREMENTS = {
+  commercial_invoice: {
+    document_type: 'commercial_invoice',
+    label: 'Commercial Invoice',
+    short_desc: 'Sale invoice stating goods value and currency.',
+    later_stage: false,
+  },
+  packing_list: {
+    document_type: 'packing_list',
+    label: 'Packing List',
+    short_desc: 'Itemized list of packages, quantities, and weights.',
+    later_stage: false,
+  },
+  certificate_of_origin: {
+    document_type: 'certificate_of_origin',
+    label: 'Certificate of Origin',
+    short_desc: 'Origin certificate, if required for your cargo or route.',
+    later_stage: false,
+  },
+  bill_of_lading: {
+    document_type: 'bill_of_lading',
+    label: 'Bill of Lading',
+    short_desc: 'Carrier transport document, usually issued after booking.',
+    later_stage: true,
+  },
 };
 
-export function normalizeDocStatus(val, fallback = 'Available') {
-  if (typeof val === 'boolean') return val ? 'Available' : 'Missing';
-  const low = String(val || '').trim().toLowerCase();
-  if (low === 'available' || low === 'ready') return 'Available';
-  if (low === 'pending') return 'Pending';
-  if (low === 'missing') return 'Missing';
-  return fallback;
-}
-
-export function evaluateCustomsScreening(docs = DEFAULT_CUSTOMS_DOCS, hsCode = '', cargoType = '') {
-  const normalized = {
-    commercial_invoice: normalizeDocStatus(docs?.commercial_invoice, 'Available'),
-    packing_list: normalizeDocStatus(docs?.packing_list, 'Available'),
-    certificate_of_origin: normalizeDocStatus(docs?.certificate_of_origin, 'Available'),
-    bill_of_lading: normalizeDocStatus(docs?.bill_of_lading, 'Pending'),
-  };
-  const values = Object.values(normalized);
-  const readyCount = values.filter((v) => v === 'Available').length;
-  const pendingCount = values.filter((v) => v === 'Pending').length;
-  const missingCount = values.filter((v) => v === 'Missing').length;
-
-  const hsClean = String(hsCode || '').trim();
-  const hsDigits = hsClean.replace(/[^0-9]/g, '');
-  const hsValid = hsDigits.length >= 4 && hsDigits.length <= 10;
-  const restrictedPrefixes = ['93', '2844', '3601', '3602', '3603'];
-  const isRestricted =
-    restrictedPrefixes.some((p) => hsDigits.startsWith(p)) ||
-    String(cargoType || '').toLowerCase().includes('hazardous');
-
-  let tone = 'green';
-  let statusText = 'Preliminary Pass — Complete';
-  let backendStatus = 'VALID';
-
-  if (isRestricted) {
-    tone = 'red';
-    statusText = 'Restricted — Manual Admin Review';
-    backendStatus = 'RESTRICTED';
-  } else if (!hsValid || missingCount > 0) {
-    tone = 'red';
-    statusText = !hsValid ? 'Invalid HS Code' : `${missingCount} Document${missingCount > 1 ? 's' : ''} Missing`;
-    backendStatus = 'WARNING';
-  } else if (pendingCount > 0) {
-    tone = 'yellow';
-    statusText = 'Preliminary Pass — Docs Pending';
-    backendStatus = 'VALID';
-  }
-
-  return {
-    normalized,
-    readyCount,
-    pendingCount,
-    missingCount,
-    totalDocs: 4,
-    readinessText: `${readyCount}/4 Documents Ready`,
-    hsValid,
-    isRestricted,
-    tone,
-    statusText,
-    backendStatus,
-  };
-}
+const DOC_ORDER = [
+  'commercial_invoice',
+  'packing_list',
+  'certificate_of_origin',
+  'bill_of_lading',
+];
 
 export default function ShipmentBookingModal({
   isOpen,
@@ -122,16 +83,22 @@ export default function ShipmentBookingModal({
   const [deliveryAddress, setDeliveryAddress] = useState(draftData?.delivery_address ?? '');
   const [pickupDate, setPickupDate] = useState(draftData?.pickup_date || getTodayDateString());
 
-  const [hsCode, setHsCode] = useState(initialCustoms?.hsCode || routeData?.hs_code || '8479.89');
+  const [hsCode, setHsCode] = useState(initialCustoms?.hsCode || routeData?.hs_code || '');
   const [invoiceNumber, setInvoiceNumber] = useState(
-    initialCustoms?.invoiceNumber || routeData?.invoice_number || 'INV-2026-1042'
+    initialCustoms?.invoiceNumber || routeData?.invoice_number || ''
   );
   const [incoterm, setIncoterm] = useState(initialCustoms?.incoterm || routeData?.incoterm || 'CIF');
-  const [customsDocs, setCustomsDocs] = useState(
-    initialCustoms?.customsDocs || routeData?.customsDocs || DEFAULT_CUSTOMS_DOCS
-  );
+
+  // Configurable document requirements & staged PDF files per document type
+  const [docRequirements, setDocRequirements] = useState(FALLBACK_DOC_REQUIREMENTS);
+  const [maxFileSizeMb, setMaxFileSizeMb] = useState(10);
+  const [stagedFiles, setStagedFiles] = useState({});
+  const [uploadProgressMap, setUploadProgressMap] = useState({});
+  const [uploadStateMap, setUploadStateMap] = useState({});
+  const [uploadErrorMap, setUploadErrorMap] = useState({});
 
   const [loading, setLoading] = useState(false);
+  const [submitPhase, setSubmitPhase] = useState('');
   const [error, setError] = useState('');
   const [confirmedBooking, setConfirmedBooking] = useState(null);
 
@@ -143,6 +110,7 @@ export default function ShipmentBookingModal({
       submitLockRef.current = false;
       setConfirmedBooking(null);
       setError('');
+      setSubmitPhase('');
       setCargoDesc(draftData?.cargo_desc ?? '');
       setCargoWeight(draftData?.cargo_weight_kg ?? '');
       setDeliveryAddress(draftData?.delivery_address ?? '');
@@ -151,19 +119,45 @@ export default function ShipmentBookingModal({
       setContactPhone(draftData?.contact_phone ?? user?.phone ?? '');
       setContactEmail(draftData?.contact_email ?? user?.email ?? '');
       setPickupAddress(draftData?.pickup_address ?? user?.address ?? '');
+      setStagedFiles({});
+      setUploadProgressMap({});
+      setUploadStateMap({});
+      setUploadErrorMap({});
 
       if (initialCustoms) {
-        setHsCode(initialCustoms.hsCode ?? '8479.89');
+        setHsCode(initialCustoms.hsCode ?? '');
         setInvoiceNumber(initialCustoms.invoiceNumber ?? '');
         setIncoterm(initialCustoms.incoterm ?? 'CIF');
-        if (initialCustoms.customsDocs) setCustomsDocs(initialCustoms.customsDocs);
       } else if (routeData) {
-        if (routeData.hs_code) setHsCode(routeData.hs_code);
-        if (routeData.invoice_number !== undefined) setInvoiceNumber(routeData.invoice_number);
-        if (routeData.incoterm) setIncoterm(routeData.incoterm);
+        setHsCode(routeData.hs_code || '');
+        setInvoiceNumber(routeData.invoice_number || '');
+        setIncoterm(routeData.incoterm || 'CIF');
       }
     }
   }, [isOpen, user, routeData, initialCustoms, draftData]);
+
+  // Fetch configurable requirements for cargo type, route & Incoterm
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    let active = true;
+    fetchDocumentRequirements({
+      cargo_type: routeData?.cargo_type || 'Dry Container (General)',
+      origin: routeData?.origin || '',
+      destination: routeData?.destination || '',
+      incoterm: incoterm || 'CIF',
+    })
+      .then((res) => {
+        if (!active) return;
+        if (res?.requirements) setDocRequirements(res.requirements);
+        if (res?.max_file_size_mb) setMaxFileSizeMb(Number(res.max_file_size_mb));
+      })
+      .catch(() => {
+        // Fallback requirements stay cleanly intact
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, routeData?.cargo_type, routeData?.origin, routeData?.destination, incoterm]);
 
   const updateDraftField = (key, val) => {
     if (!onDraftChange) return;
@@ -180,13 +174,34 @@ export default function ShipmentBookingModal({
   };
 
   const syncCustomsField = (nextPartial) => {
-    const merged = {
+    if (!onCustomsSync) return;
+    onCustomsSync({
       hsCode: nextPartial.hsCode !== undefined ? nextPartial.hsCode : hsCode,
       invoiceNumber: nextPartial.invoiceNumber !== undefined ? nextPartial.invoiceNumber : invoiceNumber,
       incoterm: nextPartial.incoterm !== undefined ? nextPartial.incoterm : incoterm,
-      customsDocs: nextPartial.customsDocs !== undefined ? nextPartial.customsDocs : customsDocs,
-    };
-    if (onCustomsSync) onCustomsSync(merged);
+    });
+  };
+
+  const handleSelectPdf = (docType, file) => {
+    setStagedFiles((prev) => ({ ...prev, [docType]: file }));
+    setUploadStateMap((prev) => ({ ...prev, [docType]: 'READY_TO_UPLOAD' }));
+    setUploadErrorMap((prev) => ({ ...prev, [docType]: '' }));
+    setUploadProgressMap((prev) => ({ ...prev, [docType]: null }));
+  };
+
+  const handleRemovePdf = (docType) => {
+    setStagedFiles((prev) => {
+      const copy = { ...prev };
+      delete copy[docType];
+      return copy;
+    });
+    setUploadStateMap((prev) => {
+      const copy = { ...prev };
+      delete copy[docType];
+      return copy;
+    });
+    setUploadErrorMap((prev) => ({ ...prev, [docType]: '' }));
+    setUploadProgressMap((prev) => ({ ...prev, [docType]: null }));
   };
 
   if (!isOpen) return null;
@@ -204,7 +219,7 @@ export default function ShipmentBookingModal({
           </div>
           <div className="modal-body">
             <p className="auth-prompt-desc" style={{ margin: 0 }}>
-              Please sign in to your SeaRoute account or create a new shipper account to submit a booking request for this corridor.
+              Please sign in to your SeaRoute account or create a new account to submit a booking request for this corridor.
             </p>
           </div>
           <div className="modal-footer">
@@ -233,8 +248,7 @@ export default function ShipmentBookingModal({
     routeData?.total_freight_usd;
   const currencyVal = routeData?.quotation?.currency || 'USD';
   const isHighWeatherRisk = String(routeData?.weather_risk || '').toUpperCase() === 'HIGH';
-
-  const customsEval = evaluateCustomsScreening(customsDocs, hsCode, cargoTypeVal);
+  const stagedCount = Object.keys(stagedFiles).length;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -280,10 +294,21 @@ export default function ShipmentBookingModal({
       setError('Please select an expected cargo ready / pickup date.');
       return;
     }
-    if (!customsEval.hsValid) {
-      setError('Mandatory HS Code must contain 4 to 10 digits (e.g. 8542.31).');
+    if (!incoterm || !['CIF', 'FOB', 'EXW', 'DDP'].includes(incoterm)) {
+      setError('Please select a valid Incoterm.');
       return;
     }
+
+    // Validate optional HS code ONLY if provided
+    const cleanHs = hsCode.trim();
+    if (cleanHs) {
+      const digits = cleanHs.replace(/[^0-9]/g, '');
+      if (!/^[0-9.\-\s]+$/.test(cleanHs) || digits.length < 4 || digits.length > 10) {
+        setError('Optional HS Code, if entered, must contain 4 to 10 digits (e.g. 8542.31).');
+        return;
+      }
+    }
+
     if (quoteTotal === undefined || quoteTotal === null) {
       setError('Cannot submit booking: A complete commercial quotation from the Pricing Agent is required.');
       return;
@@ -291,6 +316,7 @@ export default function ShipmentBookingModal({
 
     submitLockRef.current = true;
     setLoading(true);
+    setSubmitPhase('Creating booking request...');
     try {
       const payload = {
         route_id: routeData?.route_id,
@@ -311,38 +337,70 @@ export default function ShipmentBookingModal({
         transshipments: parseInt(routeData?.transshipments, 10) || 0,
         freight_usd: Number(quoteTotal),
         intermediate_port: routeData?.intermediate_port || '',
-        hs_code: hsCode.trim(),
+        hs_code: cleanHs,
         invoice_number: invoiceNumber.trim(),
         incoterm,
-        customs_docs_json: JSON.stringify(customsEval.normalized),
-        customs_status: customsEval.backendStatus,
+        customs_docs_json: '{}',
+        customs_status: 'NEEDS REVIEW',
         weather_risk: routeData?.weather_risk || 'MEDIUM',
       };
 
       const res = await createShipmentBooking(payload);
-      if (res?.booking) {
-        if (onDraftChange) {
-          onDraftChange({
-            cargo_desc: '',
-            cargo_weight_kg: '',
-            delivery_address: '',
-            pickup_date: getTodayDateString(),
-            shipper_name: shipperName,
-            contact_phone: contactPhone,
-            contact_email: contactEmail,
-            pickup_address: pickupAddress,
-          });
-        }
-        if (onBookingSuccess) onBookingSuccess(res.booking, 'submitted');
-        if (onClose) onClose();
-      } else {
+      if (!res?.booking) {
         throw new Error('Booking request could not be saved in database.');
       }
+
+      const createdBooking = res.booking;
+      const uploadFailures = [];
+
+      // Upload staged PDF documents sequentially with live progress tracking
+      const docEntries = DOC_ORDER.filter((dt) => Boolean(stagedFiles[dt]));
+      for (let idx = 0; idx < docEntries.length; idx += 1) {
+        const dt = docEntries[idx];
+        const file = stagedFiles[dt];
+        const label = docRequirements[dt]?.label || dt;
+        setSubmitPhase(`Uploading ${label} (${idx + 1}/${docEntries.length})...`);
+        setUploadStateMap((prev) => ({ ...prev, [dt]: 'UPLOADING' }));
+        setUploadProgressMap((prev) => ({ ...prev, [dt]: 0 }));
+
+        try {
+          await uploadShipmentDocument(createdBooking.booking_id, dt, file, (pct) => {
+            setUploadProgressMap((prev) => ({ ...prev, [dt]: pct }));
+          });
+          setUploadStateMap((prev) => ({ ...prev, [dt]: 'UPLOADED' }));
+        } catch (upErr) {
+          setUploadStateMap((prev) => ({ ...prev, [dt]: 'ERROR' }));
+          setUploadErrorMap((prev) => ({ ...prev, [dt]: upErr.message || 'Upload failed' }));
+          uploadFailures.push(`${label}: ${upErr.message}`);
+        }
+      }
+
+      if (onDraftChange) {
+        onDraftChange({
+          cargo_desc: '',
+          cargo_weight_kg: '',
+          delivery_address: '',
+          pickup_date: getTodayDateString(),
+          shipper_name: shipperName,
+          contact_phone: contactPhone,
+          contact_email: contactEmail,
+          pickup_address: pickupAddress,
+        });
+      }
+
+      if (onBookingSuccess) {
+        onBookingSuccess(createdBooking, 'submitted', {
+          uploadedCount: docEntries.length - uploadFailures.length,
+          uploadFailures,
+        });
+      }
+      if (onClose) onClose();
     } catch (err) {
       submitLockRef.current = false;
       setError(err.message || 'Failed to submit shipment booking. Please verify details and try again.');
     } finally {
       setLoading(false);
+      setSubmitPhase('');
     }
   };
 
@@ -360,18 +418,16 @@ export default function ShipmentBookingModal({
         aria-labelledby="modal-booking-title"
       >
         {confirmedBooking ? (
-          /* SECTION E: BOOKING SUBMISSION CONFIRMATION SCREEN */
           <>
             <div className="modal-header booking-modal-sticky-header">
               <div>
                 <h3 id="modal-booking-title" className="modal-title">Booking Request Submitted</h3>
-                <p className="modal-subtitle">Recorded in dispatch queue — pending admin &amp; carrier review</p>
+                <p className="modal-subtitle">Recorded in dispatch queue — pending document verification &amp; admin review</p>
               </div>
               <button type="button" className="modal-close-btn" onClick={onClose} aria-label="Close modal">
                 ✕
               </button>
             </div>
-
             <div className="modal-body booking-confirmation-body">
               <div className="confirmation-hero-banner">
                 <div className="confirmation-icon-circle">
@@ -380,85 +436,11 @@ export default function ShipmentBookingModal({
                 <div>
                   <span className="status-badge status-pending">Submitted / Under Review</span>
                   <h4 className="confirmation-heading">Shipment Booking Request Received</h4>
-                  <p className="confirmation-desc">
-                    Your booking request has been logged for operational review. Confirmation will be issued once carrier space and customs screening are approved.
-                  </p>
                 </div>
               </div>
-
-              <div className="confirmation-details-grid">
-                <div className="conf-tile">
-                  <span className="conf-label">Booking Reference Number</span>
-                  <strong className="conf-val font-mono text-navy">{confirmedBooking.booking_id}</strong>
-                </div>
-                <div className="conf-tile">
-                  <span className="conf-label">Booking Status</span>
-                  <strong className="conf-val" style={{ color: '#B45309' }}>Submitted / Under Review</strong>
-                </div>
-                <div className="conf-tile">
-                  <span className="conf-label">Selected Route</span>
-                  <strong className="conf-val">
-                    {confirmedBooking.origin} → {confirmedBooking.destination} ({routeData?.route_type || 'Standard'} Service)
-                  </strong>
-                </div>
-                <div className="conf-tile">
-                  <span className="conf-label">Estimated Freight</span>
-                  <strong className="conf-val text-navy">
-                    ${Number(confirmedBooking.freight_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currencyVal}
-                  </strong>
-                </div>
-                <div className="conf-tile">
-                  <span className="conf-label">Cargo Information</span>
-                  <strong className="conf-val">
-                    {confirmedBooking.containers} TEU • {confirmedBooking.cargo_type}
-                    {confirmedBooking.cargo_weight_kg ? ` • ${Number(confirmedBooking.cargo_weight_kg).toLocaleString()} kg` : ''}
-                  </strong>
-                  <span className="text-xs text-muted">{confirmedBooking.cargo_desc}</span>
-                </div>
-                <div className="conf-tile">
-                  <span className="conf-label">Submission Date</span>
-                  <strong className="conf-val">
-                    {confirmedBooking.created_at
-                      ? new Date(confirmedBooking.created_at.replace(' ', 'T') + 'Z').toLocaleString()
-                      : new Date().toLocaleString()}
-                  </strong>
-                </div>
-              </div>
-
-              <div className="customs-preliminary-note">
-                <ShieldCheck size={15} />
-                <span>
-                  Dispatch notifications will be sent to <strong>{confirmedBooking.contact_email || confirmedBooking.user_email}</strong>. Need assistance? Contact{' '}
-                  <a href="mailto:support@adminsearoute.com" className="support-inline-link">support@adminsearoute.com</a>.
-                </span>
-              </div>
-            </div>
-
-            <div className="modal-footer booking-modal-sticky-footer">
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => {
-                  onClose();
-                  if (onBookingSuccess) onBookingSuccess(confirmedBooking, 'bookings');
-                }}
-              >
-                Track Shipment
-              </button>
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={() => {
-                  onClose();
-                  if (onBookingSuccess) onBookingSuccess(confirmedBooking, 'track');
-                }}
-              >
-                Track Shipment Status
-              </button>
             </div>
           </>
         ) : (
-          /* ENTERPRISE REQUEST SHIPMENT BOOKING FORM */
           <>
             <div className="modal-header booking-modal-sticky-header">
               <div>
@@ -518,7 +500,7 @@ export default function ShipmentBookingModal({
                   <div className="alert-banner alert-danger" style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
                     <AlertTriangle size={16} />
                     <span>
-                      <strong>High Weather Risk Corridor:</strong> Severe marine conditions forecast. Administration desk will review safety routing options upon submission.
+                      <strong>Weather Advisory:</strong> High marine weather risk forecast on this route. Our team will review safe routing options with you.
                     </span>
                   </div>
                 )}
@@ -675,21 +657,16 @@ export default function ShipmentBookingModal({
                   </div>
                 </div>
 
-                {/* SECTION D: CUSTOMS INFORMATION (AUTO-POPULATED FROM QUOTATION) */}
+                {/* SECTION D: TRADE TERMS */}
                 <div className="booking-section-card">
-                  <div className="booking-section-heading" style={{ justifyContent: 'space-between', width: '100%' }}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
-                      <ShieldCheck size={15} color="#1769AA" />
-                      <span>Customs Information</span>
-                    </span>
-                    <span className={`doc-readiness-pill tone-${customsEval.tone}`}>
-                      {customsEval.readinessText}
-                    </span>
+                  <div className="booking-section-heading">
+                    <ShieldCheck size={15} color="#1769AA" />
+                    <span>Trade Terms</span>
                   </div>
 
                   <div className="form-row-3">
                     <div className="form-group">
-                      <label htmlFor="modal-bm-hs">HS Code *</label>
+                      <label htmlFor="modal-bm-hs">HS Code (Optional)</label>
                       <input
                         id="modal-bm-hs"
                         type="text"
@@ -700,11 +677,13 @@ export default function ShipmentBookingModal({
                           setHsCode(e.target.value);
                           syncCustomsField({ hsCode: e.target.value });
                         }}
-                        required
                       />
+                      <span className="field-helper-note">
+                        Optional — leave blank if unsure.
+                      </span>
                     </div>
                     <div className="form-group">
-                      <label htmlFor="modal-bm-inv">Commercial Invoice Reference</label>
+                      <label htmlFor="modal-bm-inv">Invoice Reference (Optional)</label>
                       <input
                         id="modal-bm-inv"
                         type="text"
@@ -718,7 +697,7 @@ export default function ShipmentBookingModal({
                       />
                     </div>
                     <div className="form-group">
-                      <label htmlFor="modal-bm-incoterm">Incoterm</label>
+                      <label htmlFor="modal-bm-incoterm">Incoterm *</label>
                       <select
                         id="modal-bm-incoterm"
                         className="input-field"
@@ -727,6 +706,7 @@ export default function ShipmentBookingModal({
                           setIncoterm(e.target.value);
                           syncCustomsField({ incoterm: e.target.value });
                         }}
+                        required
                       >
                         <option value="CIF">CIF – Cost, Insurance &amp; Freight</option>
                         <option value="FOB">FOB – Free On Board</option>
@@ -735,51 +715,62 @@ export default function ShipmentBookingModal({
                       </select>
                     </div>
                   </div>
+                </div>
 
-                  <div className="modal-docs-grid">
-                    {DOC_DEFINITIONS.map((doc) => {
-                      const val = normalizeDocStatus(customsDocs[doc.key], 'Available');
+                {/* SECTION E: SHIPMENT DOCUMENTS (PDF UPLOAD CARDS) */}
+                <div className="booking-section-card">
+                  <div className="booking-section-heading" style={{ justifyContent: 'space-between', width: '100%' }}>
+                    <div>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+                        <FileUp size={15} color="#1769AA" />
+                        <span>Shipment Documents</span>
+                      </div>
+                      <p className="shipment-docs-subtitle">
+                        Upload any available PDFs below (max {maxFileSizeMb} MB each), or add them later after booking.
+                      </p>
+                    </div>
+                    {stagedCount > 0 && (
+                      <span className="doc-count-chip">
+                        {stagedCount} PDF{stagedCount > 1 ? 's' : ''} Attached
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="pdf-upload-cards-grid">
+                    {DOC_ORDER.map((docType) => {
+                      const req = docRequirements[docType] || FALLBACK_DOC_REQUIREMENTS[docType];
                       return (
-                        <div key={doc.key} className={`modal-doc-pill-card tone-${val === 'Available' ? 'green' : val === 'Pending' ? 'yellow' : 'red'}`}>
-                          <div className="mdp-left">
-                            {val === 'Available' ? (
-                              <CheckCircle2 size={14} className="doc-ico-green" />
-                            ) : val === 'Pending' ? (
-                              <Clock size={14} className="doc-ico-yellow" />
-                            ) : (
-                              <XCircle size={14} className="doc-ico-red" />
-                            )}
-                            <span className="mdp-name">{doc.label}</span>
-                          </div>
-                          <select
-                            aria-label={`${doc.label} status`}
-                            className="mdp-select"
-                            value={val}
-                            onChange={(e) => {
-                              const nextDocs = { ...customsDocs, [doc.key]: e.target.value };
-                              setCustomsDocs(nextDocs);
-                              syncCustomsField({ customsDocs: nextDocs });
-                            }}
-                          >
-                            <option value="Available">Ready</option>
-                            <option value="Pending">Pending</option>
-                            <option value="Missing">Missing</option>
-                          </select>
-                        </div>
+                        <PdfUploadCard
+                          key={docType}
+                          documentType={docType}
+                          label={req.label}
+                          shortDesc={req.short_desc}
+                          laterStage={Boolean(req.later_stage)}
+                          stagedFile={stagedFiles[docType] || null}
+                          uploadProgress={uploadProgressMap[docType]}
+                          uploadState={uploadStateMap[docType] || ''}
+                          uploadError={uploadErrorMap[docType] || ''}
+                          onSelectFile={handleSelectPdf}
+                          onRemoveFile={handleRemovePdf}
+                          disabled={loading}
+                          maxMb={maxFileSizeMb}
+                        />
                       );
                     })}
                   </div>
                 </div>
               </div>
 
-              {/* SECTION E: STICKY BOOKING ACTIONS FOOTER */}
+              {/* STICKY BOOKING ACTIONS FOOTER */}
               <div className="modal-footer booking-modal-sticky-footer">
                 <button type="button" className="btn-secondary" disabled={loading} onClick={onClose}>
                   Cancel
                 </button>
                 <button type="submit" className="btn-primary btn-with-icon" disabled={loading}>
                   {loading && <Loader2 size={15} className="icon-spin" />}
-                  <span>{loading ? 'Submitting Booking Request...' : 'Submit Booking Request'}</span>
+                  <span>
+                    {loading ? (submitPhase || 'Submitting Booking Request...') : 'Submit Booking Request'}
+                  </span>
                 </button>
               </div>
             </form>

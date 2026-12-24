@@ -160,7 +160,12 @@ def init_db():
         ("revised_by_admin", "INTEGER DEFAULT 0"),
         ("user_review_status", "TEXT DEFAULT ''"),
         ("cargo_weight_kg", "REAL DEFAULT NULL"),
-        ("contact_email", "TEXT DEFAULT ''")
+        ("contact_email", "TEXT DEFAULT ''"),
+        ("document_verification_status", "TEXT DEFAULT 'PENDING_UPLOAD'"),
+        ("uses_pdf_verification", "INTEGER DEFAULT 0"),
+        ("delivery_rating", "INTEGER DEFAULT NULL"),
+        ("delivery_review", "TEXT DEFAULT ''"),
+        ("delivery_reviewed_at", "TEXT DEFAULT ''")
     ]:
         try:
             cursor.execute(f"ALTER TABLE bookings ADD COLUMN {col} {col_type}")
@@ -182,6 +187,21 @@ def init_db():
     # Ensure remark_type exists in shipment_tracking_events table
     try:
         cursor.execute("ALTER TABLE shipment_tracking_events ADD COLUMN remark_type TEXT DEFAULT 'system'")
+    except Exception:
+        pass
+
+    # Normalize historical "Port Administrator" wording to "Admin"
+    try:
+        cursor.execute("""
+            UPDATE shipment_tracking_events
+            SET remarks = REPLACE(REPLACE(remarks, 'by the Port Administrator', 'by Admin'), 'Port Administrator', 'Admin')
+            WHERE remarks LIKE '%Port Administrator%'
+        """)
+        cursor.execute("""
+            UPDATE shipment_tracking_events
+            SET updated_by = 'Admin'
+            WHERE LOWER(TRIM(updated_by)) = 'port administrator'
+        """)
     except Exception:
         pass
 
@@ -339,6 +359,54 @@ def init_db():
     ]:
         if col_name not in cm_cols:
             cursor.execute(f"ALTER TABLE contact_messages ADD COLUMN {col_name} {col_def}")
+
+    # Shipment Uploaded Documents & Versioned Admin Verification Table
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS shipment_documents (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            booking_id TEXT NOT NULL,
+            user_id INTEGER NOT NULL,
+            document_type TEXT NOT NULL,
+            version INTEGER NOT NULL DEFAULT 1,
+            is_latest INTEGER NOT NULL DEFAULT 1,
+            stored_filename TEXT NOT NULL DEFAULT '',
+            stored_relpath TEXT NOT NULL DEFAULT '',
+            original_filename TEXT NOT NULL DEFAULT '',
+            file_size_bytes INTEGER NOT NULL DEFAULT 0,
+            sha256_hash TEXT NOT NULL DEFAULT '',
+            uploaded_at TEXT,
+            screening_status TEXT NOT NULL DEFAULT 'NOT_UPLOADED',
+            screening_result_json TEXT DEFAULT '{}',
+            admin_status TEXT NOT NULL DEFAULT 'NOT_UPLOADED',
+            admin_comment TEXT DEFAULT '',
+            reviewer_id INTEGER,
+            reviewer_name TEXT DEFAULT '',
+            reviewed_at TEXT,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (booking_id) REFERENCES bookings(booking_id) ON DELETE CASCADE,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_ship_docs_booking_type ON shipment_documents(booking_id, document_type, is_latest)"
+    )
+
+    # Keep past legacy bookings clean: mark any booking with uploaded PDFs as uses_pdf_verification=1
+    # and clean up auto-seeded version=0 placeholders from older legacy bookings
+    cursor.execute("""
+        UPDATE bookings
+        SET uses_pdf_verification = 1
+        WHERE UPPER(booking_id) IN (
+            SELECT DISTINCT UPPER(booking_id) FROM shipment_documents WHERE version > 0
+        )
+    """)
+    cursor.execute("""
+        DELETE FROM shipment_documents
+        WHERE version = 0
+          AND UPPER(booking_id) NOT IN (
+              SELECT UPPER(booking_id) FROM bookings WHERE COALESCE(uses_pdf_verification, 0) = 1
+          )
+    """)
 
     conn.commit()
 
@@ -1572,7 +1640,7 @@ def build_structured_milestones(booking: Dict[str, Any], raw_timeline: Optional[
                 # Filter out automatically generated system updates completely
                 if raw_remarks and any(phrase in raw_remarks.lower() for phrase in [
                     "shipment booking request submitted", "awaiting administrator", "awaiting port administrator",
-                    "booking approved by the port administrator", "system update", "loaded container entered",
+                    "booking approved by the port administrator", "booking approved by admin", "system update", "loaded container entered",
                     "container safely stowed", "vessel departed from", "vessel berthed at",
                     "container discharged at", "container loaded onto", "connecting vessel departed",
                     "container discharged from vessel", "container exited", "cargo safely delivered",
@@ -1672,20 +1740,21 @@ def create_booking(booking_data: Dict[str, Any], user_id: int, user_email: str) 
     booking_id = generate_booking_id()
 
     w_risk = str(booking_data.get("weather_risk", "LOW") or "LOW").strip().upper()
-    c_status = str(booking_data.get("customs_status", "VALID") or "VALID").strip().upper()
+    c_status = str(booking_data.get("customs_status", "NEEDS_REVIEW") or "NEEDS_REVIEW").strip().upper()
+    doc_ver_status = str(booking_data.get("document_verification_status", "PENDING_UPLOAD") or "PENDING_UPLOAD").strip().upper()
 
     cursor.execute("""
         INSERT INTO bookings (
             booking_id, user_id, user_email, contact_email, route_id, origin, destination,
             cargo_desc, cargo_type, containers, cargo_weight_kg, shipper_name, contact_phone,
             pickup_address, delivery_address, pickup_date, current_status,
-            booking_status, dispatch_status,
+            booking_status, dispatch_status, document_verification_status, uses_pdf_verification,
             transit_days, distance_nm, transshipments, freight_usd, intermediate_port,
             hs_code, invoice_number, incoterm, customs_docs_json, customs_status,
             weather_risk, operating_cost_usd, profit_usd, margin_percent,
             created_at, updated_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         booking_id,
         user_id,
@@ -1706,6 +1775,7 @@ def create_booking(booking_data: Dict[str, Any], user_id: int, user_email: str) 
         "Pending Approval",
         "Pending",
         "Pending Approval",
+        doc_ver_status,
         int(booking_data.get("transit_days", 0)),
         int(booking_data.get("distance_nm", 0)),
         int(booking_data.get("transshipments", 0)),
@@ -1724,15 +1794,31 @@ def create_booking(booking_data: Dict[str, Any], user_id: int, user_email: str) 
         now_iso
     ))
 
+    # Initialize default document tracking slots for the booking
+    default_doc_types = [
+        "commercial_invoice",
+        "packing_list",
+        "certificate_of_origin",
+        "bill_of_lading",
+    ]
+    for d_type in default_doc_types:
+        cursor.execute("""
+            INSERT INTO shipment_documents (
+                booking_id, user_id, document_type, version, is_latest,
+                screening_status, admin_status, created_at
+            )
+            VALUES (?, ?, ?, 0, 1, 'NOT_UPLOADED', 'NOT_UPLOADED', ?)
+        """, (booking_id, user_id, d_type, now_iso))
+
     alert_notes = []
     if w_risk == "HIGH":
         alert_notes.append("High Weather Risk route flagged for admin re-routing review")
-    if c_status in ("WARNING", "RESTRICTED"):
-        alert_notes.append(f"Customs verification status: {c_status}")
+    if c_status in ("WARNING", "RESTRICTED", "NEEDS_REVIEW", "NEEDS REVIEW"):
+        alert_notes.append(f"Customs screening status: {c_status}")
     submit_remark = (
         "; ".join(alert_notes) + "."
         if alert_notes
-        else "Shipment booking request submitted successfully and is awaiting administrator review."
+        else "Shipment booking request submitted and awaiting document verification & admin review."
     )
 
     # Record first tracking timeline event: "Booking Request Submitted"
@@ -1752,6 +1838,7 @@ def create_booking(booking_data: Dict[str, Any], user_id: int, user_email: str) 
         "system"
     ))
 
+    _sync_booking_document_status(booking_id.strip().upper(), conn=conn, cursor=cursor)
     conn.commit()
     conn.close()
     return get_booking_by_id(booking_id)
@@ -1969,6 +2056,7 @@ def respond_to_booking_revision(
         remark_type,
     ))
 
+    _sync_booking_document_status(b_id, conn=conn, cursor=cursor)
     conn.commit()
     conn.close()
     return get_booking_by_id(b_id)
@@ -2006,7 +2094,7 @@ def approve_booking(booking_id: str, admin_name: str = "Administrator") -> Optio
     """, (
         booking_id.strip().upper(),
         "Booking Confirmed",
-        "Booking approved by the Port Administrator.",
+        "Booking approved by Admin.",
         booking["intermediate_port"] or "",
         admin_name,
         now_iso,
@@ -2014,6 +2102,7 @@ def approve_booking(booking_id: str, admin_name: str = "Administrator") -> Optio
         "system"
     ))
 
+    _sync_booking_document_status(booking_id.strip().upper(), conn=conn, cursor=cursor)
     conn.commit()
     conn.close()
     return get_booking_by_id(booking_id)
@@ -2044,7 +2133,7 @@ def reject_booking(booking_id: str, admin_name: str = "Administrator", reason: s
         WHERE UPPER(booking_id) = ?
     """, (now_iso, booking_id.strip().upper()))
 
-    remarks = f"Booking request rejected by Port Administrator. Reason: {clean_reason}"
+    remarks = f"Booking request rejected by Admin. Reason: {clean_reason}"
 
     cursor.execute("""
         INSERT INTO shipment_tracking_events (
@@ -2062,6 +2151,7 @@ def reject_booking(booking_id: str, admin_name: str = "Administrator", reason: s
         "admin"
     ))
 
+    _sync_booking_document_status(booking_id.strip().upper(), conn=conn, cursor=cursor)
     conn.commit()
     conn.close()
     return get_booking_by_id(booking_id)
@@ -2183,6 +2273,7 @@ def get_booking_by_id(booking_id: str) -> Optional[Dict[str, Any]]:
     d = dict(row)
     d["dispatch_status"] = normalize_milestone_name(d.get("dispatch_status", ""), "", d.get("booking_status", ""))
     d["current_status"] = normalize_milestone_name(d.get("current_status", ""), "", d.get("booking_status", ""))
+    d["uses_pdf_verification"] = bool(d.get("uses_pdf_verification"))
     return d
 
 
@@ -2243,6 +2334,8 @@ def get_user_bookings(user_id: int) -> List[Dict[str, Any]]:
         structured = build_structured_milestones(d, evts)
         d["completed_milestones"] = sum(1 for m in structured if m.get("is_completed"))
         d["total_milestones"] = len(structured)
+        d["uses_pdf_verification"] = bool(d.get("uses_pdf_verification"))
+        d["document_summary"] = get_booking_document_summary(bid, d) if d["uses_pdf_verification"] else None
         result.append(d)
     return result
 
@@ -2306,6 +2399,8 @@ def get_all_bookings(
         d = dict(r)
         d["dispatch_status"] = normalize_milestone_name(d.get("dispatch_status", ""), "", d.get("booking_status", ""))
         d["current_status"] = normalize_milestone_name(d.get("current_status", ""), "", d.get("booking_status", ""))
+        d["uses_pdf_verification"] = bool(d.get("uses_pdf_verification"))
+        d["document_summary"] = get_booking_document_summary(d.get("booking_id", ""), d) if d["uses_pdf_verification"] else None
         result.append(d)
     return result
 
@@ -2385,6 +2480,7 @@ def add_tracking_event(
         final_remark_type
     ))
 
+    _sync_booking_document_status(booking_id.strip().upper(), conn=conn, cursor=cursor)
     conn.commit()
     conn.close()
     return get_booking_by_id(booking_id)
@@ -2438,6 +2534,7 @@ def cancel_booking(
         VALUES (?, 'Booking Cancelled', ?, '', ?, ?, ?, ?)
     """, (b_id, remarks, cancelled_by, now, now, remark_type))
 
+    _sync_booking_document_status(b_id, conn=conn, cursor=cursor)
     conn.commit()
     conn.close()
     return get_booking_by_id(b_id)
@@ -2633,7 +2730,7 @@ def _clean_notification_remark(raw_remarks: Optional[str]) -> Optional[str]:
     low = raw_remarks.lower()
     boilerplate = [
         "shipment booking request submitted", "awaiting administrator", "awaiting port administrator",
-        "booking approved by the port administrator", "system update", "loaded container entered",
+        "booking approved by the port administrator", "booking approved by admin", "system update", "loaded container entered",
         "container safely stowed", "vessel departed from", "vessel berthed at",
         "container discharged at", "container loaded onto", "connecting vessel departed",
         "container discharged from vessel", "container exited", "cargo safely delivered",
@@ -2699,7 +2796,8 @@ def get_user_notifications(user_id: int, limit: int = 60) -> Dict[str, Any]:
         raw_status = (d.get("status") or "").strip()
         norm_status = normalize_milestone_name(raw_status, d.get("remarks") or "", d.get("booking_status") or "")
         low_status = norm_status.lower()
-        if "cancel" in low_status or "reject" in low_status or "revis" in low_status or norm_status in ("Booking Request Submitted", "Booking Confirmed"):
+        is_doc_evt = any(k in low_status for k in ("document", "hs code"))
+        if is_doc_evt or "cancel" in low_status or "reject" in low_status or "revis" in low_status or norm_status in ("Booking Request Submitted", "Booking Confirmed"):
             category = "booking"
         else:
             category = "shipment"
@@ -2708,7 +2806,10 @@ def get_user_notifications(user_id: int, limit: int = 60) -> Dict[str, Any]:
         note = _clean_notification_remark(d.get("remarks"))
         event_key = f"evt-{d['event_id']}"
         corridor = f"{d['origin']} -> {d['destination']}"
-        message = f"Consignment {d['booking_id']} ({corridor}, {d['containers']} TEU) updated to: {norm_status}."
+        if is_doc_evt:
+            message = f"Consignment {d['booking_id']} ({corridor}): {norm_status}."
+        else:
+            message = f"Consignment {d['booking_id']} ({corridor}, {d['containers']} TEU) updated to: {norm_status}."
 
         notifications.append({
             "event_key": event_key,
@@ -3084,6 +3185,7 @@ def get_admin_user_full_details(user_id: int) -> Optional[Dict[str, Any]]:
         structured = build_structured_milestones(b, evts)
         b["completed_milestones"] = sum(1 for m in structured if m.get("is_completed"))
         b["total_milestones"] = len(structured)
+        b["uses_pdf_verification"] = bool(b.get("uses_pdf_verification"))
         b["tracking_history"] = evts
 
         if b_status_low == "approved":
@@ -3129,3 +3231,713 @@ def get_admin_user_full_details(user_id: int) -> Optional[Dict[str, Any]]:
         },
     }
 
+
+
+# ==============================================================================
+# SHIPMENT DOCUMENTS & ADMIN VERIFICATION WORKFLOW
+# ==============================================================================
+
+DOCUMENT_TYPE_META = {
+    "commercial_invoice": {
+        "document_type": "commercial_invoice",
+        "label": "Commercial Invoice",
+        "short_desc": "Sale invoice stating goods value and currency.",
+        "later_stage": False,
+    },
+    "packing_list": {
+        "document_type": "packing_list",
+        "label": "Packing List",
+        "short_desc": "Itemized list of packages, quantities, and weights.",
+        "later_stage": False,
+    },
+    "certificate_of_origin": {
+        "document_type": "certificate_of_origin",
+        "label": "Certificate of Origin",
+        "short_desc": "Origin certificate, if required for your cargo or route.",
+        "later_stage": False,
+    },
+    "bill_of_lading": {
+        "document_type": "bill_of_lading",
+        "label": "Bill of Lading",
+        "short_desc": "Carrier transport document, usually issued after booking.",
+        "later_stage": True,
+    },
+}
+
+VALID_DOCUMENT_TYPES = tuple(DOCUMENT_TYPE_META.keys())
+
+
+def get_configurable_document_requirements(
+    cargo_type: str = "",
+    origin: str = "",
+    destination: str = "",
+    incoterm: str = "CIF",
+    dispatch_status: str = "Pending Approval",
+) -> Dict[str, Dict[str, Any]]:
+    """
+    Configure expected vs optional vs later-stage document requirements based on
+    cargo type, trade lane, Incoterm, and shipment stage.
+    Never blocks initial booking submission; informs screening & UI guidance.
+    """
+    ctype_low = str(cargo_type or "").strip().lower()
+    inc = str(incoterm or "CIF").strip().upper()
+    disp_low = str(dispatch_status or "").strip().lower()
+    post_dispatch = any(
+        k in disp_low for k in ("gate-in", "loaded", "departed", "transit", "transshipment", "arrived", "released", "delivered")
+    )
+
+    coo_expected = (
+        any(k in ctype_low for k in ("reefer", "refrigerated", "electronics", "hazardous", "tank", "chemical", "food", "pharma"))
+        or inc in ("DDP",)
+        or (str(origin or "").strip().lower() != str(destination or "").strip().lower() and "india" in str(origin or "").lower())
+    )
+
+    return {
+        "commercial_invoice": {
+            **DOCUMENT_TYPE_META["commercial_invoice"],
+            "requirement_level": "expected",
+            "required_at_booking": False,
+            "requirement_note": "Expected for administrative verification (upload PDF at booking or after submission).",
+        },
+        "packing_list": {
+            **DOCUMENT_TYPE_META["packing_list"],
+            "requirement_level": "expected",
+            "required_at_booking": False,
+            "requirement_note": "Expected to verify declared container count, quantities, and weight (kg).",
+        },
+        "certificate_of_origin": {
+            **DOCUMENT_TYPE_META["certificate_of_origin"],
+            "requirement_level": "expected" if coo_expected else "conditional",
+            "required_at_booking": False,
+            "requirement_note": (
+                "Recommended for this cargo/lane; admin may mark Not Required if inapplicable."
+                if coo_expected
+                else "Conditional depending on destination customs; upload if available or admin can mark Not Required."
+            ),
+        },
+        "bill_of_lading": {
+            **DOCUMENT_TYPE_META["bill_of_lading"],
+            "requirement_level": "expected" if post_dispatch else "later_stage",
+            "required_at_booking": False,
+            "requirement_note": (
+                "Dispatch active — upload carrier-issued Bill of Lading PDF when received."
+                if post_dispatch
+                else "Later-stage document — typically uploaded after carrier booking & vessel gate-in."
+            ),
+        },
+    }
+
+
+def _parse_json_safe(raw: Optional[str], default: Any = None) -> Any:
+    import json as _json
+    if not raw:
+        return default if default is not None else {}
+    try:
+        return _json.loads(raw)
+    except Exception:
+        return default if default is not None else {}
+
+
+def ensure_booking_document_slots(booking_id: str, cursor=None, conn=None, force: bool = False) -> None:
+    """Idempotently ensure all 4 document slots exist for bookings using PDF verification."""
+    own_conn = cursor is None
+    if own_conn:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+
+    clean_bid = str(booking_id or "").strip().upper()
+    cursor.execute("SELECT user_id, COALESCE(uses_pdf_verification, 0) AS uses_pdf FROM bookings WHERE UPPER(booking_id) = ?", (clean_bid,))
+    b_row = cursor.fetchone()
+    if not b_row or (not force and not bool(b_row["uses_pdf"])):
+        if own_conn:
+            conn.close()
+        return
+
+    user_id = b_row["user_id"]
+    now_iso = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+    cursor.execute(
+        "SELECT DISTINCT document_type FROM shipment_documents WHERE UPPER(booking_id) = ?",
+        (clean_bid,),
+    )
+    existing_types = {r["document_type"] for r in cursor.fetchall()}
+
+    for d_type in VALID_DOCUMENT_TYPES:
+        if d_type not in existing_types:
+            cursor.execute("""
+                INSERT INTO shipment_documents (
+                    booking_id, user_id, document_type, version, is_latest,
+                    screening_status, admin_status, created_at
+                )
+                VALUES (?, ?, ?, 0, 1, 'NOT_UPLOADED', 'NOT_UPLOADED', ?)
+            """, (clean_bid, user_id, d_type, now_iso))
+
+    if own_conn:
+        conn.commit()
+        conn.close()
+
+
+def _serialize_doc_row(row: Any) -> Dict[str, Any]:
+    d = dict(row)
+    d["screening_result"] = _parse_json_safe(d.get("screening_result_json"), {})
+    d["uploaded_at"] = _to_utc_iso(d.get("uploaded_at"))
+    d["reviewed_at"] = _to_utc_iso(d.get("reviewed_at"))
+    d["created_at"] = _to_utc_iso(d.get("created_at"))
+    meta = DOCUMENT_TYPE_META.get(d.get("document_type"), {})
+    d["label"] = meta.get("label", str(d.get("document_type", "")).replace("_", " ").title())
+    d["later_stage"] = bool(meta.get("later_stage", False))
+    return d
+
+
+def get_booking_documents(booking_id: str) -> Dict[str, Any]:
+    """Return latest document records + full version history + requirements + progress tracker state."""
+    clean_bid = str(booking_id or "").strip().upper()
+    booking = get_booking_by_id(clean_bid)
+    if not booking:
+        return {"latest": [], "history_by_type": {}, "summary": {}}
+
+    ensure_booking_document_slots(clean_bid)
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT * FROM shipment_documents
+        WHERE UPPER(booking_id) = ?
+        ORDER BY document_type ASC, version DESC, id DESC
+    """, (clean_bid,))
+    rows = [_serialize_doc_row(r) for r in cursor.fetchall()]
+    conn.close()
+
+    reqs = get_configurable_document_requirements(
+        cargo_type=booking.get("cargo_type", ""),
+        origin=booking.get("origin", ""),
+        destination=booking.get("destination", ""),
+        incoterm=booking.get("incoterm", "CIF"),
+        dispatch_status=booking.get("dispatch_status", ""),
+    )
+
+    latest_map: Dict[str, Dict[str, Any]] = {}
+    history_by_type: Dict[str, List[Dict[str, Any]]] = {dt: [] for dt in VALID_DOCUMENT_TYPES}
+
+    for doc in rows:
+        dt = doc["document_type"]
+        if dt in history_by_type and doc.get("version", 0) > 0:
+            history_by_type[dt].append(dict(doc))
+        if doc.get("is_latest") and dt not in latest_map:
+            latest_copy = dict(doc)
+            latest_copy["requirement"] = reqs.get(dt, {})
+            latest_copy["versions"] = []
+            latest_map[dt] = latest_copy
+
+    ordered_latest = []
+    for dt in VALID_DOCUMENT_TYPES:
+        item = latest_map.get(dt)
+        if item:
+            item["versions"] = history_by_type.get(dt, [])
+            ordered_latest.append(item)
+
+    summary = _compute_document_summary(ordered_latest, booking, reqs)
+    return {
+        "latest": ordered_latest,
+        "history_by_type": history_by_type,
+        "requirements": reqs,
+        "summary": summary,
+    }
+
+
+def _compute_document_summary(
+    latest_docs: List[Dict[str, Any]],
+    booking: Dict[str, Any],
+    reqs: Optional[Dict[str, Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """
+    Compute separate document verification progress tracker & user action message.
+    NEVER auto-approves booking_status.
+    """
+    if reqs is None:
+        reqs = get_configurable_document_requirements(
+            cargo_type=booking.get("cargo_type", ""),
+            origin=booking.get("origin", ""),
+            destination=booking.get("destination", ""),
+            incoterm=booking.get("incoterm", "CIF"),
+            dispatch_status=booking.get("dispatch_status", ""),
+        )
+
+    approved_labels = []
+    rejected_items = []
+    pending_review_labels = []
+    missing_expected_labels = []
+    not_required_labels = []
+    uploaded_count = 0
+
+    for doc in latest_docs:
+        dt = doc.get("document_type")
+        label = doc.get("label") or dt
+        st = (doc.get("admin_status") or "NOT_UPLOADED").strip().upper()
+        ver = int(doc.get("version") or 0)
+        req_level = (reqs.get(dt) or {}).get("requirement_level", "conditional")
+        is_later = bool((reqs.get(dt) or {}).get("later_stage", False))
+
+        if ver > 0 and st not in ("NOT_UPLOADED",):
+            uploaded_count += 1
+
+        if st == "ADMIN_APPROVED":
+            approved_labels.append(label)
+        elif st == "NOT_REQUIRED":
+            not_required_labels.append(label)
+        elif st == "REJECTED":
+            rejected_items.append({
+                "document_type": dt,
+                "label": label,
+                "comment": doc.get("admin_comment") or "Correction requested by administrator.",
+            })
+        elif st in ("UPLOADED", "PROCESSING", "NEEDS_REVIEW"):
+            pending_review_labels.append(label)
+        elif st == "NOT_UPLOADED":
+            if req_level == "expected" and not is_later:
+                missing_expected_labels.append(label)
+
+    # Compute overall document_verification_status
+    pre_shipment_types = [dt for dt in VALID_DOCUMENT_TYPES if not (reqs.get(dt) or {}).get("later_stage")]
+    pre_shipment_docs = [d for d in latest_docs if d.get("document_type") in pre_shipment_types]
+    applicable_pre = [d for d in pre_shipment_docs if (d.get("admin_status") or "").upper() != "NOT_REQUIRED"]
+    all_pre_approved = bool(applicable_pre) and all(
+        (d.get("admin_status") or "").upper() == "ADMIN_APPROVED" for d in applicable_pre
+    )
+    all_pre_not_req = (len(applicable_pre) == 0)
+
+    b_status = (booking.get("booking_status") or "Pending").strip()
+    b_low = b_status.lower()
+
+    if b_low == "cancelled":
+        doc_ver_status = "CANCELLED"
+        missing_expected_labels = []
+    elif b_low == "rejected":
+        doc_ver_status = "BOOKING_REJECTED"
+        missing_expected_labels = []
+    elif rejected_items:
+        doc_ver_status = "ACTION_REQUIRED"
+    elif all_pre_approved or (all_pre_not_req and (approved_labels or not_required_labels)):
+        doc_ver_status = "DOCUMENTS_APPROVED"
+    elif uploaded_count == 0:
+        doc_ver_status = "PENDING_UPLOAD"
+    elif pending_review_labels:
+        doc_ver_status = "DOCUMENTS_UNDER_REVIEW"
+    elif missing_expected_labels:
+        doc_ver_status = "ACTION_REQUIRED"
+    else:
+        doc_ver_status = "DOCUMENTS_UNDER_REVIEW"
+
+    # Tailored natural action message
+    if b_low in ("cancelled", "rejected"):
+        action_message = f"Booking is {b_low}. Document submissions and verification are closed."
+    else:
+        parts = ["Your booking request has been received."]
+        if approved_labels:
+            parts.append(f"{', '.join(approved_labels)} {'is' if len(approved_labels) == 1 else 'are'} approved.")
+        if rejected_items:
+            rej_desc = "; ".join(f"{r['label']} needs correction ({r['comment']})" for r in rejected_items)
+            parts.append(f"{rej_desc}. Please upload a replacement PDF.")
+        if missing_expected_labels and (uploaded_count > 0 or approved_labels or rejected_items):
+            parts.append(f"Please upload {', '.join(missing_expected_labels)} when ready.")
+        elif doc_ver_status == "PENDING_UPLOAD":
+            if b_low == "approved":
+                parts.append("No PDFs uploaded yet. Upload shipment documents (such as Bill of Lading) if requested.")
+            else:
+                parts.append("Upload available PDFs for review. Bill of Lading can be added later.")
+        elif doc_ver_status == "DOCUMENTS_UNDER_REVIEW":
+            parts.append(f"{', '.join(pending_review_labels)} {'is' if len(pending_review_labels) == 1 else 'are'} awaiting administrator review.")
+        elif doc_ver_status == "DOCUMENTS_APPROVED":
+            parts.append("All applicable documents passed platform review (not official customs clearance).")
+        action_message = " ".join(parts)
+
+    if b_low == "approved":
+        booking_stage_label = "Booking Approved"
+    elif b_low == "rejected":
+        booking_stage_label = "Booking Rejected"
+    elif b_low == "cancelled":
+        booking_stage_label = "Booking Cancelled"
+    else:
+        booking_stage_label = "Pending Booking Decision"
+
+    # 5-stage progress tracker states
+    if b_low in ("cancelled", "rejected"):
+        stages = [
+            {"key": "submitted", "label": "Booking Submitted", "completed": True, "active": False},
+            {"key": "under_review", "label": "Documents Under Review", "completed": uploaded_count > 0, "active": False},
+            {"key": "action_required", "label": "Action Required", "completed": False, "active": False, "is_warning": False},
+            {"key": "docs_approved", "label": "Documents Approved", "completed": False, "active": False},
+            {"key": "booking_decision", "label": booking_stage_label, "completed": True, "active": True, "is_rejected": True},
+        ]
+    else:
+        stages = [
+            {"key": "submitted", "label": "Booking Submitted", "completed": True, "active": doc_ver_status == "PENDING_UPLOAD" and b_low == "pending"},
+            {"key": "under_review", "label": "Documents Under Review", "completed": doc_ver_status in ("DOCUMENTS_UNDER_REVIEW", "DOCUMENTS_APPROVED") and uploaded_count > 0, "active": doc_ver_status == "DOCUMENTS_UNDER_REVIEW"},
+            {"key": "action_required", "label": "Action Required", "completed": False, "active": doc_ver_status == "ACTION_REQUIRED", "is_warning": doc_ver_status == "ACTION_REQUIRED"},
+            {"key": "docs_approved", "label": "Documents Approved", "completed": doc_ver_status == "DOCUMENTS_APPROVED", "active": doc_ver_status == "DOCUMENTS_APPROVED" and b_low == "pending"},
+            {"key": "booking_decision", "label": "Booking Approved" if b_low == "approved" else ("Booking Rejected" if b_low == "rejected" else "Booking Approved / Rejected"), "completed": b_low in ("approved", "rejected"), "active": b_low in ("approved", "rejected"), "is_rejected": b_low == "rejected"},
+        ]
+
+    return {
+        "document_verification_status": doc_ver_status,
+        "booking_approval_status": b_status,
+        "booking_stage_label": booking_stage_label,
+        "uploaded_count": uploaded_count,
+        "approved_count": len(approved_labels),
+        "rejected_count": len(rejected_items),
+        "under_review_count": len(pending_review_labels),
+        "missing_expected_count": len(missing_expected_labels),
+        "not_required_count": len(not_required_labels),
+        "approved_documents": approved_labels,
+        "rejected_documents": rejected_items,
+        "under_review_documents": pending_review_labels,
+        "missing_expected_documents": missing_expected_labels,
+        "not_required_documents": not_required_labels,
+        "action_message": action_message,
+        "progress_stages": stages,
+    }
+
+
+def get_booking_document_summary(booking_id: str, booking_row: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Fast summary helper for booking lists without exposing binary file paths."""
+    clean_bid = str(booking_id or "").strip().upper()
+    booking = booking_row or get_booking_by_id(clean_bid)
+    if not booking or not bool(booking.get("uses_pdf_verification")):
+        return {}
+    ensure_booking_document_slots(clean_bid)
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT * FROM shipment_documents
+        WHERE UPPER(booking_id) = ? AND is_latest = 1
+        ORDER BY document_type ASC, id DESC
+    """, (clean_bid,))
+    rows = [_serialize_doc_row(r) for r in cursor.fetchall()]
+    conn.close()
+    return _compute_document_summary(rows, booking)
+
+
+def _sync_booking_document_status(booking_id: str, conn=None, cursor=None) -> str:
+    """Recompute and persist bookings.document_verification_status independently of bookings.booking_status."""
+    own_conn = cursor is None
+    if own_conn:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+
+    clean_bid = str(booking_id or "").strip().upper()
+    cursor.execute("SELECT * FROM bookings WHERE UPPER(booking_id) = ?", (clean_bid,))
+    b_row = cursor.fetchone()
+    if not b_row:
+        if own_conn:
+            conn.close()
+        return "PENDING_UPLOAD"
+
+    cursor.execute("""
+        SELECT * FROM shipment_documents
+        WHERE UPPER(booking_id) = ? AND is_latest = 1
+    """, (clean_bid,))
+    latest_rows = [_serialize_doc_row(r) for r in cursor.fetchall()]
+    summary = _compute_document_summary(latest_rows, dict(b_row))
+    new_ver_status = summary["document_verification_status"]
+    now_iso = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+    cursor.execute("""
+        UPDATE bookings
+        SET document_verification_status = ?, updated_at = ?
+        WHERE UPPER(booking_id) = ?
+    """, (new_ver_status, now_iso, clean_bid))
+
+    if own_conn:
+        conn.commit()
+        conn.close()
+    return new_ver_status
+
+
+def save_uploaded_shipment_document(
+    booking_id: str,
+    user_id: int,
+    document_type: str,
+    stored_filename: str,
+    stored_relpath: str,
+    original_filename: str,
+    file_size_bytes: int,
+    sha256_hash: str,
+    screening_status: str,
+    screening_result: Dict[str, Any],
+    uploaded_by_name: str = "Shipper",
+) -> Dict[str, Any]:
+    """
+    Record a new uploaded PDF version in shipment_documents.
+    Preserves all previous versions & review comments (marks prior rows is_latest = 0).
+    Sets admin_status = 'NEEDS_REVIEW' or 'UPLOADED' depending on CustomsAgent findings,
+    never setting ADMIN_APPROVED automatically.
+    """
+    import json as _json
+    clean_bid = str(booking_id or "").strip().upper()
+    clean_type = str(document_type or "").strip().lower()
+    ensure_booking_document_slots(clean_bid, force=True)
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE bookings SET uses_pdf_verification = 1 WHERE UPPER(booking_id) = ?", (clean_bid,))
+    now_iso = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+    cursor.execute("""
+        SELECT COALESCE(MAX(version), 0) AS max_ver
+        FROM shipment_documents
+        WHERE UPPER(booking_id) = ? AND document_type = ?
+    """, (clean_bid, clean_type))
+    max_ver = int(cursor.fetchone()["max_ver"] or 0)
+    next_ver = max_ver + 1
+
+    # Check if replacing a rejected version for audit notification
+    cursor.execute("""
+        SELECT admin_status FROM shipment_documents
+        WHERE UPPER(booking_id) = ? AND document_type = ? AND is_latest = 1
+        ORDER BY id DESC LIMIT 1
+    """, (clean_bid, clean_type))
+    prev_row = cursor.fetchone()
+    was_rejected = prev_row and (prev_row["admin_status"] or "").upper() == "REJECTED"
+
+    # Archive previous versions (do NOT overwrite or delete prior rows)
+    cursor.execute("""
+        UPDATE shipment_documents
+        SET is_latest = 0
+        WHERE UPPER(booking_id) = ? AND document_type = ?
+    """, (clean_bid, clean_type))
+
+    norm_screen = (screening_status or "UPLOADED").strip().upper()
+    initial_admin_status = "NEEDS_REVIEW" if norm_screen == "NEEDS_REVIEW" else "UPLOADED"
+
+    cursor.execute("""
+        INSERT INTO shipment_documents (
+            booking_id, user_id, document_type, version, is_latest,
+            stored_filename, stored_relpath, original_filename,
+            file_size_bytes, sha256_hash, uploaded_at,
+            screening_status, screening_result_json,
+            admin_status, admin_comment, created_at
+        )
+        VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)
+    """, (
+        clean_bid,
+        user_id,
+        clean_type,
+        next_ver,
+        stored_filename,
+        stored_relpath,
+        original_filename,
+        int(file_size_bytes),
+        sha256_hash,
+        now_iso,
+        norm_screen,
+        _json.dumps(screening_result or {}),
+        initial_admin_status,
+        now_iso,
+    ))
+    new_doc_id = cursor.lastrowid
+
+    label = DOCUMENT_TYPE_META.get(clean_type, {}).get("label", clean_type)
+    if next_ver > 1 or was_rejected:
+        evt_title = f"Replacement Document Uploaded: {label} (v{next_ver})"
+        evt_msg = f"{uploaded_by_name} uploaded corrected {label} PDF ({original_filename}, v{next_ver}) for admin verification."
+        cursor.execute("""
+            INSERT INTO shipment_tracking_events (
+                booking_id, status, remarks, intermediate_port, updated_by, timestamp, created_at, remark_type
+            )
+            VALUES (?, ?, ?, '', ?, ?, ?, 'shipper')
+        """, (clean_bid, evt_title, evt_msg, uploaded_by_name, now_iso, now_iso))
+
+    _sync_booking_document_status(clean_bid, conn=conn, cursor=cursor)
+    conn.commit()
+    cursor.execute("SELECT * FROM shipment_documents WHERE id = ?", (new_doc_id,))
+    saved = _serialize_doc_row(cursor.fetchone())
+    conn.close()
+    return saved
+
+
+def get_document_by_id(document_id: int) -> Optional[Dict[str, Any]]:
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM shipment_documents WHERE id = ?", (int(document_id),))
+    row = cursor.fetchone()
+    conn.close()
+    return _serialize_doc_row(row) if row else None
+
+
+def review_shipment_document(
+    document_id: int,
+    decision: str,
+    comment: str,
+    reviewer_id: int,
+    reviewer_name: str,
+) -> Optional[Dict[str, Any]]:
+    """
+    Administrator decision on a document slot:
+    - APPROVE -> admin_status = 'ADMIN_APPROVED'
+    - REJECT / REQUEST_UPDATE -> admin_status = 'REJECTED' (requires non-empty comment)
+    - NOT_REQUIRED -> admin_status = 'NOT_REQUIRED'
+    Maintains reviewer_id, reviewer_name, reviewed_at, and notifies the user.
+    NEVER alters bookings.booking_status.
+    """
+    dec = str(decision or "").strip().upper()
+    dec_map = {
+        "APPROVE": "ADMIN_APPROVED",
+        "ADMIN_APPROVED": "ADMIN_APPROVED",
+        "REJECT": "REJECTED",
+        "REJECTED": "REJECTED",
+        "REQUEST_CORRECTION": "REJECTED",
+        "REQUEST_UPDATE": "REJECTED",
+        "NOT_REQUIRED": "NOT_REQUIRED",
+    }
+    target_status = dec_map.get(dec)
+    if not target_status:
+        return None
+
+    clean_comment = str(comment or "").strip()
+    if target_status == "REJECTED" and not clean_comment:
+        raise ValueError("A rejection/correction reason comment is required.")
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM shipment_documents WHERE id = ?", (int(document_id),))
+    doc_row = cursor.fetchone()
+    if not doc_row:
+        conn.close()
+        return None
+
+    doc = dict(doc_row)
+    booking_id = str(doc["booking_id"]).upper()
+    doc_type = doc["document_type"]
+    label = DOCUMENT_TYPE_META.get(doc_type, {}).get("label", doc_type)
+    ver = int(doc.get("version") or 0)
+    now_iso = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+    cursor.execute("""
+        UPDATE shipment_documents
+        SET admin_status = ?,
+            admin_comment = ?,
+            reviewer_id = ?,
+            reviewer_name = ?,
+            reviewed_at = ?
+        WHERE id = ?
+    """, (
+        target_status,
+        clean_comment or ("Marked not required by administrator." if target_status == "NOT_REQUIRED" else "Approved by administrator."),
+        reviewer_id,
+        reviewer_name.strip() or "Administrator",
+        now_iso,
+        int(document_id),
+    ))
+
+    if target_status == "ADMIN_APPROVED":
+        evt_status = f"Document Approved: {label}"
+        evt_remark = f"{label} (v{ver}) approved by {reviewer_name}." + (f" Note: {clean_comment}" if clean_comment else "")
+    elif target_status == "NOT_REQUIRED":
+        evt_status = f"Document Marked Not Required: {label}"
+        evt_remark = f"{label} marked Not Required by {reviewer_name}." + (f" Note: {clean_comment}" if clean_comment else "")
+    else:
+        evt_status = f"Document Rejected: {label} Needs Correction"
+        evt_remark = f"{label} requires correction/upload. Reason: {clean_comment}"
+
+    cursor.execute("""
+        INSERT INTO shipment_tracking_events (
+            booking_id, status, remarks, intermediate_port, updated_by, timestamp, created_at, remark_type
+        )
+        VALUES (?, ?, ?, '', ?, ?, ?, 'admin')
+    """, (booking_id, evt_status, evt_remark, reviewer_name or "Administrator", now_iso, now_iso))
+
+    _sync_booking_document_status(booking_id, conn=conn, cursor=cursor)
+    conn.commit()
+    cursor.execute("SELECT * FROM shipment_documents WHERE id = ?", (int(document_id),))
+    updated = _serialize_doc_row(cursor.fetchone())
+    conn.close()
+    return updated
+
+
+def admin_list_document_verifications(filter_status: str = "ALL", search: str = "") -> List[Dict[str, Any]]:
+    """Return newly booked shipments using PDF verification with document summaries & screening counts."""
+    bookings = get_all_bookings(search=search if search else None)
+    f_norm = str(filter_status or "ALL").strip().upper()
+    enriched = []
+    for b in bookings:
+        if not b.get("uses_pdf_verification"):
+            continue
+        bundle = get_booking_documents(b["booking_id"])
+        summary = bundle.get("summary", {})
+        doc_ver_status = summary.get("document_verification_status", "PENDING_UPLOAD")
+        b["document_summary"] = summary
+        b["documents"] = bundle.get("latest", [])
+        b["document_verification_status"] = doc_ver_status
+
+        if f_norm != "ALL":
+            if f_norm == "NEEDS_REVIEW":
+                has_review = any((d.get("admin_status") or "").upper() in ("UPLOADED", "PROCESSING", "NEEDS_REVIEW") for d in b["documents"])
+                if not has_review and doc_ver_status != "DOCUMENTS_UNDER_REVIEW":
+                    continue
+            elif f_norm == "ACTION_REQUIRED" and doc_ver_status != "ACTION_REQUIRED":
+                continue
+            elif f_norm == "DOCUMENTS_APPROVED" and doc_ver_status != "DOCUMENTS_APPROVED":
+                continue
+            elif f_norm == "PENDING_BOOKING" and (b.get("booking_status") or "").lower() not in ("pending", "revision proposed"):
+                continue
+
+        enriched.append(b)
+    return enriched
+
+
+def save_delivery_review(
+    booking_id: str,
+    user_id: int,
+    rating: int,
+    review: str = "",
+) -> Dict[str, Any]:
+    """
+    Save customer delivery rating (1-5) and optional feedback for a delivered new booking
+    once all shipment milestones are completed. Historical bookings (uses_pdf_verification=0) are excluded.
+    """
+    clean_bid = str(booking_id or "").strip().upper()
+    booking = get_booking_by_id(clean_bid)
+    if not booking:
+        raise ValueError(f"Booking '{booking_id}' not found.")
+
+    if int(booking.get("user_id") or 0) != int(user_id):
+        raise PermissionError("Access forbidden: You can only rate your own delivered shipments.")
+
+    if not bool(booking.get("uses_pdf_verification")):
+        raise ValueError("Delivery ratings are only available for new bookings after milestone completion.")
+
+    b_status = (booking.get("booking_status") or "").strip().lower()
+    if b_status != "approved":
+        raise ValueError("Delivery feedback is only available after booking approval and delivery.")
+
+    milestones = build_structured_milestones(booking, get_tracking_history(clean_bid))
+    all_completed = bool(milestones) and all(bool(m.get("is_completed")) for m in milestones)
+    disp_low = (booking.get("dispatch_status") or "").strip().lower()
+    curr_low = (booking.get("current_status") or "").strip().lower()
+    is_delivered = ("delivered" in disp_low) or ("delivered" in curr_low)
+
+    if not (all_completed and is_delivered):
+        raise ValueError("Delivery rating becomes available only after all shipment milestones are delivered and completed.")
+
+    if booking.get("delivery_rating") is not None:
+        raise ValueError("Delivery rating has already been submitted for this shipment.")
+
+    clean_rating = int(rating)
+    if clean_rating < 1 or clean_rating > 5:
+        raise ValueError("Rating must be between 1 and 5 stars.")
+
+    clean_review = str(review or "").strip()[:600]
+    now_iso = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+        UPDATE bookings
+        SET delivery_rating = ?,
+            delivery_review = ?,
+            delivery_reviewed_at = ?,
+            updated_at = ?
+        WHERE UPPER(booking_id) = ?
+    """, (clean_rating, clean_review, now_iso, now_iso, clean_bid))
+    conn.commit()
+    conn.close()
+
+    return get_booking_by_id(clean_bid)

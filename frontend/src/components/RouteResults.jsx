@@ -147,7 +147,7 @@ export default function RouteResults({ resultState, onReset, onBookRoute }) {
                   <span className="surcharge-val">
                     +${additional.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
-                  <span className="surcharge-desc">Bunker fuel adjustment, port handling &amp; carrier fees per TEU.</span>
+                  <span className="surcharge-desc">Applicable port, transit &amp; service fees per TEU.</span>
                 </div>
               </div>
 
@@ -308,7 +308,7 @@ export default function RouteResults({ resultState, onReset, onBookRoute }) {
                                         </span>
                                       </div>
                                       <div className="table-breakdown-item">
-                                        <span className="tb-label">Additional Charges (Fuel, Port &amp; Carrier Fees)</span>
+                                        <span className="tb-label">Additional Charges (Port &amp; Service Fees)</span>
                                         <span className="tb-value">
                                           +${altAdditional.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                         </span>

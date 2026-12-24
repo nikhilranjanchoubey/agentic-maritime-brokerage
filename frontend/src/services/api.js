@@ -140,6 +140,19 @@ export async function fetchRouteCustoms(routeId) {
   return data.customs_assessment || data;
 }
 
+export async function assessShipmentCustoms(payload) {
+  const res = await fetch(`${API_BASE_URL}/api/customs/assess-shipment`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.detail || data.message || 'Shipment customs assessment failed');
+  }
+  return data.customs_assessment || data;
+}
+
 export async function registerUser(userData) {
   const res = await fetch(`${API_BASE_URL}/auth/register`, {
     method: 'POST',
@@ -763,5 +776,154 @@ export async function deleteAdminInquiry(ticketRef) {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.detail || 'Failed to delete inquiry');
+  return data;
+}
+
+
+// Shipment Document Upload, Screening & Admin Verification APIs
+export async function fetchDocumentRequirements({
+  cargo_type = '',
+  origin = '',
+  destination = '',
+  incoterm = 'CIF',
+  dispatch_status = 'Pending Approval',
+} = {}) {
+  const params = new URLSearchParams({
+    cargo_type,
+    origin,
+    destination,
+    incoterm,
+    dispatch_status,
+  });
+  const res = await fetch(`${API_BASE_URL}/api/customs/document-requirements?${params.toString()}`);
+  if (!res.ok) throw new Error('Failed to load document requirements');
+  return await res.json();
+}
+
+export async function fetchShipmentDocuments(bookingId) {
+  const res = await fetch(`${API_BASE_URL}/shipments/${encodeURIComponent(bookingId)}/documents`, {
+    headers: getAuthHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Failed to load shipment documents');
+  return data;
+}
+
+export function uploadShipmentDocument(bookingId, documentType, file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const token = localStorage.getItem('maritime_token');
+    const xhr = new XMLHttpRequest();
+    xhr.open(
+      'POST',
+      `${API_BASE_URL}/shipments/${encodeURIComponent(bookingId)}/documents/${encodeURIComponent(documentType)}`
+    );
+    if (token) {
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    }
+    xhr.upload.onprogress = (evt) => {
+      if (onProgress && evt.lengthComputable) {
+        const pct = Math.min(100, Math.round((evt.loaded / evt.total) * 100));
+        onProgress(pct);
+      }
+    };
+    xhr.onload = () => {
+      let data = {};
+      try {
+        data = JSON.parse(xhr.responseText || '{}');
+      } catch {
+        data = {};
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        if (onProgress) onProgress(100);
+        resolve(data);
+      } else {
+        reject(new Error(data.detail || `PDF upload failed (HTTP ${xhr.status}).`));
+      }
+    };
+    xhr.onerror = () => reject(new Error('Network error while uploading PDF document.'));
+    const formData = new FormData();
+    formData.append('file', file);
+    xhr.send(formData);
+  });
+}
+
+export async function fetchProtectedDocumentBlob(documentId, inline = true) {
+  const token = localStorage.getItem('maritime_token');
+  const headers = {};
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const res = await fetch(
+    `${API_BASE_URL}/documents/${encodeURIComponent(documentId)}/download?inline=${inline ? 'true' : 'false'}`,
+    { headers }
+  );
+  if (!res.ok) {
+    let detail = 'Unable to open PDF document.';
+    try {
+      const errData = await res.json();
+      detail = errData.detail || detail;
+    } catch {
+      // ignore non-json error
+    }
+    throw new Error(detail);
+  }
+  const blob = await res.blob();
+  const blobUrl = URL.createObjectURL(blob);
+  const cd = res.headers.get('Content-Disposition') || '';
+  const fnMatch = cd.match(/filename="?([^"]+)"?/i);
+  return {
+    blobUrl,
+    filename: fnMatch ? fnMatch[1] : `document-${documentId}.pdf`,
+  };
+}
+
+export async function updateBookingHsCode(bookingId, hsCode, reason = '') {
+  const res = await fetch(`${API_BASE_URL}/shipments/${encodeURIComponent(bookingId)}/hs-code`, {
+    method: 'PATCH',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ hs_code: hsCode, reason }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Failed to update HS Code');
+  return data;
+}
+
+export async function fetchAdminDocumentVerifications(status = 'ALL', search = '') {
+  const params = new URLSearchParams({ status });
+  if (search && search.trim()) params.append('search', search.trim());
+  const res = await fetch(`${API_BASE_URL}/admin/document-verifications?${params.toString()}`, {
+    headers: getAuthHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Failed to load document verification queue');
+  return data;
+}
+
+export async function fetchAdminBookingDocumentDossier(bookingId) {
+  const res = await fetch(`${API_BASE_URL}/admin/document-verifications/${encodeURIComponent(bookingId)}`, {
+    headers: getAuthHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Failed to load booking document dossier');
+  return data;
+}
+
+export async function reviewAdminDocument(documentId, decision, comment = '') {
+  const res = await fetch(`${API_BASE_URL}/admin/documents/${encodeURIComponent(documentId)}/review`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ decision, comment }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Failed to submit document review');
+  return data;
+}
+
+export async function submitDeliveryReview(bookingId, rating, review = '') {
+  const res = await fetch(`${API_BASE_URL}/shipments/${encodeURIComponent(bookingId)}/delivery-review`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ rating, review }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Failed to submit delivery rating');
   return data;
 }

@@ -8,7 +8,6 @@ import {
   PackageOpen,
   Filter,
   CloudRain,
-  ShieldCheck,
   MessageSquare,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -33,7 +32,6 @@ import {
   updateAdminPricing,
   deleteAdminPricing,
   fetchAdminWeather,
-  fetchAdminCustoms,
   fetchAdminShipments,
   fetchPendingAdminShipments,
   approveAdminShipment,
@@ -56,7 +54,8 @@ import AdminAnalyticsSection from './AdminAnalyticsCharts';
 import CancelShipmentModal from './CancelShipmentModal';
 import AdminShipmentBreakdownModal from './AdminShipmentBreakdownModal';
 import AdminShipmentReviewModal from './AdminShipmentReviewModal';
-import { AdminWeatherDatasetTab, AdminCustomsDatasetTab } from './AdminWeatherCustomsTabs';
+import AdminDocumentVerificationTab from './AdminDocumentVerificationTab';
+import { AdminWeatherDatasetTab } from './AdminWeatherCustomsTabs';
 
 const SHIPMENT_STAGES = UNIFIED_MAIN_MILESTONES;
 
@@ -169,10 +168,13 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
   const [actionMessage, setActionMessage] = useState('');
   const [actionError, setActionError] = useState('');
   const [processingBookingId, setProcessingBookingId] = useState(null);
+  const [processingActionType, setProcessingActionType] = useState(null);
 
   // Shipment Requests State
   const [shipments, setShipments] = useState([]);
   const [shipmentsLoading, setShipmentsLoading] = useState(false);
+  const [verificationBookingId, setVerificationBookingId] = useState('');
+  const [verificationRefreshKey, setVerificationRefreshKey] = useState(0);
   const [shipmentSearch, setShipmentSearch] = useState('');
   const [bookingStatusFilter, setBookingStatusFilter] = useState('All');
   const [dispatchStatusFilter, setDispatchStatusFilter] = useState('All');
@@ -211,10 +213,9 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
   const [routeModalLoading, setRouteModalLoading] = useState(false);
   const [routeModalError, setRouteModalError] = useState('');
 
-  // Route, Pricing, Weather & Customs Management Sub-Tab: 'routes' | 'pricing' | 'weather' | 'customs'
+  // Route, Pricing & Weather Management Sub-Tab: 'routes' | 'pricing' | 'weather'
   const [routePricingSubTab, setRoutePricingSubTab] = useState('routes');
   const [weatherTotal, setWeatherTotal] = useState(0);
-  const [customsTotal, setCustomsTotal] = useState(0);
 
   // Pricing Management State (pricing.csv)
   const [pricingList, setPricingList] = useState([]);
@@ -618,7 +619,6 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
       loadRoutes();
       loadPricing();
       fetchAdminWeather({ page: 1, limit: 1 }).then((d) => setWeatherTotal(d.total_records || 0)).catch(() => {});
-      fetchAdminCustoms({ page: 1, limit: 1 }).then((d) => setCustomsTotal(d.total_records || 0)).catch(() => {});
     } else if (activeTab === 'shippers') {
       loadShippers();
     } else if (activeTab === 'inquiries') {
@@ -646,6 +646,7 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
   const handleApprove = async (bookingId) => {
     if (processingBookingId) return;
     setProcessingBookingId(bookingId);
+    setProcessingActionType('approve');
     setActionMessage('');
     setActionError('');
     try {
@@ -663,10 +664,12 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
       );
       // Synchronize both views
       await Promise.all([loadDashboardData(), loadShipments()]);
+      setVerificationRefreshKey((k) => k + 1);
     } catch (err) {
       setActionError(err.message || 'Failed to approve booking.');
     } finally {
       setProcessingBookingId(null);
+      setProcessingActionType(null);
     }
   };
 
@@ -683,6 +686,7 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
     setRejectLoading(true);
     setRejectError('');
     setProcessingBookingId(bookingId);
+    setProcessingActionType('reject');
     setActionMessage('');
     setActionError('');
     try {
@@ -701,12 +705,14 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
       );
       // Synchronize both views
       await Promise.all([loadDashboardData(), loadShipments()]);
+      setVerificationRefreshKey((k) => k + 1);
     } catch (err) {
       setRejectError(err.message || 'Failed to reject booking.');
       setActionError(err.message || 'Failed to reject booking.');
     } finally {
       setRejectLoading(false);
       setProcessingBookingId(null);
+      setProcessingActionType(null);
     }
   };
 
@@ -723,6 +729,7 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
     setCancelLoading(true);
     setCancelError('');
     setProcessingBookingId(bookingId);
+    setProcessingActionType('cancel');
     setActionMessage('');
     setActionError('');
     try {
@@ -736,6 +743,7 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
     } finally {
       setCancelLoading(false);
       setProcessingBookingId(null);
+      setProcessingActionType(null);
     }
   };
 
@@ -1170,7 +1178,7 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
           <img src="/searoute-logo.jpg" alt="SeaRoute Logo" className="brand-logo-img" />
           <div>
             <h1 className="admin-brand-title">SeaRoute</h1>
-            <span className="admin-brand-subtitle">Port Administration & Freight Governance</span>
+            <span className="admin-brand-subtitle">Admin Portal</span>
           </div>
         </div>
 
@@ -1189,6 +1197,13 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
             onClick={() => setActiveTab('shipments')}
           >
             Shipment Management
+          </button>
+          <button
+            type="button"
+            className={`admin-nav-btn ${activeTab === 'verifications' ? 'active' : ''}`}
+            onClick={() => setActiveTab('verifications')}
+          >
+            Document Verification
           </button>
           <button
             type="button"
@@ -1481,7 +1496,6 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
                         .map((req) => {
                           const isRev = req.booking_status === 'Revision Proposed';
                           const isHighWeather = String(req.weather_risk || '').toUpperCase() === 'HIGH';
-                          const isCustomsFlag = ['WARNING', 'RESTRICTED'].includes(String(req.customs_status || '').toUpperCase());
                           return (
                           <tr key={req.booking_id}>
                             <td>
@@ -1503,7 +1517,6 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
                               <div>{req.cargo_type} ({req.containers} TEU)</div>
                               <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginTop: '3px' }}>
                                 {isHighWeather && <span className="intel-badge intel-badge-danger">HIGH WEATHER RISK</span>}
-                                {isCustomsFlag && <span className="intel-badge intel-badge-warning">Customs: {req.customs_status}</span>}
                                 {req.hs_code && <span className="text-muted text-xs font-mono">HS {req.hs_code}</span>}
                               </div>
                             </td>
@@ -1525,6 +1538,19 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
                                 >
                                   Review &amp; Edit
                                 </button>
+                                {Boolean(req.uses_pdf_verification) && String(req.document_verification_status || '').toUpperCase() !== 'DOCUMENTS_APPROVED' && (
+                                  <button
+                                    type="button"
+                                    className="btn-outline btn-xs"
+                                    onClick={() => {
+                                      setVerificationBookingId(req.booking_id);
+                                      setActiveTab('verifications');
+                                    }}
+                                    title="Open uploaded shipment PDFs & verification dossier"
+                                  >
+                                    Verify Docs
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   className="btn-outline btn-xs"
@@ -1539,7 +1565,7 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
                                   onClick={() => handleApprove(req.booking_id)}
                                   disabled={processingBookingId === req.booking_id}
                                 >
-                                  {processingBookingId === req.booking_id ? 'Approving...' : 'Approve'}
+                                  {processingBookingId === req.booking_id && processingActionType === 'approve' ? 'Approving...' : 'Approve'}
                                 </button>
                                 <button
                                   type="button"
@@ -1547,7 +1573,7 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
                                   onClick={() => handleReject(req)}
                                   disabled={processingBookingId === req.booking_id}
                                 >
-                                  {processingBookingId === req.booking_id ? 'Rejecting...' : 'Reject'}
+                                  {processingBookingId === req.booking_id && processingActionType === 'reject' ? 'Rejecting...' : 'Reject'}
                                 </button>
                               </div>
                             </td>
@@ -1717,14 +1743,11 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
                     <thead>
                       <tr>
                         <th className="col-booking-id">Booking ID</th>
-                        <th className="col-shipper">Shipper</th>
+                        <th className="col-shipper">Customer</th>
                         <th className="col-lane">Trade Lane</th>
                         <th className="col-cargo">Cargo</th>
-                        <th className="col-route">Route ID</th>
-                        <th className="col-transit">Transit</th>
                         <th className="col-cost">Total Cost</th>
-                        <th className="col-status">Booking Status</th>
-                        <th className="col-status">Dispatch Status</th>
+                        <th className="col-status">Status</th>
                         <th className="col-actions">Actions</th>
                       </tr>
                     </thead>
@@ -1739,50 +1762,73 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
                         const isRejected = bStatus === 'Rejected';
                         const isCancelled = bStatus === 'Cancelled' || dStatus.toLowerCase().includes('cancelled') || normDispatch.toLowerCase().includes('cancel');
                         const isDelivered = normDispatch === 'Shipment Released & Delivered' || normDispatch === 'Shipment Delivered to Final Destination' || dStatus === 'Delivered';
+                        const docStatusNorm = String(s.document_verification_status || '').toUpperCase();
+                        const needsDocReview = Boolean(s.uses_pdf_verification) && !isCancelled && !isRejected && docStatusNorm !== 'DOCUMENTS_APPROVED';
 
                         return (
                           <tr key={s.booking_id}>
-                            <td className="col-booking-id">{s.booking_id}</td>
+                            <td className="col-booking-id">
+                              <div>{s.booking_id}</div>
+                              {s.pickup_date && (
+                                <div className="text-muted text-xs" style={{ fontFamily: 'inherit', fontWeight: 500 }}>
+                                  Pickup: {s.pickup_date}
+                                </div>
+                              )}
+                            </td>
                             <td className="col-shipper">
-                              <strong>{s.shipper_name || 'Shipper'}</strong>
+                              <strong>{s.shipper_name || 'Customer'}</strong>
                               <div className="text-muted text-xs">{s.user_email}</div>
                             </td>
                             <td className="col-lane">
-                              <strong>{s.origin}</strong> → <strong>{s.destination}</strong>
-                            </td>
-                            <td className="col-cargo">
-                              <div>{s.cargo_type}</div>
+                              <div><strong>{s.origin}</strong> → <strong>{s.destination}</strong></div>
                               <div className="text-muted text-xs">
-                                {s.containers} TEU{s.cargo_desc ? ` • ${s.cargo_desc}` : ''}
+                                <span className="font-mono">{s.route_id || 'R-DIR'}</span> • {s.transit_days} Days
+                                {String(s.weather_risk || '').toUpperCase() === 'HIGH' && (
+                                  <span className="intel-badge intel-badge-danger" style={{ marginLeft: '6px', fontSize: '10px', padding: '1px 5px' }}>HIGH RISK</span>
+                                )}
                               </div>
                             </td>
-                            <td className="col-route font-mono text-xs">
-                              {s.route_id || 'R-DIR'}
-                              {String(s.weather_risk || '').toUpperCase() === 'HIGH' && (
-                                <div><span className="intel-badge intel-badge-danger" style={{ fontSize: '10px', padding: '1px 5px' }}>HIGH RISK</span></div>
+                            <td className="col-cargo">
+                              <div>{s.containers} TEU • {s.cargo_type}</div>
+                              {s.cargo_desc && <div className="text-muted text-xs">{s.cargo_desc}</div>}
+                            </td>
+                            <td className="col-cost">
+                              <strong className="text-navy">
+                                ${Number(s.freight_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </strong>
+                              {s.profit_usd !== null && s.profit_usd !== undefined && (
+                                <div className="text-xs" style={{ color: '#15803D', fontWeight: 600 }}>
+                                  Profit: ${Number(s.profit_usd).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                </div>
                               )}
                             </td>
-                            <td className="col-transit">{s.transit_days} Days</td>
-                            <td className="col-cost"><strong className="text-navy">${Number(s.freight_usd || 0).toLocaleString()}</strong></td>
                             <td className="col-status">
-                              <span className={`status-badge ${
-                                isRevisionProposed ? 'status-warning' :
-                                isPending ? 'status-pending' :
-                                isApproved ? 'status-approved' :
-                                isCancelled ? 'status-cancelled' :
-                                isRejected ? 'status-rejected' : 'status-info'
-                              }`}>
-                                {isCancelled ? 'CANCELLED' : bStatus || 'PENDING'}
-                              </span>
-                            </td>
-                            <td className="col-status">
-                              <span className={`status-badge ${
-                                isCancelled ? 'status-cancelled' :
-                                isDelivered ? 'status-approved' :
-                                'status-dispatch'
-                              }`}>
-                                {isCancelled ? 'CANCELLED' : normDispatch || (isApproved ? 'Booking Confirmed' : 'Booking Request Submitted')}
-                              </span>
+                              <div className="sm-status-stack">
+                                <span className={`status-badge ${
+                                  isRevisionProposed ? 'status-warning' :
+                                  isPending ? 'status-pending' :
+                                  isApproved ? 'status-approved' :
+                                  isCancelled ? 'status-cancelled' :
+                                  isRejected ? 'status-rejected' : 'status-info'
+                                }`}>
+                                  {isCancelled ? 'CANCELLED' : bStatus || 'PENDING'}
+                                </span>
+                                {!isCancelled && !isRejected && (
+                                  <div className="text-muted text-xs" style={{ marginTop: '3px', lineHeight: 1.25 }}>
+                                    {normDispatch || (isApproved ? 'Booking Confirmed' : 'Booking Request Submitted')}
+                                  </div>
+                                )}
+                                {Boolean(s.uses_pdf_verification) && !isCancelled && !isRejected && docStatusNorm === 'DOCUMENTS_APPROVED' && (
+                                  <div className="text-xs" style={{ color: '#15803D', fontWeight: 600, marginTop: '2px' }}>
+                                    Docs Verified
+                                  </div>
+                                )}
+                                {Boolean(s.uses_pdf_verification) && isDelivered && Number(s.delivery_rating || 0) > 0 && (
+                                  <div className="admin-rated-chip" title={s.delivery_review || 'Customer delivery feedback'}>
+                                    ★ {s.delivery_rating}/5 Customer Rated
+                                  </div>
+                                )}
+                              </div>
                             </td>
                             <td className="col-actions">
                               <div className="btn-group-row">
@@ -1803,7 +1849,7 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
                                       disabled={processingBookingId === s.booking_id}
                                       title="Approve booking"
                                     >
-                                      {processingBookingId === s.booking_id ? '...' : 'Approve'}
+                                      {processingBookingId === s.booking_id && processingActionType === 'approve' ? 'Approving...' : 'Approve'}
                                     </button>
                                     <button
                                       type="button"
@@ -1812,7 +1858,7 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
                                       disabled={processingBookingId === s.booking_id}
                                       title="Reject booking"
                                     >
-                                      {processingBookingId === s.booking_id ? '...' : 'Reject'}
+                                      {processingBookingId === s.booking_id && processingActionType === 'reject' ? 'Rejecting...' : 'Reject'}
                                     </button>
                                   </>
                                 )}
@@ -1833,7 +1879,7 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
                                       disabled={processingBookingId === s.booking_id}
                                       title="Cancel approved shipment"
                                     >
-                                      Cancel
+                                      {processingBookingId === s.booking_id && processingActionType === 'cancel' ? 'Cancelling...' : 'Cancel'}
                                     </button>
                                   </>
                                 )}
@@ -1863,11 +1909,24 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
                                     View Details
                                   </button>
                                 )}
+                                {needsDocReview && (
+                                  <button
+                                    type="button"
+                                    className="btn-outline btn-xs"
+                                    onClick={() => {
+                                      setVerificationBookingId(s.booking_id);
+                                      setActiveTab('verifications');
+                                    }}
+                                    title="Verify uploaded shipment documents"
+                                  >
+                                    Verify Docs
+                                  </button>
+                                )}
                                 <button
                                   type="button"
-                                  className="btn-secondary btn-xs"
+                                  className="btn-outline btn-xs"
                                   onClick={() => setBreakdownBookingId(s.booking_id)}
-                                  title="View pricing, profit economics, weather & customs breakdown"
+                                  title="View pricing, profit economics & weather breakdown"
                                 >
                                   Breakdown
                                 </button>
@@ -1894,7 +1953,7 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
                 <div>
                   <h2>Data Management</h2>
                   <p className="section-desc">
-                    Comprehensive dataset governance for shipping corridors (routes.csv), pricing margins (pricing.csv), marine weather (weather.csv), and customs compliance (customs.csv).
+                    Comprehensive dataset governance for shipping corridors (routes.csv), pricing margins (pricing.csv), and marine weather (weather.csv).
                   </p>
                 </div>
               </div>
@@ -1928,15 +1987,6 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
                 <CloudRain size={16} />
                 <span>Weather Dataset (weather.csv)</span>
                 <span className="dataset-count-badge">{weatherTotal || 0}</span>
-              </button>
-              <button
-                type="button"
-                className={`dataset-tab-btn ${routePricingSubTab === 'customs' ? 'active' : ''}`}
-                onClick={() => setRoutePricingSubTab('customs')}
-              >
-                <ShieldCheck size={16} />
-                <span>Customs Dataset (customs.csv)</span>
-                <span className="dataset-count-badge">{customsTotal || 0}</span>
               </button>
             </div>
 
@@ -2246,11 +2296,6 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
             {routePricingSubTab === 'weather' && (
               <AdminWeatherDatasetTab onCountChange={setWeatherTotal} />
             )}
-
-            {/* SUB-TAB 4: CUSTOMS CSV MANAGEMENT */}
-            {routePricingSubTab === 'customs' && (
-              <AdminCustomsDatasetTab onCountChange={setCustomsTotal} />
-            )}
           </div>
         )}
 
@@ -2538,8 +2583,8 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
                                   <strong>{q.containers} TEU</strong> • {q.cargo_type}
                                 </td>
                                 <td className="text-xs">
-                                  <div>HS {q.hs_code || '—'} • {q.incoterm || 'CIF'}</div>
-                                  <div className="text-muted">Weather: {q.weather_risk || 'LOW'} • Customs: {q.customs_status || 'VALID'}</div>
+                                  <div>{q.hs_code ? `HS ${q.hs_code} • ` : ''}{q.incoterm || 'CIF'}</div>
+                                  <div className="text-muted">Weather: {q.weather_risk || 'LOW'}</div>
                                 </td>
                                 <td>
                                   <strong>${Number(q.total_quotation_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
@@ -2624,6 +2669,11 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
                                     <span className={`status-badge ${dispatchBadgeCls}`}>
                                       {b.cancellation_label || normDispatch || (isApproved ? 'Booking Confirmed' : 'Booking Request Submitted')}
                                     </span>
+                                    {Boolean(b.uses_pdf_verification) && isDelivered && Number(b.delivery_rating || 0) > 0 && (
+                                      <span className="admin-rated-chip" title={b.delivery_review || 'Customer delivery feedback'}>
+                                        ★ {b.delivery_rating}/5 Customer Rated
+                                      </span>
+                                    )}
                                   </div>
                                   <div style={{ marginTop: '4px', fontSize: '14px', fontWeight: 700, color: '#1E293B' }}>
                                     {b.origin} → {b.destination}{' '}
@@ -2780,6 +2830,21 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
             </div>
           );
         })()}
+
+        {/* =========================================================================
+            SECTION 3.2B: BOOKING & DOCUMENT VERIFICATION WORKSPACE
+        ========================================================================= */}
+        {activeTab === 'verifications' && (
+          <AdminDocumentVerificationTab
+            initialBookingId={verificationBookingId}
+            refreshKey={verificationRefreshKey}
+            onRejectBookingRequest={(bookingItem) => handleReject(bookingItem)}
+            onBookingDecisionComplete={() => {
+              loadDashboardData();
+              loadShipments();
+            }}
+          />
+        )}
 
         {/* =========================================================================
             SECTION 3.5: CUSTOMER SUPPORT INQUIRIES

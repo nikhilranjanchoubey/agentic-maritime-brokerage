@@ -37,10 +37,8 @@ import {
 import Navbar from './Navbar';
 import ShipmentTrackingModal from './ShipmentTrackingModal';
 import CancelShipmentModal from './CancelShipmentModal';
-import ShipmentBookingModal, {
-  DEFAULT_CUSTOMS_DOCS,
-  evaluateCustomsScreening,
-} from './ShipmentBookingModal';
+import ShipmentBookingModal from './ShipmentBookingModal';
+import ShipmentDocumentsModal from './ShipmentDocumentsModal';
 import { downloadQuotationPdf } from '../utils/quotationPdf';
 
 const CARGO_TYPES = [
@@ -51,15 +49,6 @@ const CARGO_TYPES = [
   'Bulk Liquid (Tank)',
   'Flat Rack / Oversized',
 ];
-
-const CARGO_HS_SUGGESTIONS = {
-  'Dry Container (General)': '8479.89',
-  'Refrigerated (Reefer)': '3004.90',
-  'Electronics': '8542.31',
-  'Hazardous Cargo': '2844.10',
-  'Bulk Liquid (Tank)': '2902.30',
-  'Flat Rack / Oversized': '8429.52',
-};
 
 // Helper to get today's local date string formatted as YYYY-MM-DD
 const getTodayDateString = () => {
@@ -88,10 +77,10 @@ export default function ShipperDashboard({
   const [selectedDestination, setSelectedDestination] = useState('');
   const [cargoType, setCargoType] = useState('Dry Container (General)');
   const [containers, setContainers] = useState(1);
-  const [hsCode, setHsCode] = useState('8479.89');
-  const [invoiceNumber, setInvoiceNumber] = useState('INV-2026-1042');
+  const [hsCode, setHsCode] = useState('');
+  const [invoiceNumber, setInvoiceNumber] = useState('');
   const [incoterm, setIncoterm] = useState('CIF');
-  const [customsDocs, setCustomsDocs] = useState(DEFAULT_CUSTOMS_DOCS);
+  const [docsModalBookingId, setDocsModalBookingId] = useState(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisError, setAnalysisError] = useState('');
   const [analysisResult, setAnalysisResult] = useState(null);
@@ -373,10 +362,9 @@ export default function ShipperDashboard({
     setSelectedOrigin(origins[0] || '');
     setCargoType('Dry Container (General)');
     setContainers(1);
-    setHsCode('8479.89');
-    setInvoiceNumber('INV-2026-1042');
+    setHsCode('');
+    setInvoiceNumber('');
     setIncoterm('CIF');
-    setCustomsDocs(DEFAULT_CUSTOMS_DOCS);
     setAnalysisResult(null);
     setSelectedRouteForBooking(null);
     setAnalysisError('');
@@ -407,12 +395,6 @@ export default function ShipperDashboard({
       return;
     }
 
-    const customsEval = evaluateCustomsScreening(customsDocs, hsCode, cargoType);
-    if (!customsEval.hsValid) {
-      setAnalysisError('Mandatory HS Code must contain 4 to 10 digits (e.g. 8542.31) before corridor analysis.');
-      return;
-    }
-
     setAnalyzing(true);
     try {
       const res = await analyzeRoute({
@@ -423,14 +405,6 @@ export default function ShipperDashboard({
         hs_code: hsCode.trim(),
         invoice_number: invoiceNumber.trim(),
         incoterm,
-        commercial_invoice_status: customsEval.normalized.commercial_invoice,
-        packing_list_status: customsEval.normalized.packing_list,
-        certificate_of_origin_status: customsEval.normalized.certificate_of_origin,
-        bill_of_lading_status: customsEval.normalized.bill_of_lading,
-        commercial_invoice_available: customsEval.normalized.commercial_invoice === 'Available',
-        packing_list_available: customsEval.normalized.packing_list === 'Available',
-        certificate_of_origin_available: customsEval.normalized.certificate_of_origin === 'Available',
-        bill_of_lading_available: customsEval.normalized.bill_of_lading === 'Available',
       });
 
       if (res.status === 'error') {
@@ -649,13 +623,7 @@ export default function ShipperDashboard({
                   id="quote-cargo-type"
                   className="input-field"
                   value={cargoType}
-                  onChange={(e) => {
-                    const nextType = e.target.value;
-                    setCargoType(nextType);
-                    if (CARGO_HS_SUGGESTIONS[nextType]) {
-                      setHsCode(CARGO_HS_SUGGESTIONS[nextType]);
-                    }
-                  }}
+                  onChange={(e) => setCargoType(e.target.value)}
                 >
                   {CARGO_TYPES.map((ct) => (
                     <option key={ct} value={ct}>
@@ -797,7 +765,7 @@ export default function ShipperDashboard({
                     <span className="surcharge-val">
                       +${additionalCharges.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
-                    <span className="surcharge-desc">Bunker fuel adjustment, port handling &amp; carrier fees per TEU.</span>
+                    <span className="surcharge-desc">Applicable port, transit &amp; service fees per TEU.</span>
                   </div>
                 </div>
 
@@ -1016,7 +984,7 @@ export default function ShipperDashboard({
                                         </span>
                                       </div>
                                       <div className="table-breakdown-item">
-                                        <span className="tb-label">Additional Charges (Fuel, Port &amp; Carrier Fees)</span>
+                                        <span className="tb-label">Additional Charges (Port &amp; Service Fees)</span>
                                         <span className="tb-value">
                                           +${altAdditional.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                         </span>
@@ -1090,7 +1058,7 @@ export default function ShipperDashboard({
                   </div>
                   <h3 className="why-card-title">Transparent Container Rates</h3>
                   <p className="why-card-desc">
-                    Know your base ocean freight, fuel adjustment, and terminal surcharges upfront before requesting a booking.
+                    Know your base ocean freight and additional charges upfront before requesting a booking.
                   </p>
                 </div>
 
@@ -1271,7 +1239,7 @@ export default function ShipperDashboard({
                   initials: 'AV',
                   name: 'Ananya Verma',
                   role: 'Logistics Coordinator, Crestline Textiles',
-                  date: 'Oct 2026',
+                  date: 'Nov 2026',
                   rating: 4,
                   quote:
                     'Downloading PDF receipts and tracking shipment milestones kept our buyers updated easily. Had to follow up once for customs clarification, overall a very smooth service.',
@@ -1582,6 +1550,27 @@ export default function ShipperDashboard({
                   </div>
                 )}
 
+                {(() => {
+                  const docAttentionBookings = classified.filter(
+                    (b) => Boolean(b.uses_pdf_verification) && !b.isCancelled && !b.isRejected && (
+                      (b.document_summary?.rejected_count || 0) > 0 ||
+                      b.document_summary?.document_verification_status === 'ACTION_REQUIRED'
+                    )
+                  );
+                  if (docAttentionBookings.length === 0) return null;
+                  return (
+                    <div className="alert-banner alert-warning" style={{ marginBottom: '14px' }}>
+                      <strong>Document Action Required:</strong>{' '}
+                      {docAttentionBookings.map((item, idx) => (
+                        <span key={item.booking_id}>
+                          {idx > 0 ? ' • ' : ''}
+                          <strong className="font-mono">{item.booking_id}</strong>: {item.document_summary?.action_message}
+                        </span>
+                      ))}
+                    </div>
+                  );
+                })()}
+
                 <div className="dashboard-filter-pills">
                   {[
                     { key: 'all', label: `All (${counts.all})` },
@@ -1622,7 +1611,34 @@ export default function ShipperDashboard({
                         </tr>
                       </thead>
                       <tbody>
-                        {filteredBookings.map((b) => (
+                        {filteredBookings.map((b) => {
+                          const hasPdfWorkflow = Boolean(b.uses_pdf_verification);
+                          const docSum = (hasPdfWorkflow && b.document_summary) || {};
+                          const docVerStatus = docSum.document_verification_status || b.document_verification_status || 'PENDING_UPLOAD';
+                          const hasDocAlert = hasPdfWorkflow && ((docSum.rejected_count || 0) > 0 || (docVerStatus === 'ACTION_REQUIRED' && !b.isCancelled && !b.isRejected));
+                          const docsBadgeTone =
+                            docVerStatus === 'DOCUMENTS_APPROVED'
+                              ? 'approved'
+                              : hasDocAlert
+                              ? 'rejected'
+                              : docVerStatus === 'DOCUMENTS_UNDER_REVIEW'
+                              ? 'review'
+                              : 'neutral';
+                          const docShortLabel =
+                            docVerStatus === 'CANCELLED'
+                              ? 'Cancelled'
+                              : docVerStatus === 'BOOKING_REJECTED'
+                              ? 'Booking Rejected'
+                              : docVerStatus === 'DOCUMENTS_APPROVED'
+                              ? 'Docs Approved'
+                              : docVerStatus === 'ACTION_REQUIRED'
+                              ? (docSum.rejected_count > 0 ? `${docSum.rejected_count} Doc Rejected` : 'Docs Action Required')
+                              : docVerStatus === 'DOCUMENTS_UNDER_REVIEW'
+                              ? `Docs Under Review (${docSum.uploaded_count || 0}/4)`
+                              : b.isDelivered || b.isCancelled || b.isRejected
+                              ? `${docSum.uploaded_count || 0} PDFs Attached`
+                              : 'Docs Pending Upload';
+                          return (
                           <tr key={b.booking_id}>
                             <td>
                               <span className="font-mono font-bold text-navy">{b.booking_id}</span>
@@ -1644,22 +1660,42 @@ export default function ShipperDashboard({
                                 ${Number(b.freight_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                               </div>
                             </td>
-                            <td style={{ minWidth: '175px' }}>
-                              <div className="consignment-progress-label">
-                                <span>{b.doneM} of {b.totalM} Milestones</span>
-                                <span>{b.pct}%</span>
-                              </div>
-                              <div className="consignment-progress-track">
-                                <div
-                                  className={`consignment-progress-fill ${b.isDelivered ? 'is-complete' : ''}`}
-                                  style={{ width: `${b.pct}%` }}
-                                />
-                              </div>
-                              <div className="text-muted text-xs" style={{ marginTop: '4px' }}>
-                                {b.isCancelled
-                                  ? (b.cancellation_label || (b.cancelled_by_role === 'admin' ? 'Booking Cancelled by Admin' : 'Booking Cancelled by You'))
-                                  : b.dStatus}
-                              </div>
+                            <td style={{ minWidth: '185px' }}>
+                              {(b.isCancelled || b.isRejected) ? (
+                                <div className="milestone-closed-state">
+                                  <div style={{ fontWeight: 600, fontSize: '12.5px', color: '#B91C1C' }}>
+                                    {b.isCancelled
+                                      ? (b.cancellation_label || (b.cancelled_by_role === 'admin' ? 'Booking Cancelled by Admin' : 'Booking Cancelled by You'))
+                                      : 'Booking Rejected'}
+                                  </div>
+                                  <div className="text-muted text-xs" style={{ marginTop: '2px' }}>
+                                    Shipment closed — no further milestones
+                                  </div>
+                                </div>
+                              ) : (
+                                <>
+                                  <div className="consignment-progress-label">
+                                    <span>{b.doneM} of {b.totalM} Milestones</span>
+                                    <span>{b.pct}%</span>
+                                  </div>
+                                  <div className="consignment-progress-track">
+                                    <div
+                                      className={`consignment-progress-fill ${b.isDelivered ? 'is-complete' : ''}`}
+                                      style={{ width: `${b.pct}%` }}
+                                    />
+                                  </div>
+                                  <div className="text-muted text-xs" style={{ marginTop: '4px' }}>
+                                    {b.dStatus}
+                                  </div>
+                                  {hasPdfWorkflow && (
+                                    <div style={{ marginTop: '5px' }}>
+                                      <span className={`doc-ver-badge tone-${docsBadgeTone}`} style={{ fontSize: '10.5px', padding: '2px 7px' }}>
+                                        {docShortLabel}
+                                      </span>
+                                    </div>
+                                  )}
+                                </>
+                              )}
                             </td>
                             <td>
                               <span
@@ -1707,6 +1743,20 @@ export default function ShipperDashboard({
                                     Review Offer
                                   </button>
                                 )}
+                                {hasPdfWorkflow && (!(b.isCancelled || b.isRejected) || (docSum.uploaded_count || 0) > 0) && (
+                                  <button
+                                    type="button"
+                                    className={hasDocAlert ? 'btn-danger btn-xs' : 'btn-outline btn-xs'}
+                                    onClick={() => setDocsModalBookingId(b.booking_id)}
+                                    title="Upload or view shipment PDF documents"
+                                  >
+                                    {hasDocAlert
+                                      ? 'Fix Documents'
+                                      : (b.isCancelled || b.isRejected)
+                                      ? `View Docs (${docSum.uploaded_count})`
+                                      : `Documents (${docSum.uploaded_count || 0}/4)`}
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   className="btn-primary btn-xs"
@@ -1717,6 +1767,19 @@ export default function ShipperDashboard({
                                 >
                                   Track Shipment
                                 </button>
+                                {hasPdfWorkflow && b.isDelivered && (
+                                  <button
+                                    type="button"
+                                    className={`btn-rating-pill btn-xs ${Number(b.delivery_rating || 0) > 0 ? 'is-rated' : ''}`}
+                                    onClick={() => {
+                                      setTrackingBookingId(b.booking_id);
+                                      setTrackingModalOpen(true);
+                                    }}
+                                    title={Number(b.delivery_rating || 0) > 0 ? `Rated ${b.delivery_rating}/5` : 'Rate completed delivery'}
+                                  >
+                                    {Number(b.delivery_rating || 0) > 0 ? `★ ${b.delivery_rating}/5` : '★ Rate Delivery'}
+                                  </button>
+                                )}
                                 {b.canCancel && (
                                   <button
                                     type="button"
@@ -1729,7 +1792,8 @@ export default function ShipperDashboard({
                               </div>
                             </td>
                           </tr>
-                        ))}
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -1886,17 +1950,31 @@ export default function ShipperDashboard({
                                   View Inquiry in Contact Us
                                 </button>
                               ) : (
-                                <button
-                                  type="button"
-                                  className="btn-outline btn-xs"
-                                  onClick={() => {
-                                    if (!n.is_read) handleMarkNotificationsRead([n.event_key]);
-                                    setTrackingBookingId(n.booking_id);
-                                    setTrackingModalOpen(true);
-                                  }}
-                                >
-                                  Track {n.booking_id}
-                                </button>
+                                <>
+                                  <button
+                                    type="button"
+                                    className="btn-outline btn-xs"
+                                    onClick={() => {
+                                      if (!n.is_read) handleMarkNotificationsRead([n.event_key]);
+                                      setTrackingBookingId(n.booking_id);
+                                      setTrackingModalOpen(true);
+                                    }}
+                                  >
+                                    Track {n.booking_id}
+                                  </button>
+                                  {n.booking_id && String(n.title || '').toLowerCase().match(/document|hs code/) && (
+                                    <button
+                                      type="button"
+                                      className="btn-primary btn-xs"
+                                      onClick={() => {
+                                        if (!n.is_read) handleMarkNotificationsRead([n.event_key]);
+                                        setDocsModalBookingId(n.booking_id);
+                                      }}
+                                    >
+                                      Manage / Upload Docs
+                                    </button>
+                                  )}
+                                </>
                               )}
                               {!n.is_read && (
                                 <button
@@ -1924,27 +2002,34 @@ export default function ShipperDashboard({
       <ShipmentBookingModal
         isOpen={showBookingModal && Boolean(selectedRouteForBooking || analysisResult?.recommended_route)}
         routeData={selectedRouteForBooking || analysisResult?.recommended_route}
-        initialCustoms={{ hsCode, invoiceNumber, incoterm, customsDocs }}
+        initialCustoms={{ hsCode, invoiceNumber, incoterm }}
         draftData={bookingDraft}
         onDraftChange={setBookingDraft}
         onCustomsSync={(synced) => {
           if (synced.hsCode !== undefined) setHsCode(synced.hsCode);
           if (synced.invoiceNumber !== undefined) setInvoiceNumber(synced.invoiceNumber);
           if (synced.incoterm !== undefined) setIncoterm(synced.incoterm);
-          if (synced.customsDocs !== undefined) setCustomsDocs(synced.customsDocs);
         }}
         onOpenAuth={onOpenAuth}
         onClose={() => {
           setShowBookingModal(false);
         }}
-        onBookingSuccess={(newBooking, mode) => {
+        onBookingSuccess={(newBooking, mode, uploadMeta = {}) => {
           loadBookings();
           loadQuotations();
           loadNotifications();
           if (mode === 'submitted' && newBooking) {
-            setBookingSuccess(
-              `Booking request ${newBooking.booking_id} submitted for review (Status: Submitted / Under Review).`
-            );
+            const upCnt = Number(uploadMeta?.uploadedCount || 0);
+            const failList = uploadMeta?.uploadFailures || [];
+            let msg = `Booking request ${newBooking.booking_id} submitted for review (Status: Submitted / Under Review).`;
+            if (upCnt > 0) {
+              msg += ` ${upCnt} PDF document${upCnt > 1 ? 's' : ''} uploaded for verification.`;
+            }
+            if (failList.length > 0) {
+              msg += ` Document upload failed (${failList.join('; ')}). Please re-upload below.`;
+              setDocsModalBookingId(newBooking.booking_id);
+            }
+            setBookingSuccess(msg);
             setBookingFilter('all');
             setActiveTab('tracking');
             setShowBookingModal(false);
@@ -1959,6 +2044,17 @@ export default function ShipperDashboard({
         }}
       />
 
+      {/* Post-Booking Document Upload, Replacement & Progress Modal */}
+      <ShipmentDocumentsModal
+        isOpen={Boolean(docsModalBookingId)}
+        bookingId={docsModalBookingId}
+        onClose={() => setDocsModalBookingId(null)}
+        onUpdated={() => {
+          loadBookings();
+          loadNotifications();
+        }}
+      />
+
       {/* Shipment Tracking Timeline Modal */}
       <ShipmentTrackingModal
         isOpen={trackingModalOpen}
@@ -1967,6 +2063,7 @@ export default function ShipperDashboard({
           setTrackingModalOpen(false);
           setTrackingBookingId(null);
         }}
+        onReviewSubmitted={() => loadBookings()}
       />
 
       {/* Mandatory Reason Cancellation Modal */}

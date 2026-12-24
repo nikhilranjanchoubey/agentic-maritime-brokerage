@@ -60,6 +60,9 @@ function AdminShipmentReviewModalContent({ bookingId, onClose, onSaved }) {
 
   const activeRouteOpt =
     routeOptions.find((o) => o.route_id === selectedRouteId) || routeOptions[0] || null;
+  const activePricing = activeRouteOpt?.pricing || null;
+  const activeMargin = activeRouteOpt?.margin || null;
+  const activeQuote = activeRouteOpt?.quotation || null;
 
   const operatingCost = Number(activeRouteOpt?.total_operating_cost_usd || 0);
   const parsedPrice = parseFloat(finalPrice);
@@ -169,15 +172,16 @@ function AdminShipmentReviewModalContent({ bookingId, onClose, onSaved }) {
                     <strong>{booking.shipper_name || 'Shipper'}</strong>
                   </div>
                   <div>
-                    <span className="abs-label">Customs Declaration</span>
-                    <strong>
-                      HS <span className="font-mono">{booking.hs_code || '8479.89'}</span>
-                      {booking.invoice_number ? ` • ${booking.invoice_number}` : ''}
-                    </strong>
+                    <span className="abs-label">Cargo &amp; Volume</span>
+                    <strong>{booking.cargo_type} ({containers} TEU)</strong>
                   </div>
                   <div>
-                    <span className="abs-label">Customs / Incoterm</span>
-                    <strong>{booking.customs_status || 'VALID'} • {booking.incoterm || 'CIF'}</strong>
+                    <span className="abs-label">Trade Terms &amp; Ref</span>
+                    <strong>
+                      {booking.incoterm || 'CIF'}
+                      {booking.hs_code ? ` • HS ${booking.hs_code}` : ''}
+                      {booking.invoice_number ? ` • ${booking.invoice_number}` : ''}
+                    </strong>
                   </div>
                   <div>
                     <span className="abs-label">Current Weather Risk</span>
@@ -208,7 +212,6 @@ function AdminShipmentReviewModalContent({ bookingId, onClose, onSaved }) {
                   {routeOptions.map((opt) => {
                     const isSelected = selectedRouteId === opt.route_id;
                     const wTone = opt.weather_risk === 'HIGH' ? 'danger' : opt.weather_risk === 'MEDIUM' ? 'warning' : 'success';
-                    const cTone = opt.customs_status === 'RESTRICTED' ? 'danger' : opt.customs_status === 'WARNING' ? 'warning' : 'success';
                     return (
                       <button
                         key={opt.route_id}
@@ -229,7 +232,6 @@ function AdminShipmentReviewModalContent({ bookingId, onClose, onSaved }) {
                         </div>
                         <div className="aro-risks">
                           <span className={`intel-badge intel-badge-${wTone}`}>Weather: {opt.weather_risk}</span>
-                          <span className={`intel-badge intel-badge-${cTone}`}>Customs: {opt.customs_status}</span>
                         </div>
                         <div className="aro-pricing-row">
                           <span>Op. Cost: <strong>${fmtUsd(opt.total_operating_cost_usd)}</strong></span>
@@ -240,6 +242,51 @@ function AdminShipmentReviewModalContent({ bookingId, onClose, onSaved }) {
                   })}
                 </div>
               </div>
+
+              {/* Selected Route Itemized Commercial Price Breakdown */}
+              {activePricing && (
+                <div className="quotation-breakdown-card" style={{ marginTop: 0 }}>
+                  <div className="quotation-breakdown-header">
+                    <div className="quotation-breakdown-title">
+                      <span>Route Price Breakdown ({activeRouteOpt?.route_id})</span>
+                    </div>
+                    <div className="quotation-per-teu">
+                      Quote / TEU: <strong>${fmtUsd(activeQuote?.price_per_container_usd)}</strong>
+                      {' • '}Op. Cost / TEU: <strong>${fmtUsd(activePricing.operating_cost_usd)}</strong>
+                      {' • '}Demand: <strong>{activePricing.demand_factor}x</strong>
+                    </div>
+                  </div>
+                  <div className="surcharge-breakdown-grid admin-pricing-grid-5">
+                    <div className="surcharge-item">
+                      <span className="surcharge-name">Base Ocean Freight</span>
+                      <span className="surcharge-val">${fmtUsd(activePricing.base_freight_usd)}</span>
+                      <span className="surcharge-desc">Standard shipping cost per TEU.</span>
+                    </div>
+                    <div className="surcharge-item">
+                      <span className="surcharge-name">Fuel Surcharge</span>
+                      <span className="surcharge-val">${fmtUsd(activePricing.fuel_surcharge_usd)}</span>
+                      <span className="surcharge-desc">Marine fuel expense component.</span>
+                    </div>
+                    <div className="surcharge-item">
+                      <span className="surcharge-name">Port Handling</span>
+                      <span className="surcharge-val">${fmtUsd(activePricing.port_charge_usd)}</span>
+                      <span className="surcharge-desc">Terminal &amp; port operations fees.</span>
+                    </div>
+                    <div className="surcharge-item">
+                      <span className="surcharge-name">Route Risk</span>
+                      <span className="surcharge-val">${fmtUsd(activePricing.risk_surcharge_usd)}</span>
+                      <span className="surcharge-desc">Corridor risk adjustment.</span>
+                    </div>
+                    <div className="surcharge-item surcharge-item-accent">
+                      <span className="surcharge-name">Service Charge</span>
+                      <span className="surcharge-val">+${fmtUsd(activePricing.commercial_service_charge_usd)}</span>
+                      <span className="surcharge-desc">
+                        Demand &amp; target margin ({Number(activeMargin?.target_margin_percent ?? activeRouteOpt?.default_margin_percent ?? 15).toFixed(1)}%).
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Step 2: Modify Final Selling Price & Profit */}
               <div className="admin-price-editor-box">

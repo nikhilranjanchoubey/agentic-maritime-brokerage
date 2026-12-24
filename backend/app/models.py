@@ -12,6 +12,8 @@ class RouteRequest(BaseModel):
     destination: str
     cargo_type: str = "Standard Dry"
     containers: int = Field(default=1, ge=1)
+    cargo_desc: Optional[str] = ""
+    cargo_weight_kg: Optional[float] = None
     hs_code: Optional[str] = ""
     invoice_number: Optional[str] = ""
     incoterm: Optional[str] = "CIF"
@@ -154,10 +156,39 @@ class ShipmentBookingRequest(BaseModel):
     intermediate_port: Optional[str] = ""
     hs_code: Optional[str] = ""
     invoice_number: Optional[str] = ""
-    incoterm: Optional[str] = "CIF"
+    incoterm: str = "CIF"
     customs_docs_json: Optional[str] = "{}"
-    customs_status: Optional[str] = "VALID"
+    customs_status: Optional[str] = "NEEDS REVIEW"
     weather_risk: Optional[str] = "LOW"
+
+
+class DocumentReviewRequest(BaseModel):
+    decision: str  # APPROVE | REJECT | REQUEST_CORRECTION | NOT_REQUIRED
+    comment: Optional[str] = ""
+
+
+class BookingHsCodeUpdateRequest(BaseModel):
+    hs_code: Optional[str] = ""
+    reason: Optional[str] = ""
+
+
+class ShipmentCustomsAssessRequest(BaseModel):
+    route_id: Optional[str] = ""
+    origin: Optional[str] = ""
+    destination: Optional[str] = ""
+    cargo_type: Optional[str] = "Dry Container (General)"
+    cargo_desc: Optional[str] = ""
+    cargo_weight_kg: Optional[float] = None
+    containers: int = Field(default=1, ge=1)
+    hs_code: Optional[str] = ""
+    incoterm: Optional[str] = "CIF"
+    invoice_number: Optional[str] = ""
+    commercial_invoice_status: Optional[str] = "Available"
+    packing_list_status: Optional[str] = "Available"
+    certificate_of_origin_status: Optional[str] = "Available"
+    bill_of_lading_status: Optional[str] = "Pending"
+    shipment_reference: Optional[str] = ""
+    require_booking_fields: bool = True
 
 
 class AdminShipmentReviseRequest(BaseModel):
@@ -228,3 +259,8 @@ class CustomsRecordUpdate(BaseModel):
     customs_status: Optional[str] = None
     restricted_goods: Optional[str] = None
     data_note: Optional[str] = None
+
+
+class DeliveryReviewRequest(BaseModel):
+    rating: int = Field(..., ge=1, le=5)
+    review: Optional[str] = Field("", max_length=600)

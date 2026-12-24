@@ -13,10 +13,10 @@ import {
 function formatUsd(val, compact = false) {
   const num = Number(val || 0);
   if (compact && Math.abs(num) >= 1000) {
-    return `$${(num / 1000).toFixed(num >= 10000 ? 1 : 1)}k`;
+    return `$${(num / 1000).toFixed(1)}k`;
   }
   return `$${num.toLocaleString(undefined, {
-    minimumFractionDigits: 0,
+    minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
 }
@@ -772,12 +772,7 @@ export default function AdminAnalyticsSection({
 
       {/* Period Financial Strip */}
       <div className="analytics-kpi-strip">
-        <button
-          type="button"
-          className="analytics-mini-kpi kpi-blue is-clickable"
-          onClick={() => onDrillDown && onDrillDown('shipments', { bookingStatus: 'Approved' })}
-          title="Open approved bookings (latest first)"
-        >
+        <div className="analytics-mini-kpi kpi-blue">
           <div className="mini-kpi-icon">
             <Ship size={18} />
           </div>
@@ -790,14 +785,9 @@ export default function AdminAnalyticsSection({
               {summary.period_approved_count || 0} approved • {summary.period_teu_count || 0} TEU
             </div>
           </div>
-        </button>
+        </div>
 
-        <button
-          type="button"
-          className="analytics-mini-kpi kpi-emerald is-clickable"
-          onClick={() => onDrillDown && onDrillDown('shipments', { bookingStatus: 'Approved' })}
-          title="Open approved bookings (latest first)"
-        >
+        <div className="analytics-mini-kpi kpi-emerald">
           <div className="mini-kpi-icon">
             <DollarSign size={18} />
           </div>
@@ -810,14 +800,9 @@ export default function AdminAnalyticsSection({
               Avg Margin: <strong>{summary.period_margin_percent ?? 0}%</strong>
             </div>
           </div>
-        </button>
+        </div>
 
-        <button
-          type="button"
-          className="analytics-mini-kpi kpi-navy is-clickable"
-          onClick={() => onDrillDown && onDrillDown('shipments', { bookingStatus: 'Approved' })}
-          title="Open all approved bookings (latest first)"
-        >
+        <div className="analytics-mini-kpi kpi-navy">
           <div className="mini-kpi-icon">
             <ArrowUpRight size={18} />
           </div>
@@ -830,14 +815,9 @@ export default function AdminAnalyticsSection({
               {summary.avg_margin_percent ?? 0}% margin on {formatUsd(summary.all_time_freight_usd)}
             </div>
           </div>
-        </button>
+        </div>
 
-        <button
-          type="button"
-          className="analytics-mini-kpi kpi-amber is-clickable"
-          onClick={() => onDrillDown && onDrillDown('shipments', { bookingStatus: 'Approved' })}
-          title="Open approved bookings (latest first)"
-        >
+        <div className="analytics-mini-kpi kpi-amber">
           <div className="mini-kpi-icon">
             <TrendingUp size={18} />
           </div>
@@ -850,7 +830,7 @@ export default function AdminAnalyticsSection({
               Cancelled value: {formatUsd(summary.cancelled_freight_usd)}
             </div>
           </div>
-        </button>
+        </div>
       </div>
 
       {loading && !analytics ? (

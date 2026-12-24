@@ -4,7 +4,7 @@ import math
 from datetime import datetime
 import pandas as pd
 from typing import Optional, List
-from fastapi import FastAPI, HTTPException, Depends, Request, status
+from fastapi import FastAPI, HTTPException, Depends, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -26,14 +26,25 @@ from app.models import (
     AdminUserCreateRequest,
     AdminUserUpdateRequest,
     ShipmentBookingRequest,
+    ShipmentCustomsAssessRequest,
     ShipmentStatusUpdateRequest,
     AdminShipmentReviseRequest,
-    CustomerRevisionResponseRequest
+    CustomerRevisionResponseRequest,
+    DocumentReviewRequest,
+    BookingHsCodeUpdateRequest,
+    DeliveryReviewRequest,
 )
 from app.agents.route_agent import RouteAgent
 from app.agents.weather_agent import WeatherAgent
 from app.agents.customs_agent import CustomsAgent
 from app.services.quotation_service import QuotationService
+from app.services.document_storage import (
+    MAX_PDF_UPLOAD_BYTES,
+    MAX_PDF_UPLOAD_MB,
+    validate_pdf_upload,
+    save_protected_pdf,
+    resolve_protected_pdf_path,
+)
 from app.data.ports import get_all_ports, get_port_by_name
 from app.auth import (
     hash_password,
@@ -97,6 +108,15 @@ from app.database import (
     get_user_contact_messages,
     delete_contact_message,
     get_admin_user_full_details,
+    VALID_DOCUMENT_TYPES,
+    get_configurable_document_requirements,
+    get_booking_documents,
+    save_uploaded_shipment_document,
+    get_document_by_id,
+    review_shipment_document,
+    admin_list_document_verifications,
+    save_delivery_review,
+    get_db_connection,
 )
 
 # Initialize database tables and seed default accounts
@@ -279,9 +299,38 @@ def get_route_weather(route_id: str):
         "weather_assessment": result
     }
     
-    # ==============================================================================
+# ==============================================================================
 # CUSTOMS INTELLIGENCE API
 # ==============================================================================
+
+@app.get("/api/customs/document-requirements")
+def get_shipment_document_requirements(
+    cargo_type: str = "",
+    origin: str = "",
+    destination: str = "",
+    incoterm: str = "CIF",
+    dispatch_status: str = "Pending Approval",
+):
+    """
+    Return configurable shipment document requirements based on cargo type, corridor,
+    Incoterm, and shipment stage. Note: Bill of Lading is treated as a later-stage document.
+    """
+    reqs = get_configurable_document_requirements(
+        cargo_type=cargo_type,
+        origin=origin,
+        destination=destination,
+        incoterm=incoterm,
+        dispatch_status=dispatch_status,
+    )
+    return {
+        "status": "success",
+        "max_file_size_mb": MAX_PDF_UPLOAD_MB,
+        "accepted_formats": ["application/pdf"],
+        "hs_code_required_at_booking": False,
+        "incoterm_required": True,
+        "requirements": reqs,
+    }
+
 
 @app.get("/api/customs/{route_id}")
 def get_route_customs(route_id: str):
@@ -302,6 +351,40 @@ def get_route_customs(route_id: str):
         "status": "success",
         "message": "Customs assessment completed successfully.",
         "customs_assessment": result
+    }
+
+
+@app.post("/api/customs/assess-shipment")
+def assess_shipment_customs(req: ShipmentCustomsAssessRequest):
+    """
+    Evaluate preliminary shipment-specific customs readiness using actual
+    submitted cargo, HS code, Incoterm, invoice reference, weight, and documents.
+    """
+    doc_flags = {
+        "commercial_invoice": req.commercial_invoice_status,
+        "packing_list": req.packing_list_status,
+        "certificate_of_origin": req.certificate_of_origin_status,
+        "bill_of_lading": req.bill_of_lading_status,
+    }
+    assessment = customs_agent.assess_shipment(
+        route_id=req.route_id or "",
+        origin=req.origin or "",
+        destination=req.destination or "",
+        cargo_type=req.cargo_type or "",
+        cargo_desc=req.cargo_desc or "",
+        cargo_weight_kg=req.cargo_weight_kg,
+        containers=req.containers or 1,
+        hs_code=req.hs_code or "",
+        incoterm=req.incoterm or "CIF",
+        invoice_number=req.invoice_number or "",
+        doc_flags=doc_flags,
+        shipment_reference=req.shipment_reference or "",
+        require_booking_fields=req.require_booking_fields,
+    )
+    return {
+        "status": "success",
+        "message": "Preliminary shipment customs assessment completed.",
+        "customs_assessment": assessment,
     }
 
 
@@ -495,13 +578,19 @@ def analyze_route(request_body: RouteRequest, request: Request):
                     "region": w_rec.get("region"),
                     "storm_probability": w_rec.get("storm_probability"),
                 }
-            c_rec = customs_agent.verify_quotation_customs(
+            c_rec = customs_agent.assess_shipment(
                 route_id=rec_rid,
+                origin=request_body.origin,
+                destination=request_body.destination,
                 cargo_type=request_body.cargo_type,
+                cargo_desc=request_body.cargo_desc or "",
+                cargo_weight_kg=request_body.cargo_weight_kg,
+                containers=request_body.containers,
                 hs_code=request_body.hs_code or "",
                 invoice_number=request_body.invoice_number or "",
                 incoterm=request_body.incoterm or "CIF",
                 doc_flags=doc_flags,
+                require_booking_fields=False,
             )
             result["customs_verification"] = c_rec
             rec["customs_status"] = c_rec.get("customs_status", "VALID")
@@ -517,13 +606,19 @@ def analyze_route(request_body: RouteRequest, request: Request):
                         "region": w_alt.get("region"),
                         "storm_probability": w_alt.get("storm_probability"),
                     }
-                c_alt = customs_agent.verify_quotation_customs(
+                c_alt = customs_agent.assess_shipment(
                     route_id=a_rid,
+                    origin=request_body.origin,
+                    destination=request_body.destination,
                     cargo_type=request_body.cargo_type,
+                    cargo_desc=request_body.cargo_desc or "",
+                    cargo_weight_kg=request_body.cargo_weight_kg,
+                    containers=request_body.containers,
                     hs_code=request_body.hs_code or "",
                     invoice_number=request_body.invoice_number or "",
                     incoterm=request_body.incoterm or "CIF",
                     doc_flags=doc_flags,
+                    require_booking_fields=False,
                 )
                 alt["customs_status"] = c_alt.get("customs_status", "VALID")
 
@@ -1135,23 +1230,47 @@ def book_shipment(req: ShipmentBookingRequest, user: dict = Depends(get_current_
     if w_res.get("status") == "success":
         payload["weather_risk"] = w_res.get("risk_level", "MEDIUM")
 
-    # Assess shipper customs verification via CustomsAgent
+    # Validate Incoterm (required) and optional HS Code (never fabricated)
+    clean_incoterm = str(req.incoterm or "").strip().upper()
+    if clean_incoterm not in ("CIF", "FOB", "EXW", "DDP"):
+        raise HTTPException(status_code=400, detail="Incoterm is required and must be CIF, FOB, EXW, or DDP.")
+    payload["incoterm"] = clean_incoterm
+
+    clean_hs = str(req.hs_code or "").strip()
+    if clean_hs:
+        hs_digits = re.sub(r"[^0-9]", "", clean_hs)
+        if not re.match(r"^[0-9.\-\s]+$", clean_hs) or not (4 <= len(hs_digits) <= 10) or hs_digits == "0" * len(hs_digits):
+            raise HTTPException(status_code=400, detail="If provided, HS Code must contain 4 to 10 digits (e.g. 8542.31).")
+    payload["hs_code"] = clean_hs
+
+    # Assess shipper customs verification via CustomsAgent (no auto-approval)
     try:
         doc_flags = _json.loads(req.customs_docs_json or "{}")
     except Exception:
         doc_flags = {}
-    c_res = customs_agent.verify_quotation_customs(
+    if not isinstance(doc_flags, dict) or not doc_flags:
+        doc_flags = {
+            "commercial_invoice": "Pending",
+            "packing_list": "Pending",
+            "certificate_of_origin": "Pending",
+            "bill_of_lading": "Pending",
+        }
+    c_res = customs_agent.assess_shipment(
         route_id=r_id,
+        origin=req.origin,
+        destination=req.destination,
         cargo_type=req.cargo_type,
-        hs_code=req.hs_code or "",
+        cargo_desc=req.cargo_desc,
+        cargo_weight_kg=req.cargo_weight_kg,
+        containers=cont,
+        hs_code=clean_hs,
         invoice_number=req.invoice_number or "",
-        incoterm=req.incoterm or "CIF",
-        doc_flags=doc_flags if isinstance(doc_flags, dict) else None,
+        incoterm=clean_incoterm,
+        doc_flags=doc_flags,
+        require_booking_fields=True,
     )
-    if c_res.get("status") == "success":
-        payload["customs_status"] = c_res.get("customs_status", "VALID")
-        if not payload.get("hs_code"):
-            payload["hs_code"] = c_res.get("hs_code", "")
+    payload["customs_status"] = c_res.get("customs_status", "NEEDS REVIEW") if c_res.get("status") == "success" else "NEEDS REVIEW"
+    payload["document_verification_status"] = "PENDING_UPLOAD"
 
     # Snapshot baseline operating cost & profit economics
     routes_df = route_agent.routes
@@ -1174,7 +1293,8 @@ def book_shipment(req: ShipmentBookingRequest, user: dict = Depends(get_current_
     return {
         "status": "success",
         "message": "Shipment booked successfully.",
-        "booking": booking
+        "booking": booking,
+        "customs_assessment": c_res,
     }
 
 
@@ -2149,17 +2269,24 @@ def admin_shipment_breakdown(booking_id: str, admin: dict = Depends(require_admi
     except Exception:
         saved_docs = None
 
-    if (booking.get("hs_code") or booking.get("invoice_number") or saved_docs):
-        customs_info = customs_agent.verify_quotation_customs(
+    if bool(booking.get("uses_pdf_verification")):
+        customs_info = customs_agent.assess_shipment(
             route_id=route_id,
+            origin=booking.get("origin") or "",
+            destination=booking.get("destination") or "",
             cargo_type=booking.get("cargo_type") or "",
+            cargo_desc=booking.get("cargo_desc") or "",
+            cargo_weight_kg=booking.get("cargo_weight_kg"),
+            containers=containers,
             hs_code=booking.get("hs_code") or "",
             invoice_number=booking.get("invoice_number") or "",
             incoterm=booking.get("incoterm") or "CIF",
             doc_flags=saved_docs if isinstance(saved_docs, dict) else None,
+            shipment_reference=booking.get("booking_id") or booking_id,
+            require_booking_fields=True,
         )
     else:
-        customs_info = customs_agent.assess_customs(route_id)
+        customs_info = None
 
     # Apply administrator-adjusted price/profit if modified on booking
     billed_total = float(booking.get("freight_usd") or 0.0)
@@ -2240,7 +2367,6 @@ def admin_shipment_review_options(booking_id: str, admin: dict = Depends(require
                 continue
             rid = str(cand.get("route_id") or "").strip().upper()
             w_info = weather_agent.assess_weather(rid)
-            c_info = customs_agent.assess_customs(rid)
             c_pricing = cand.get("pricing") or {}
             c_margin = cand.get("margin") or {}
             c_quote = cand.get("quotation") or {}
@@ -2264,13 +2390,15 @@ def admin_shipment_review_options(booking_id: str, admin: dict = Depends(require
                 "default_total_quotation_usd": float(c_quote.get("total_quotation_usd") or round(float(cand.get("base_freight_usd") or 0.0) * containers, 2)),
                 "default_margin_percent": float(c_margin.get("target_margin_percent") or 15.0),
                 "default_profit_usd": float(c_margin.get("total_profit_usd") or 0.0),
+                "pricing": c_pricing,
+                "margin": c_margin,
+                "quotation": c_quote,
                 "weather_risk": w_info.get("risk_level", "MEDIUM") if w_info.get("status") == "success" else "UNKNOWN",
                 "weather_condition": w_info.get("weather_condition", "Moderate") if w_info.get("status") == "success" else "",
                 "weather_recommendation": w_info.get("recommendation", "") if w_info.get("status") == "success" else "",
                 "wind_speed_knots": w_info.get("wind_speed_knots") if w_info.get("status") == "success" else None,
                 "wave_height_m": w_info.get("wave_height_m") if w_info.get("status") == "success" else None,
                 "storm_probability": w_info.get("storm_probability") if w_info.get("status") == "success" else None,
-                "customs_status": c_info.get("customs_status", "VALID") if c_info.get("status") == "success" else "VALID",
             })
 
     return {
@@ -2366,13 +2494,20 @@ def admin_revise_shipment(
         saved_docs = _json.loads(booking.get("customs_docs_json") or "{}")
     except Exception:
         saved_docs = None
-    c_res = customs_agent.verify_quotation_customs(
+    c_res = customs_agent.assess_shipment(
         route_id=target_rid,
+        origin=booking.get("origin") or "",
+        destination=booking.get("destination") or "",
         cargo_type=booking.get("cargo_type") or "",
+        cargo_desc=booking.get("cargo_desc") or "",
+        cargo_weight_kg=booking.get("cargo_weight_kg"),
+        containers=containers,
         hs_code=booking.get("hs_code") or "",
         invoice_number=booking.get("invoice_number") or "",
         incoterm=booking.get("incoterm") or "CIF",
         doc_flags=saved_docs if isinstance(saved_docs, dict) else None,
+        shipment_reference=booking.get("booking_id") or booking_id,
+        require_booking_fields=True,
     )
     new_c_status = c_res.get("customs_status", "VALID") if c_res.get("status") == "success" else (booking.get("customs_status") or "VALID")
 
@@ -2388,7 +2523,7 @@ def admin_revise_shipment(
         "intermediate_port": inter_port,
     }
 
-    admin_name = admin.get("full_name", "Port Administrator")
+    admin_name = admin.get("full_name", "Admin")
     updated = revise_booking_by_admin(
         booking_id=booking_id,
         admin_name=admin_name,
@@ -2432,7 +2567,7 @@ def admin_approve_shipment(booking_id: str, admin: dict = Depends(require_admin)
             detail=f"Cannot approve booking: current status is '{booking.get('booking_status')}'. Only 'Pending' or 'Revision Proposed' bookings can be approved."
         )
 
-    admin_name = admin.get("full_name", "Port Administrator")
+    admin_name = admin.get("full_name", "Admin")
     updated = approve_booking(booking_id, admin_name=admin_name)
     if not updated:
         raise HTTPException(status_code=500, detail="Failed to approve booking.")
@@ -2467,7 +2602,7 @@ def admin_reject_shipment(
     if not reason:
         raise HTTPException(status_code=400, detail="Rejection reason is required.")
 
-    admin_name = admin.get("full_name", "Port Administrator")
+    admin_name = admin.get("full_name", "Admin")
     updated = reject_booking(booking_id, admin_name=admin_name, reason=reason)
     if not updated:
         raise HTTPException(status_code=500, detail="Failed to reject booking.")
@@ -2722,3 +2857,404 @@ def admin_delete_inquiry(ticket_ref: str, admin: dict = Depends(require_admin)):
         "message": f"Inquiry {ticket_ref.strip().upper()} removed.",
     }
 
+
+
+# ==============================================================================
+# SHIPMENT PDF DOCUMENT UPLOAD, PRELIMINARY SCREENING & ADMIN VERIFICATION
+# ==============================================================================
+
+async def _extract_uploaded_pdf_from_request(request: Request) -> tuple[bytes, str, str]:
+    """
+    Parse uploaded PDF file cleanly using exact binary boundary slicing on multipart/form-data
+    (no python-multipart required and never alters binary PDF bytes or CRLF offsets).
+    """
+    cl_header = request.headers.get("content-length")
+    if cl_header:
+        try:
+            if int(cl_header) > MAX_PDF_UPLOAD_BYTES + 262144:
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"File too large. Maximum allowed PDF size is {MAX_PDF_UPLOAD_MB} MB.",
+                )
+        except ValueError:
+            pass
+
+    ct = request.headers.get("content-type", "")
+    body = await request.body()
+    if len(body) > MAX_PDF_UPLOAD_BYTES + 262144:
+        raise HTTPException(
+            status_code=413,
+            detail=f"File too large. Maximum allowed PDF size is {MAX_PDF_UPLOAD_MB} MB.",
+        )
+
+    if "multipart/form-data" in ct.lower():
+        m_bound = re.search(r'boundary=(?:"([^"]+)"|([^;\s]+))', ct, flags=re.IGNORECASE)
+        if m_bound:
+            boundary_str = (m_bound.group(1) or m_bound.group(2) or "").strip()
+            delimiter = b"--" + boundary_str.encode("latin-1")
+            parts = body.split(delimiter)
+            for part in parts[1:]:
+                if part.startswith(b"--"):
+                    break
+                if part.startswith(b"\r\n"):
+                    part = part[2:]
+                elif part.startswith(b"\n"):
+                    part = part[1:]
+                header_end = part.find(b"\r\n\r\n")
+                sep_len = 4
+                if header_end == -1:
+                    header_end = part.find(b"\n\n")
+                    sep_len = 2
+                if header_end == -1:
+                    continue
+                header_bytes = part[:header_end]
+                payload = part[header_end + sep_len :]
+                if payload.endswith(b"\r\n"):
+                    payload = payload[:-2]
+                elif payload.endswith(b"\n"):
+                    payload = payload[:-1]
+
+                headers_text = header_bytes.decode("utf-8", errors="replace")
+                if 'filename=' in headers_text.lower() or 'name="file"' in headers_text.lower():
+                    fn_match = re.search(r'filename\*=UTF-8\'\'([^\r\n;"]+)', headers_text, flags=re.IGNORECASE)
+                    if fn_match:
+                        from urllib.parse import unquote
+                        fname = unquote(fn_match.group(1).strip())
+                    else:
+                        fn_match2 = re.search(r'filename="([^"]*)"|filename=([^\r\n;]+)', headers_text, flags=re.IGNORECASE)
+                        fname = ((fn_match2.group(1) if fn_match2 and fn_match2.group(1) is not None else (fn_match2.group(2) if fn_match2 else "")) or "document.pdf").strip()
+                    ct_match = re.search(r'Content-Type:\s*([^\r\n;]+)', headers_text, flags=re.IGNORECASE)
+                    part_ct = ct_match.group(1).strip() if ct_match else "application/pdf"
+                    return payload, fname, part_ct
+
+    raise HTTPException(status_code=400, detail="Missing PDF file in multipart/form-data upload.")
+
+
+@app.get("/shipments/{booking_id}/documents")
+def list_shipment_documents(booking_id: str, user: dict = Depends(get_current_user)):
+    """
+    Retrieve latest uploaded documents, full version history, Customs Agent preliminary
+    screening summary, and 5-stage progress tracker for a booking.
+    Access: Booking owner or administrator only.
+    """
+    booking = get_booking_by_id(booking_id)
+    if not booking:
+        raise HTTPException(status_code=404, detail=f"Booking '{booking_id}' not found.")
+    if user.get("role") != "admin" and booking["user_id"] != user["id"]:
+        raise HTTPException(status_code=403, detail="Access forbidden: You cannot view documents for another user's booking.")
+
+    bundle = get_booking_documents(booking_id)
+    agent_screening = customs_agent.screen_booking_documents(
+        booking=booking,
+        latest_docs=bundle.get("latest", []),
+        requirements=bundle.get("requirements", {}),
+    )
+    return {
+        "status": "success",
+        "booking_id": booking["booking_id"],
+        "booking_status": booking.get("booking_status"),
+        "hs_code": booking.get("hs_code") or "",
+        "incoterm": booking.get("incoterm") or "CIF",
+        "max_file_size_mb": MAX_PDF_UPLOAD_MB,
+        "documents": bundle.get("latest", []),
+        "history_by_type": bundle.get("history_by_type", {}),
+        "requirements": bundle.get("requirements", {}),
+        "summary": bundle.get("summary", {}),
+        "customs_agent_screening": agent_screening,
+    }
+
+
+@app.post("/shipments/{booking_id}/documents/{document_type}")
+async def upload_shipment_document(
+    booking_id: str,
+    document_type: str,
+    request: Request,
+    user: dict = Depends(get_current_user),
+):
+    """
+    Securely upload or replace a shipment PDF document (Commercial Invoice, Packing List,
+    Certificate of Origin, or Bill of Lading). Validates PDF signature/integrity, stores
+    outside web root under a UUID filename, runs Customs Agent text extraction & screening,
+    and preserves previous document versions.
+    """
+    clean_type = str(document_type or "").strip().lower()
+    if clean_type not in VALID_DOCUMENT_TYPES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported document type '{document_type}'. Must be one of: {', '.join(VALID_DOCUMENT_TYPES)}.",
+        )
+
+    booking = get_booking_by_id(booking_id)
+    if not booking:
+        raise HTTPException(status_code=404, detail=f"Booking '{booking_id}' not found.")
+    if user.get("role") != "admin" and booking["user_id"] != user["id"]:
+        raise HTTPException(status_code=403, detail="Access forbidden: You cannot upload documents to another user's booking.")
+    if (booking.get("booking_status") or "").strip().lower() in ("cancelled", "rejected"):
+        raise HTTPException(status_code=400, detail=f"Cannot upload documents for a {booking.get('booking_status')} booking.")
+
+    file_bytes, orig_filename, part_mime = await _extract_uploaded_pdf_from_request(request)
+
+    try:
+        val_meta = validate_pdf_upload(file_bytes, orig_filename, part_mime)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    stored_filename, stored_relpath = save_protected_pdf(
+        booking_id=booking["booking_id"],
+        document_type=clean_type,
+        file_bytes=file_bytes,
+    )
+
+    # Execute post-upload Customs Agent screening (never auto-approves!)
+    screening = customs_agent.screen_uploaded_document(
+        document_type=clean_type,
+        file_bytes=file_bytes,
+        validation_meta=val_meta,
+        booking=booking,
+    )
+
+    saved_doc = save_uploaded_shipment_document(
+        booking_id=booking["booking_id"],
+        user_id=booking["user_id"],
+        document_type=clean_type,
+        stored_filename=stored_filename,
+        stored_relpath=stored_relpath,
+        original_filename=val_meta["original_filename"],
+        file_size_bytes=val_meta["file_size_bytes"],
+        sha256_hash=val_meta["sha256_hash"],
+        screening_status=screening["screening_status"],
+        screening_result=screening,
+        uploaded_by_name=user.get("full_name") or booking.get("shipper_name") or "Shipper",
+    )
+
+    bundle = get_booking_documents(booking["booking_id"])
+    return {
+        "status": "success",
+        "message": f"{saved_doc['label']} PDF (v{saved_doc['version']}) uploaded and screened.",
+        "document": saved_doc,
+        "summary": bundle.get("summary", {}),
+    }
+
+
+@app.get("/documents/{document_id}/download")
+def download_or_preview_shipment_document(
+    document_id: int,
+    inline: bool = False,
+    user: dict = Depends(get_current_user),
+):
+    """
+    Authenticated download or inline preview for protected shipment PDFs.
+    Strictly enforces booking owner or administrator permission (403 otherwise).
+    """
+    doc = get_document_by_id(document_id)
+    if not doc or not doc.get("stored_relpath"):
+        raise HTTPException(status_code=404, detail="Uploaded PDF document not found.")
+
+    booking = get_booking_by_id(doc["booking_id"])
+    if not booking:
+        raise HTTPException(status_code=404, detail="Associated booking not found.")
+
+    if user.get("role") != "admin" and booking["user_id"] != user["id"] and doc["user_id"] != user["id"]:
+        raise HTTPException(status_code=403, detail="Access forbidden: You are not authorized to access this document.")
+
+    try:
+        full_path = resolve_protected_pdf_path(doc["stored_relpath"])
+    except ValueError:
+        raise HTTPException(status_code=403, detail="Invalid protected storage reference.")
+
+    if not os.path.isfile(full_path):
+        raise HTTPException(status_code=404, detail="Document file is missing from protected storage.")
+
+    with open(full_path, "rb") as fh:
+        pdf_bytes = fh.read()
+
+    safe_dl_name = re.sub(r'["\\\r\n]', "_", doc.get("original_filename") or f"{doc['booking_id']}_{doc['document_type']}_v{doc['version']}.pdf")
+    disp_mode = "inline" if inline else "attachment"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'{disp_mode}; filename="{safe_dl_name}"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@app.patch("/shipments/{booking_id}/hs-code")
+def update_booking_hs_code(
+    booking_id: str,
+    req: BookingHsCodeUpdateRequest,
+    user: dict = Depends(get_current_user),
+):
+    """Allow booking owner (after request) or administrator to supply or revise optional HS Code."""
+    booking = get_booking_by_id(booking_id)
+    if not booking:
+        raise HTTPException(status_code=404, detail=f"Booking '{booking_id}' not found.")
+    if user.get("role") != "admin" and booking["user_id"] != user["id"]:
+        raise HTTPException(status_code=403, detail="Access forbidden: You cannot update another user's booking.")
+    if (booking.get("booking_status") or "").strip().lower() in ("cancelled", "rejected"):
+        raise HTTPException(status_code=400, detail=f"Cannot update HS Code for a {booking.get('booking_status')} booking.")
+
+    clean_hs = str(req.hs_code or "").strip()
+    if clean_hs:
+        hs_digits = re.sub(r"[^0-9]", "", clean_hs)
+        if not re.match(r"^[0-9.\-\s]+$", clean_hs) or not (4 <= len(hs_digits) <= 10) or hs_digits == "0" * len(hs_digits):
+            raise HTTPException(status_code=400, detail="HS Code must contain 4 to 10 digits (e.g. 8542.31).")
+
+    now_iso = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "UPDATE bookings SET hs_code = ?, updated_at = ? WHERE UPPER(booking_id) = ?",
+        (clean_hs, now_iso, booking["booking_id"].upper()),
+    )
+    actor = user.get("full_name") or ("Administrator" if user.get("role") == "admin" else "Shipper")
+    if clean_hs:
+        evt_title = "HS Code Updated"
+        evt_msg = f"HS Code '{clean_hs}' recorded by {actor}."
+    else:
+        evt_title = "HS Code Requested by Administrator"
+        evt_msg = f"{actor} requested an HS tariff classification code for customs verification." + (f" Note: {req.reason.strip()}" if req.reason and req.reason.strip() else "")
+    cursor.execute("""
+        INSERT INTO shipment_tracking_events (
+            booking_id, status, remarks, intermediate_port, updated_by, timestamp, created_at, remark_type
+        )
+        VALUES (?, ?, ?, '', ?, ?, ?, ?)
+    """, (booking["booking_id"], evt_title, evt_msg, actor, now_iso, now_iso, "admin" if user.get("role") == "admin" else "shipper"))
+    conn.commit()
+    conn.close()
+
+    return {
+        "status": "success",
+        "message": evt_msg,
+        "booking": get_booking_by_id(booking["booking_id"]),
+    }
+
+
+@app.get("/admin/document-verifications")
+def admin_get_document_verifications(
+    status: str = "ALL",
+    search: str = "",
+    admin: dict = Depends(require_admin),
+):
+    """Administrator endpoint: List bookings and document verification states."""
+    items = admin_list_document_verifications(filter_status=status, search=search)
+    return {"verifications": items, "total": len(items)}
+
+
+@app.get("/admin/document-verifications/{booking_id}")
+def admin_get_booking_document_dossier(booking_id: str, admin: dict = Depends(require_admin)):
+    """
+    Administrator endpoint: Full dossier for Booking & Document Verification workspace,
+    keeping Customs Agent screening strictly separated from Administrator decisions.
+    """
+    booking = get_booking_by_id(booking_id)
+    if not booking:
+        raise HTTPException(status_code=404, detail=f"Booking '{booking_id}' not found.")
+
+    if (booking.get("booking_status") or "").strip().lower() in ("cancelled", "rejected"):
+        timeline = get_tracking_history(booking_id)
+        term_evt = next(
+            (e for e in reversed(timeline) if any(k in (e.get("status") or "").lower() for k in ("reject", "cancel"))),
+            None,
+        )
+        raw_rem = (term_evt.get("remarks") or "").strip() if term_evt else ""
+        reason_match = re.search(r"Reason:\s*(.+)$", raw_rem, flags=re.IGNORECASE)
+        closure_reason = reason_match.group(1).strip() if reason_match else raw_rem
+        booking["closure_reason"] = closure_reason
+
+    bundle = get_booking_documents(booking_id)
+    screening = customs_agent.screen_booking_documents(
+        booking=booking,
+        latest_docs=bundle.get("latest", []),
+        requirements=bundle.get("requirements", {}),
+    )
+    return {
+        "status": "success",
+        "booking": booking,
+        "documents": bundle.get("latest", []),
+        "history_by_type": bundle.get("history_by_type", {}),
+        "requirements": bundle.get("requirements", {}),
+        "summary": bundle.get("summary", {}),
+        "customs_agent_screening": screening,
+    }
+
+
+@app.post("/admin/documents/{document_id}/review")
+def admin_review_shipment_document(
+    document_id: int,
+    req: DocumentReviewRequest,
+    admin: dict = Depends(require_admin),
+):
+    """
+    Administrator endpoint: Approve, Reject (mandatory comment), Request Correction, or Mark Not Required
+    for a shipment document slot. Maintains reviewer identity & timestamp without modifying booking approval.
+    """
+    doc = get_document_by_id(document_id)
+    if not doc:
+        raise HTTPException(status_code=404, detail=f"Document record #{document_id} not found.")
+
+    booking = get_booking_by_id(doc["booking_id"])
+    if booking and (booking.get("booking_status") or "").strip().lower() in ("cancelled", "rejected"):
+        raise HTTPException(status_code=400, detail=f"Cannot review documents for a {booking.get('booking_status')} booking.")
+
+    dec = str(req.decision or "").strip().upper()
+    if dec in ("APPROVE", "ADMIN_APPROVED") and int(doc.get("version") or 0) <= 0:
+        raise HTTPException(status_code=400, detail="Cannot approve a document that has not been uploaded yet. Use 'Not Required' instead.")
+
+    try:
+        updated = review_shipment_document(
+            document_id=document_id,
+            decision=dec,
+            comment=req.comment or "",
+            reviewer_id=int(admin["id"]),
+            reviewer_name=admin.get("full_name") or "Administrator",
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    if not updated:
+        raise HTTPException(status_code=400, detail="Unsupported review decision. Use APPROVE, REJECT, REQUEST_CORRECTION, or NOT_REQUIRED.")
+
+    bundle = get_booking_documents(updated["booking_id"])
+    status_label_map = {
+        "ADMIN_APPROVED": "approved",
+        "REJECTED": "rejected — correction requested",
+        "NOT_REQUIRED": "marked Not Required",
+    }
+    friendly_state = status_label_map.get(updated["admin_status"], updated["admin_status"].lower())
+    return {
+        "status": "success",
+        "message": f"{updated['label']} {friendly_state}.",
+        "document": updated,
+        "summary": bundle.get("summary", {}),
+    }
+
+
+@app.post("/shipments/{booking_id}/delivery-review")
+def submit_shipment_delivery_review(
+    booking_id: str,
+    req: DeliveryReviewRequest,
+    user: dict = Depends(get_current_user),
+):
+    """Customer endpoint: Submit post-delivery star rating & feedback once all milestones are completed."""
+    if user.get("role") == "admin":
+        raise HTTPException(status_code=403, detail="Only customer accounts can rate shipment delivery.")
+    try:
+        updated = save_delivery_review(
+            booking_id=booking_id,
+            user_id=int(user["id"]),
+            rating=req.rating,
+            review=req.review or "",
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    return {
+        "status": "success",
+        "message": "Thank you for rating your shipment delivery!",
+        "booking": updated,
+    }
