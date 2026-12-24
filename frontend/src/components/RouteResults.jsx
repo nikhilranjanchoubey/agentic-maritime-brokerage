@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { RouteWeatherCustomsInline } from './RouteIntelligencePanel';
 
 export default function RouteResults({ resultState, onReset, onBookRoute }) {
   const [expandedAltId, setExpandedAltId] = useState(null);
@@ -54,7 +55,7 @@ export default function RouteResults({ resultState, onReset, onBookRoute }) {
           <div className="rec-card-header">
             <div className="rec-badge-group">
               <span className="rec-badge">Recommended Route</span>
-              <span className="rec-route-id">Route ID: {rec.route_id}</span>
+              <span className="rec-route-id">{rec.route_type || 'Express Direct'} Service</span>
             </div>
             {onBookRoute && (
               <button
@@ -121,42 +122,32 @@ export default function RouteResults({ resultState, onReset, onBookRoute }) {
             </div>
           </div>
 
-          {/* Multi-Agent Commercial Quotation Breakdown */}
-          {data.pricing && data.quotation && (
+          {/* Customer-Facing Freight Charge Summary */}
+          {data.pricing && data.quotation && (() => {
+            const perTeu = Number(data.quotation.price_per_container_usd || data.margin?.selling_price_per_container_usd || 0);
+            const rawBase = Number(data.pricing.base_freight_usd || 0);
+            const additional = Math.max(0, Number((perTeu - rawBase).toFixed(2)));
+            const dispBase = perTeu < rawBase ? perTeu : rawBase;
+            return (
             <div className="quotation-breakdown-card" style={{ marginTop: '16px' }}>
               <div className="quotation-breakdown-header">
                 <div className="quotation-breakdown-title">
-                  <span>Itemized Surcharge Breakdown</span>
+                  <span>Freight Charge Summary</span>
                 </div>
               </div>
 
               <div className="surcharge-breakdown-grid">
                 <div className="surcharge-item">
-                  <span className="surcharge-name">Base Ocean Freight</span>
-                  <span className="surcharge-val">${Number(data.pricing.base_freight_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                  <span className="surcharge-desc">Standard shipping cost per TEU.</span>
+                  <span className="surcharge-name">Base Freight Charge</span>
+                  <span className="surcharge-val">${dispBase.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                  <span className="surcharge-desc">Standard ocean carriage rate per TEU.</span>
                 </div>
                 <div className="surcharge-item">
-                  <span className="surcharge-name">Fuel Surcharge</span>
-                  <span className="surcharge-val">${Number(data.pricing.fuel_surcharge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                  <span className="surcharge-desc">Additional cost reflecting marine fuel expenses.</span>
-                </div>
-                <div className="surcharge-item">
-                  <span className="surcharge-name">Port Handling Charges</span>
-                  <span className="surcharge-val">${Number(data.pricing.port_charge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                  <span className="surcharge-desc">Fees for port handling and terminal operations.</span>
-                </div>
-                <div className="surcharge-item">
-                  <span className="surcharge-name">Route Risk Surcharge</span>
-                  <span className="surcharge-val">${Number(data.pricing.risk_surcharge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                  <span className="surcharge-desc">Additional cost associated with route-related risks.</span>
-                </div>
-                <div className="surcharge-item">
-                  <span className="surcharge-name">Commercial Service Charge</span>
+                  <span className="surcharge-name">Additional Charges</span>
                   <span className="surcharge-val">
-                    +${Number(data.pricing?.commercial_service_charge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    +${additional.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
-                  <span className="surcharge-desc">Platform service fee for seamless booking and freight coordination.</span>
+                  <span className="surcharge-desc">Bunker fuel adjustment, port handling &amp; carrier fees per TEU.</span>
                 </div>
               </div>
 
@@ -188,7 +179,8 @@ export default function RouteResults({ resultState, onReset, onBookRoute }) {
                 </div>
               </div>
             </div>
-          )}
+            );
+          })()}
         </div>
 
         {/* Alternative Routes Table Below */}
@@ -199,13 +191,12 @@ export default function RouteResults({ resultState, onReset, onBookRoute }) {
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Route ID</th>
+                    <th>Service Tier</th>
                     <th>Origin</th>
                     <th>Destination</th>
                     <th>Transit Days</th>
                     <th>Distance</th>
                     <th>Transshipments</th>
-                    <th>Route Type</th>
                     <th>Base Freight</th>
                     <th>Total Price</th>
                     <th>Score</th>
@@ -220,13 +211,12 @@ export default function RouteResults({ resultState, onReset, onBookRoute }) {
                     return (
                       <React.Fragment key={alt.route_id}>
                         <tr>
-                          <td><strong>{alt.route_id}</strong></td>
+                          <td><strong>{alt.route_type} Service</strong></td>
                           <td>{origin}</td>
                           <td>{destination}</td>
                           <td>{alt.transit_days} Days</td>
                           <td>{alt.distance_nm?.toLocaleString()} NM</td>
                           <td>{alt.transshipments === 0 ? '0 (Direct)' : alt.transshipments}</td>
-                          <td>{alt.route_type}</td>
                           <td>${Number(alt.base_freight_usd).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                           <td>
                             {alt.quotation?.total_quotation_usd ? (
@@ -244,9 +234,9 @@ export default function RouteResults({ resultState, onReset, onBookRoute }) {
                                     type="button"
                                     className="btn-toggle-breakdown"
                                     onClick={() => setExpandedAltId(isExpanded ? null : alt.route_id)}
-                                    title="Toggle detailed commercial surcharge breakdown"
+                                    title="Toggle pricing, weather, and customs breakdown"
                                   >
-                                    {isExpanded ? '▲ Hide Breakdown' : '▼ View Price Breakdown'}
+                                    {isExpanded ? '▲ Hide Breakdown' : '▼ View Breakdown'}
                                   </button>
                                 </div>
                               </div>
@@ -287,65 +277,65 @@ export default function RouteResults({ resultState, onReset, onBookRoute }) {
                           )}
                         </tr>
 
-                        {isExpanded && alt.quotation?.total_quotation_usd && (
+                        {isExpanded && (
                           <tr className="table-breakdown-row">
-                            <td colSpan={onBookRoute ? 11 : 10}>
+                            <td colSpan={onBookRoute ? 10 : 9}>
                               <div className="table-route-breakdown-card">
                                 <div className="table-breakdown-header">
                                   <span className="table-breakdown-title">
-                                    Itemized Price Breakdown — Route {alt.route_id} ({alt.route_type})
+                                    Full Service Breakdown — {alt.route_type} Service • Pricing, Weather & Customs
                                   </span>
-                                  <span className="table-breakdown-rate-badge">
-                                    Price per TEU: ${Number(alt.quotation.price_per_container_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                  </span>
+                                  {alt.quotation?.price_per_container_usd && (
+                                    <span className="table-breakdown-rate-badge">
+                                      Price per TEU: ${Number(alt.quotation.price_per_container_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                    </span>
+                                  )}
                                 </div>
 
-                                <div className="table-breakdown-grid">
-                                  <div className="table-breakdown-item">
-                                    <span className="tb-label">Base Ocean Freight</span>
-                                    <span className="tb-value">
-                                      ${Number(altPricing?.base_freight_usd || alt.base_freight_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                    </span>
-                                  </div>
-                                  <div className="table-breakdown-item">
-                                    <span className="tb-label">Fuel Surcharge</span>
-                                    <span className="tb-value">
-                                      ${Number(altPricing?.fuel_surcharge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                    </span>
-                                  </div>
-                                  <div className="table-breakdown-item">
-                                    <span className="tb-label">Port Handling Charges</span>
-                                    <span className="tb-value">
-                                      ${Number(altPricing?.port_charge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                    </span>
-                                  </div>
-                                  <div className="table-breakdown-item">
-                                    <span className="tb-label">Route Risk Surcharge</span>
-                                    <span className="tb-value">
-                                      ${Number(altPricing?.risk_surcharge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                    </span>
-                                  </div>
-                                  <div className="table-breakdown-item">
-                                    <span className="tb-label">Commercial Service Charge</span>
-                                    <span className="tb-value">
-                                      +${Number(altPricing?.commercial_service_charge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                    </span>
-                                  </div>
-                                </div>
+                                {alt.quotation?.total_quotation_usd && altPricing && (() => {
+                                  const altPerTeu = Number(alt.quotation.price_per_container_usd || 0);
+                                  const rawAltBase = Number(altPricing?.base_freight_usd || alt.base_freight_usd || 0);
+                                  const altAdditional = Math.max(0, Number((altPerTeu - rawAltBase).toFixed(2)));
+                                  const dispAltBase = altPerTeu < rawAltBase ? altPerTeu : rawAltBase;
+                                  return (
+                                  <>
+                                    <div className="breakdown-sub-heading">Freight Charge Summary</div>
+                                    <div className="table-breakdown-grid">
+                                      <div className="table-breakdown-item">
+                                        <span className="tb-label">Base Freight Charge</span>
+                                        <span className="tb-value">
+                                          ${dispAltBase.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                        </span>
+                                      </div>
+                                      <div className="table-breakdown-item">
+                                        <span className="tb-label">Additional Charges (Fuel, Port &amp; Carrier Fees)</span>
+                                        <span className="tb-value">
+                                          +${altAdditional.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                        </span>
+                                      </div>
+                                    </div>
 
-                                <div className="table-breakdown-footer">
-                                  <div className="table-breakdown-calc">
-                                    <span>
-                                      ${Number(alt.quotation.price_per_container_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / TEU × {parseInt(data.containers || 1, 10)} {parseInt(data.containers || 1, 10) === 1 ? 'TEU' : 'TEUs'}
-                                    </span>
-                                  </div>
-                                  <div className="table-breakdown-total">
-                                    <span className="tb-total-label">Total Price:</span>
-                                    <span className="tb-total-val">
-                                      ${Number(alt.quotation.total_quotation_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                    </span>
-                                  </div>
+                                    <div className="table-breakdown-footer">
+                                      <div className="table-breakdown-calc">
+                                        <span>
+                                          ${altPerTeu.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / TEU × {parseInt(data.containers || 1, 10)} {parseInt(data.containers || 1, 10) === 1 ? 'TEU' : 'TEUs'}
+                                        </span>
+                                      </div>
+                                      <div className="table-breakdown-total">
+                                        <span className="tb-total-label">Total Price:</span>
+                                        <span className="tb-total-val">
+                                          ${Number(alt.quotation.total_quotation_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </>
+                                  );
+                                })()}
+
+                                <div className="breakdown-sub-heading breakdown-intel-heading">
+                                  Weather & Customs Intelligence ({alt.route_type} Service)
                                 </div>
+                                <RouteWeatherCustomsInline routeId={alt.route_id} hideRouteId={true} />
                               </div>
                             </td>
                           </tr>

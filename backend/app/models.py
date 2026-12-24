@@ -7,11 +7,22 @@ from pydantic import BaseModel, Field, EmailStr
 
 
 class RouteRequest(BaseModel):
-    """Preserved existing model schema for Route Intelligence API."""
+    """Preserved existing model schema for Route Intelligence API, with optional customs verification inputs."""
     origin: str
     destination: str
     cargo_type: str = "Standard Dry"
     containers: int = Field(default=1, ge=1)
+    hs_code: Optional[str] = ""
+    invoice_number: Optional[str] = ""
+    incoterm: Optional[str] = "CIF"
+    commercial_invoice_status: Optional[str] = None
+    packing_list_status: Optional[str] = None
+    certificate_of_origin_status: Optional[str] = None
+    bill_of_lading_status: Optional[str] = None
+    commercial_invoice_available: Optional[bool] = True
+    packing_list_available: Optional[bool] = True
+    certificate_of_origin_available: Optional[bool] = True
+    bill_of_lading_available: Optional[bool] = False
 
 
 class LoginRequest(BaseModel):
@@ -117,6 +128,9 @@ class AdminUserUpdateRequest(BaseModel):
     role: str = "user"
     company: Optional[str] = ""
     status: Optional[str] = "Active"
+    phone: Optional[str] = None
+    address: Optional[str] = None
+    country: Optional[str] = None
 
 
 class ShipmentBookingRequest(BaseModel):
@@ -126,8 +140,10 @@ class ShipmentBookingRequest(BaseModel):
     cargo_desc: str
     cargo_type: str = "Standard Dry"
     containers: int = Field(default=1, ge=1)
+    cargo_weight_kg: Optional[float] = Field(default=None, gt=0)
     shipper_name: str
     contact_phone: str
+    contact_email: Optional[str] = ""
     pickup_address: str
     delivery_address: str
     pickup_date: str
@@ -136,10 +152,79 @@ class ShipmentBookingRequest(BaseModel):
     transshipments: Optional[int] = 0
     freight_usd: Optional[float] = 0.0
     intermediate_port: Optional[str] = ""
+    hs_code: Optional[str] = ""
+    invoice_number: Optional[str] = ""
+    incoterm: Optional[str] = "CIF"
+    customs_docs_json: Optional[str] = "{}"
+    customs_status: Optional[str] = "VALID"
+    weather_risk: Optional[str] = "LOW"
+
+
+class AdminShipmentReviseRequest(BaseModel):
+    route_id: Optional[str] = None
+    final_freight_usd: Optional[float] = Field(default=None, gt=0)
+    target_margin_percent: Optional[float] = Field(default=None, ge=0, lt=99)
+    remarks: Optional[str] = ""
+    action: str = "send_for_review"
+
+
+class CustomerRevisionResponseRequest(BaseModel):
+    decision: str
+    remarks: Optional[str] = ""
 
 
 class ShipmentStatusUpdateRequest(BaseModel):
     status: str
     remarks: Optional[str] = ""
     timestamp: Optional[str] = None
-    intermediate_port: Optional[str] = "" 
+    intermediate_port: Optional[str] = ""
+
+
+class WeatherRecordCreate(BaseModel):
+    weather_id: Optional[str] = None
+    route_id: str
+    region: str
+    wind_speed_knots: float = Field(ge=0)
+    wave_height_m: float = Field(ge=0)
+    visibility_km: float = Field(ge=0)
+    storm_probability: float = Field(ge=0, le=100)
+    weather_condition: str = "Moderate"
+
+
+class WeatherRecordUpdate(BaseModel):
+    weather_id: Optional[str] = None
+    region: Optional[str] = None
+    wind_speed_knots: Optional[float] = Field(default=None, ge=0)
+    wave_height_m: Optional[float] = Field(default=None, ge=0)
+    visibility_km: Optional[float] = Field(default=None, ge=0)
+    storm_probability: Optional[float] = Field(default=None, ge=0, le=100)
+    weather_condition: Optional[str] = None
+
+
+class CustomsRecordCreate(BaseModel):
+    route_id: str
+    cargo_type: str
+    country_of_origin: str
+    destination_country: str
+    hs_code: str
+    commercial_invoice: str = "Available"
+    packing_list: str = "Available"
+    certificate_of_origin: str = "Available"
+    bill_of_lading: str = "Available"
+    customs_status: str = "VALID"
+    restricted_goods: str = "No"
+    data_note: Optional[str] = "Verified commercial compliance record"
+
+
+class CustomsRecordUpdate(BaseModel):
+    cargo_type: Optional[str] = None
+    country_of_origin: Optional[str] = None
+    destination_country: Optional[str] = None
+    hs_code: Optional[str] = None
+    commercial_invoice: Optional[str] = None
+    packing_list: Optional[str] = None
+    certificate_of_origin: Optional[str] = None
+    bill_of_lading: Optional[str] = None
+    customs_status: Optional[str] = None
+    restricted_goods: Optional[str] = None
+    data_note: Optional[str] = None

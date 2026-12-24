@@ -1,70 +1,52 @@
 import React, { useState, useEffect } from 'react';
+import {
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  User,
+  Phone,
+  MapPin,
+  Check,
+  AlertCircle,
+  Loader2,
+  ArrowRight,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { validateMobileNumber, validateEmailAddress } from '../utils/validation';
 
-// Professional realistic maritime vector icons
-const VesselIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M2 20c1.2.5 2.5.5 4 0s2.8-.5 4 0 2.5.5 4 0 2.8-.5 4 0 2.5.5 4 0" />
-    <path d="M3.5 17.5L5 11h14l1.5 6.5c-2.5 1-5 .5-8 .5s-6 .5-9-.5z" />
-    <rect x="7" y="6" width="4" height="5" rx="0.5" />
-    <rect x="13" y="6" width="4" height="5" rx="0.5" />
-    <path d="M11 3h2v3h-2z" />
-  </svg>
-);
+const LOGIN_POINTS = [
+  'Compare live ocean corridors and container rates',
+  'Track active shipments across vessel milestones',
+  'Download commercial quotation PDF receipts',
+];
 
-const AnchorIcon = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <circle cx="12" cy="5" r="3" />
-    <line x1="12" y1="22" x2="12" y2="8" />
-    <path d="M5 12H2a10 10 0 0 0 20 0h-3" />
-    <line x1="9" y1="12" x2="15" y2="12" />
-  </svg>
-);
+const SIGNUP_POINTS = [
+  'Instant quotes across direct and hub routes',
+  'Built-in customs screening & invoice sync',
+  '24/7 dispatch status updates and support',
+];
 
-const CompassIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <circle cx="12" cy="12" r="10" />
-    <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" fill="rgba(255,255,255,0.25)" />
-  </svg>
-);
-
-const LightningIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" fill="rgba(255,255,255,0.2)" />
-  </svg>
-);
-
-const GlobeIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <circle cx="12" cy="12" r="10" />
-    <line x1="2" y1="12" x2="22" y2="12" />
-    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-  </svg>
-);
-
-const BoxIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-    <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
-    <line x1="12" y1="22.08" x2="12" y2="12" />
-  </svg>
-);
-
-const ShieldCheckIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-    <polyline points="9 12 11 14 15 10" />
-  </svg>
-);
+function getPasswordStrength(pw) {
+  if (!pw) return { score: 0, label: '', tone: '' };
+  let score = 0;
+  if (pw.length >= 6) score += 1;
+  if (pw.length >= 9 && /[A-Z]/.test(pw) && /[a-z]/.test(pw)) score += 1;
+  if (/\d/.test(pw) && (/[^a-zA-Z0-9]/.test(pw) || pw.length >= 11)) score += 1;
+  if (score <= 1) return { score: 1, label: 'Weak', tone: 'weak' };
+  if (score === 2) return { score: 2, label: 'Fair', tone: 'fair' };
+  return { score: 3, label: 'Strong', tone: 'strong' };
+}
 
 export default function AuthModal({ isOpen, initialMode = 'login', onClose, onSuccess }) {
   const { login, register } = useAuth();
   const [mode, setMode] = useState(initialMode); // 'login' or 'signup'
 
   // Login State
-  const [loginEmail, setLoginEmail] = useState('');
+  const [loginEmail, setLoginEmail] = useState(() => localStorage.getItem('searoute_remembered_email') || '');
   const [loginPassword, setLoginPassword] = useState('');
+  const [rememberEmail, setRememberEmail] = useState(() => Boolean(localStorage.getItem('searoute_remembered_email')));
+  const [showLoginPw, setShowLoginPw] = useState(false);
 
   // Register State
   const [firstName, setFirstName] = useState('');
@@ -74,14 +56,22 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onSu
   const [address, setAddress] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showRegPw, setShowRegPw] = useState(false);
+  const [showConfirmPw, setShowConfirmPw] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
+    if (!isOpen) return;
     setMode(initialMode);
     setError('');
-    setLoginEmail('');
+    setShowLoginPw(false);
+    setShowRegPw(false);
+    setShowConfirmPw(false);
+    const saved = localStorage.getItem('searoute_remembered_email') || '';
+    setLoginEmail(saved);
+    setRememberEmail(Boolean(saved));
     setLoginPassword('');
     setFirstName('');
     setSurname('');
@@ -92,10 +82,34 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onSu
     setConfirmPassword('');
   }, [initialMode, isOpen]);
 
+  // Close cleanly on Escape key
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !loading && onClose) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, loading, onClose]);
+
   if (!isOpen) return null;
+
+  const points = mode === 'login' ? LOGIN_POINTS : SIGNUP_POINTS;
+  const pwStrength = getPasswordStrength(regPassword);
+  const mobileErrLive = mobileNumber ? validateMobileNumber(mobileNumber) : null;
+  const emailErrLive = regEmail ? validateEmailAddress(regEmail) : null;
+  const pwMismatch = Boolean(confirmPassword && regPassword !== confirmPassword);
+
+  const switchMode = (nextMode) => {
+    setMode(nextMode);
+    setError('');
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setError('');
 
     if (mode === 'signup') {
@@ -105,72 +119,46 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onSu
       const cleanEmail = regEmail.trim();
       const cleanAddress = address.trim();
 
-      // First Name validation: string/letters only, no numbers or digits
       if (!cleanFirst) {
         setError('First Name is required.');
         return;
       }
-      if (/\d/.test(cleanFirst)) {
+      if (/\d/.test(cleanFirst) || !/^[a-zA-Z\s'-]+$/.test(cleanFirst)) {
         setError('First Name must contain letters only (no numbers or digits allowed).');
         return;
       }
-      if (!/^[a-zA-Z\s'-]+$/.test(cleanFirst)) {
-        setError('First Name must contain letters only.');
-        return;
-      }
 
-      // Surname validation: string/letters only, no numbers or digits
       if (!cleanLast) {
         setError('Surname is required.');
         return;
       }
-      if (/\d/.test(cleanLast)) {
+      if (/\d/.test(cleanLast) || !/^[a-zA-Z\s'-]+$/.test(cleanLast)) {
         setError('Surname must contain letters only (no numbers or digits allowed).');
         return;
       }
-      if (!/^[a-zA-Z\s'-]+$/.test(cleanLast)) {
-        setError('Surname must contain letters only.');
-        return;
-      }
 
-      // Mobile Number validation (Strict 10 digits starting with 6, 7, 8, or 9)
       const mobileError = validateMobileNumber(cleanMobile);
       if (mobileError) {
         setError(mobileError);
         return;
       }
 
-      // Email ID validation (Strict format, single @, no consecutive dots, valid domain extension)
       const emailError = validateEmailAddress(cleanEmail);
       if (emailError) {
         setError(emailError);
         return;
       }
 
-      // Full address validation
-      if (!cleanAddress) {
-        setError('Full Address / Port Facility is required.');
-        return;
-      }
-      if (cleanAddress.length < 5) {
-        setError('Full Address / Port Facility must be at least 5 characters in length.');
+      if (!cleanAddress || cleanAddress.length < 5) {
+        setError('Full Address / Port Facility must be at least 5 characters.');
         return;
       }
 
-      // Password validations: minimum 6 characters
-      if (!regPassword) {
-        setError('Password is required (minimum 6 characters).');
-        return;
-      }
-      if (regPassword.length < 6) {
+      if (!regPassword || regPassword.length < 6) {
         setError('Password must be at least 6 characters in length.');
         return;
       }
-      if (!confirmPassword) {
-        setError('Please re-enter your password in Confirm Password.');
-        return;
-      }
-      if (regPassword !== confirmPassword) {
+      if (!confirmPassword || regPassword !== confirmPassword) {
         setError('Confirm Password does not match Password.');
         return;
       }
@@ -195,13 +183,19 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onSu
         setLoading(false);
       }
     } else {
-      if (!loginEmail.trim() || !loginPassword) {
-        setError('Please enter both email and password.');
+      const cleanEmail = loginEmail.trim();
+      if (!cleanEmail || !loginPassword) {
+        setError('Please enter both email address and password.');
         return;
       }
       setLoading(true);
       try {
-        const logged = await login(loginEmail.trim(), loginPassword);
+        const logged = await login(cleanEmail, loginPassword);
+        if (rememberEmail) {
+          localStorage.setItem('searoute_remembered_email', cleanEmail);
+        } else {
+          localStorage.removeItem('searoute_remembered_email');
+        }
         if (onSuccess) onSuccess(logged);
         onClose();
       } catch (err) {
@@ -213,267 +207,362 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onSu
   };
 
   return (
-    <div className="modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={`auth-card-modal ${mode === 'signup' ? 'auth-modal-signup' : 'auth-modal-login'}`}>
-        {/* Left Side: Maritime Branding & Journey Info */}
-        <div className="auth-modal-sidebar">
+    <div
+      className="modal-backdrop auth-backdrop-blur"
+      onClick={(e) => {
+        if (!loading && e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        className={`auth-card-modal ${mode === 'signup' ? 'auth-modal-signup' : 'auth-modal-login'}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="auth-modal-heading"
+      >
+        {/* Left Sidebar: Clean Real Maritime Photo Panel */}
+        <div className="auth-modal-sidebar is-photo-panel">
           <div className="auth-sidebar-brand">
-            <img src="/searoute-logo.jpg" alt="SeaRoute Logo" className="auth-sidebar-logo" />
-            <span className="auth-sidebar-title">SeaRoute</span>
+            <img src="/searoute-vessel-real.jpg" alt="SeaRoute Vessel" className="auth-sidebar-logo" />
+            <div>
+              <span className="auth-sidebar-title">SeaRoute</span>
+              <span className="auth-sidebar-sub">MARITIME LOGISTICS</span>
+            </div>
           </div>
 
           <div className="auth-sidebar-body">
-            {mode === 'login' ? (
-              <>
-                <div className="auth-sidebar-badge">Shipper Portal</div>
-                <h3 className="auth-sidebar-heading">Welcome Back!</h3>
-                <p className="auth-sidebar-desc">
-                  Log in to access your maritime freight workspace, monitor active consignments, and explore optimal ocean routes.
-                </p>
+            <h3 className="auth-sidebar-heading">
+              {mode === 'login' ? 'Ocean Freight Operations' : 'Open a Freight Account'}
+            </h3>
+            <p className="auth-sidebar-desc">
+              {mode === 'login'
+                ? 'Manage container quotes, cargo bookings, and vessel schedules from a single dispatch portal.'
+                : 'Quote port-to-port ocean rates, verify customs documents, and track shipments end to end.'}
+            </p>
 
-                <div className="auth-sidebar-features">
-                  <div className="auth-sidebar-feature-item">
-                    <span className="feature-icon"><VesselIcon /></span>
-                    <div>
-                      <strong>Live Milestones</strong>
-                      <p>Track real-time shipment progress from POL to POD.</p>
-                    </div>
-                  </div>
-                  <div className="auth-sidebar-feature-item">
-                    <span className="feature-icon"><CompassIcon /></span>
-                    <div>
-                      <strong>Route Intelligence</strong>
-                      <p>Compare sailing distance, transit days, and transshipments.</p>
-                    </div>
-                  </div>
-                  <div className="auth-sidebar-feature-item">
-                    <span className="feature-icon"><LightningIcon /></span>
-                    <div>
-                      <strong>Instant Freight</strong>
-                      <p>Transparent benchmark pricing for commercial containers.</p>
-                    </div>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="auth-sidebar-badge">New Shipper</div>
-                <h3 className="auth-sidebar-heading">Begin Your Journey</h3>
-                <p className="auth-sidebar-desc">
-                  Join SeaRoute to find optimal maritime trade corridors, book verified cargo consignments, and streamline your supply chain.
-                </p>
-
-                <div className="auth-sidebar-features">
-                  <div className="auth-sidebar-feature-item">
-                    <span className="feature-icon"><GlobeIcon /></span>
-                    <div>
-                      <strong>Global Corridors</strong>
-                      <p>Access direct and transshipment options across major world ports.</p>
-                    </div>
-                  </div>
-                  <div className="auth-sidebar-feature-item">
-                    <span className="feature-icon"><BoxIcon /></span>
-                    <div>
-                      <strong>Fast Booking</strong>
-                      <p>Request container bookings with automated reference IDs.</p>
-                    </div>
-                  </div>
-                  <div className="auth-sidebar-feature-item">
-                    <span className="feature-icon"><ShieldCheckIcon /></span>
-                    <div>
-                      <strong>Verified Tracking</strong>
-                      <p>End-to-end status verification by port administration.</p>
-                    </div>
-                  </div>
-                </div>
-              </>
-            )}
+            <ul className="auth-sidebar-checklist">
+              {points.map((pt) => (
+                <li key={pt} className="auth-sidebar-check-item">
+                  <Check size={15} className="auth-check-icon" />
+                  <span>{pt}</span>
+                </li>
+              ))}
+            </ul>
           </div>
 
           <div className="auth-sidebar-footer">
-            <span className="auth-footer-tag">
-              <img
-                src="/searoute-ship-logo.jpg"
-                alt="SeaRoute Maritime Emblem"
-                className="auth-footer-ship-logo"
-              />
-              <span>Trusted Maritime Logistics</span>
-            </span>
+            <div className="auth-sidebar-support-label">24/7 Operations Support</div>
+            <a href="mailto:support@adminsearoute.com" className="auth-sidebar-support">
+              support@adminsearoute.com
+            </a>
+            <div className="auth-sidebar-phone">+1 (800) 555-0194</div>
           </div>
         </div>
 
-        {/* Right Side: Form Content */}
+        {/* Right Panel: Interactive Form */}
         <div className="auth-modal-main">
-          <div className="modal-header">
+          <div className="modal-header auth-main-header">
             <div>
-              <h2 className="modal-title">
-                {mode === 'login' ? 'Sign In to SeaRoute' : 'Create Your Shipper Account'}
+              <h2 id="auth-modal-heading" className="modal-title">
+                {mode === 'login' ? 'Sign In to SeaRoute' : 'Create Your Account'}
               </h2>
               <p className="modal-subtitle-text">
                 {mode === 'login'
-                  ? 'Enter your registered email and password to access your shipper dashboard.'
-                  : 'Register to access maritime route analysis, compare freight options, and manage your shipment bookings.'}
+                  ? 'Enter your credentials to access your freight dashboard.'
+                  : 'Complete your details below to get started in seconds.'}
               </p>
             </div>
-            <button type="button" className="modal-close-btn" onClick={onClose} aria-label="Close modal">
+            <button
+              type="button"
+              className="modal-close-btn"
+              disabled={loading}
+              onClick={onClose}
+              aria-label="Close modal"
+            >
               ✕
             </button>
           </div>
 
+          {/* Interactive Segmented Mode Toggle */}
+          <div className="auth-mode-switcher" role="tablist" aria-label="Authentication mode">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'login'}
+              className={`auth-mode-pill ${mode === 'login' ? 'active' : ''}`}
+              onClick={() => switchMode('login')}
+              disabled={loading}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'signup'}
+              className={`auth-mode-pill ${mode === 'signup' ? 'active' : ''}`}
+              onClick={() => switchMode('signup')}
+              disabled={loading}
+            >
+              Create Account
+            </button>
+          </div>
+
           <form onSubmit={handleSubmit} className="modal-body auth-modal-form" noValidate>
-            {error && <div className="alert-banner alert-danger">{error}</div>}
+            {error && (
+              <div className="alert-banner alert-danger auth-error-banner">
+                <AlertCircle size={16} />
+                <span>{error}</span>
+              </div>
+            )}
 
             {mode === 'signup' ? (
               <>
                 <div className="form-row-2">
                   <div className="form-group">
-                    <label>First Name *</label>
-                    <input
-                      type="text"
-                      className="input-field"
-                      placeholder="Enter first name"
-                      value={firstName}
-                      onChange={(e) => setFirstName(e.target.value)}
-                    />
+                    <label htmlFor="auth-reg-first">First Name *</label>
+                    <div className="auth-input-wrap">
+                      <User size={15} className="auth-input-icon" />
+                      <input
+                        id="auth-reg-first"
+                        type="text"
+                        className="input-field has-left-icon"
+                        placeholder="Enter first name"
+                        value={firstName}
+                        onChange={(e) => setFirstName(e.target.value.replace(/[^a-zA-Z\s'-]/g, ''))}
+                        autoComplete="given-name"
+                      />
+                    </div>
                   </div>
                   <div className="form-group">
-                    <label>Surname *</label>
-                    <input
-                      type="text"
-                      className="input-field"
-                      placeholder="Enter surname"
-                      value={surname}
-                      onChange={(e) => setSurname(e.target.value)}
-                    />
+                    <label htmlFor="auth-reg-last">Surname *</label>
+                    <div className="auth-input-wrap">
+                      <User size={15} className="auth-input-icon" />
+                      <input
+                        id="auth-reg-last"
+                        type="text"
+                        className="input-field has-left-icon"
+                        placeholder="Enter surname"
+                        value={surname}
+                        onChange={(e) => setSurname(e.target.value.replace(/[^a-zA-Z\s'-]/g, ''))}
+                        autoComplete="family-name"
+                      />
+                    </div>
                   </div>
                 </div>
 
                 <div className="form-row-2">
                   <div className="form-group">
-                    <label>Mobile Number *</label>
-                    <input
-                      type="text"
-                      className="input-field"
-                      placeholder="Enter 10-digit number"
-                      maxLength={10}
-                      value={mobileNumber}
-                      onChange={(e) => setMobileNumber(e.target.value)}
-                    />
+                    <label htmlFor="auth-reg-mobile">Mobile Number *</label>
+                    <div className="auth-input-wrap">
+                      <Phone size={15} className="auth-input-icon" />
+                      <input
+                        id="auth-reg-mobile"
+                        type="tel"
+                        className="input-field has-left-icon"
+                        placeholder="10-digit number"
+                        maxLength={10}
+                        value={mobileNumber}
+                        onChange={(e) => setMobileNumber(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                        autoComplete="tel"
+                      />
+                    </div>
+                    {mobileNumber && mobileErrLive && (
+                      <span className="auth-inline-hint is-warn">{mobileErrLive}</span>
+                    )}
                   </div>
+
                   <div className="form-group">
-                    <label>Email ID *</label>
-                    <input
-                      type="email"
-                      className="input-field"
-                      placeholder="shipper@maritime.com"
-                      value={regEmail}
-                      onChange={(e) => setRegEmail(e.target.value)}
-                    />
+                    <label htmlFor="auth-reg-email">Email Address *</label>
+                    <div className="auth-input-wrap">
+                      <Mail size={15} className="auth-input-icon" />
+                      <input
+                        id="auth-reg-email"
+                        type="email"
+                        className="input-field has-left-icon"
+                        placeholder="name@company.com"
+                        value={regEmail}
+                        onChange={(e) => setRegEmail(e.target.value)}
+                        autoComplete="email"
+                      />
+                    </div>
+                    {regEmail && emailErrLive && (
+                      <span className="auth-inline-hint is-warn">{emailErrLive}</span>
+                    )}
                   </div>
                 </div>
 
                 <div className="form-group">
-                  <label>Full Address / Port Facility *</label>
-                  <input
-                    type="text"
-                    className="input-field"
-                    placeholder="e.g. Port Terminal 3, Container Road"
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                  />
+                  <label htmlFor="auth-reg-address">Full Address / Port Facility *</label>
+                  <div className="auth-input-wrap">
+                    <MapPin size={15} className="auth-input-icon" />
+                    <input
+                      id="auth-reg-address"
+                      type="text"
+                      className="input-field has-left-icon"
+                      placeholder="e.g. Port Terminal 3, Container Road"
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                      autoComplete="street-address"
+                    />
+                  </div>
                 </div>
 
                 <div className="form-row-2">
                   <div className="form-group">
-                    <label>Password *</label>
-                    <input
-                      type="password"
-                      className="input-field"
-                      placeholder="Minimum 6 characters"
-                      value={regPassword}
-                      onChange={(e) => setRegPassword(e.target.value)}
-                    />
+                    <div className="auth-label-row">
+                      <label htmlFor="auth-reg-pw">Password *</label>
+                      {regPassword && (
+                        <span className={`auth-strength-chip tone-${pwStrength.tone}`}>
+                          {pwStrength.label}
+                        </span>
+                      )}
+                    </div>
+                    <div className="auth-input-wrap">
+                      <Lock size={15} className="auth-input-icon" />
+                      <input
+                        id="auth-reg-pw"
+                        type={showRegPw ? 'text' : 'password'}
+                        className="input-field has-left-icon has-right-icon"
+                        placeholder="Minimum 6 characters"
+                        value={regPassword}
+                        onChange={(e) => setRegPassword(e.target.value)}
+                        autoComplete="new-password"
+                      />
+                      <button
+                        type="button"
+                        className="auth-pw-toggle"
+                        onClick={() => setShowRegPw((v) => !v)}
+                        aria-label={showRegPw ? 'Hide password' : 'Show password'}
+                      >
+                        {showRegPw ? <EyeOff size={15} /> : <Eye size={15} />}
+                      </button>
+                    </div>
+                    {regPassword && (
+                      <div className="auth-strength-bars" aria-hidden="true">
+                        {[1, 2, 3].map((lvl) => (
+                          <span
+                            key={lvl}
+                            className={`auth-strength-bar ${pwStrength.score >= lvl ? `tone-${pwStrength.tone}` : ''}`}
+                          />
+                        ))}
+                      </div>
+                    )}
                   </div>
+
                   <div className="form-group">
-                    <label>Confirm Password *</label>
-                    <input
-                      type="password"
-                      className="input-field"
-                      placeholder="Re-enter password"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                    />
+                    <div className="auth-label-row">
+                      <label htmlFor="auth-reg-confirm">Confirm Password *</label>
+                      {pwMismatch && (
+                        <span className="auth-warn-chip">Mismatch</span>
+                      )}
+                    </div>
+                    <div className="auth-input-wrap">
+                      <Lock size={15} className="auth-input-icon" />
+                      <input
+                        id="auth-reg-confirm"
+                        type={showConfirmPw ? 'text' : 'password'}
+                        className="input-field has-left-icon has-right-icon"
+                        placeholder="Re-enter password"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        autoComplete="new-password"
+                      />
+                      <button
+                        type="button"
+                        className="auth-pw-toggle"
+                        onClick={() => setShowConfirmPw((v) => !v)}
+                        aria-label={showConfirmPw ? 'Hide confirm password' : 'Show confirm password'}
+                      >
+                        {showConfirmPw ? <EyeOff size={15} /> : <Eye size={15} />}
+                      </button>
+                    </div>
                   </div>
                 </div>
               </>
             ) : (
               <>
                 <div className="form-group">
-                  <label>Email Address *</label>
-                  <input
-                    type="email"
-                    className="input-field"
-                    placeholder="name@company.com"
-                    value={loginEmail}
-                    onChange={(e) => setLoginEmail(e.target.value)}
-                    required
-                    autoComplete="email"
-                  />
+                  <label htmlFor="auth-login-email">Email Address *</label>
+                  <div className="auth-input-wrap">
+                    <Mail size={15} className="auth-input-icon" />
+                    <input
+                      id="auth-login-email"
+                      type="email"
+                      className="input-field has-left-icon"
+                      placeholder="name@company.com"
+                      value={loginEmail}
+                      onChange={(e) => setLoginEmail(e.target.value)}
+                      required
+                      autoComplete="email"
+                    />
+                  </div>
                 </div>
 
                 <div className="form-group">
-                  <label>Password *</label>
-                  <input
-                    type="password"
-                    className="input-field"
-                    placeholder="Enter password"
-                    value={loginPassword}
-                    onChange={(e) => setLoginPassword(e.target.value)}
-                    required
-                    autoComplete="current-password"
-                  />
+                  <label htmlFor="auth-login-pw">Password *</label>
+                  <div className="auth-input-wrap">
+                    <Lock size={15} className="auth-input-icon" />
+                    <input
+                      id="auth-login-pw"
+                      type={showLoginPw ? 'text' : 'password'}
+                      className="input-field has-left-icon has-right-icon"
+                      placeholder="Enter password"
+                      value={loginPassword}
+                      onChange={(e) => setLoginPassword(e.target.value)}
+                      required
+                      autoComplete="current-password"
+                    />
+                    <button
+                      type="button"
+                      className="auth-pw-toggle"
+                      onClick={() => setShowLoginPw((v) => !v)}
+                      aria-label={showLoginPw ? 'Hide password' : 'Show password'}
+                    >
+                      {showLoginPw ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="auth-login-meta-row">
+                  <label className="auth-remember-check">
+                    <input
+                      type="checkbox"
+                      checked={rememberEmail}
+                      onChange={(e) => setRememberEmail(e.target.checked)}
+                    />
+                    <span>Remember my email</span>
+                  </label>
                 </div>
               </>
             )}
 
-            <div className="auth-modal-actions mt-3">
-              <button type="submit" className="btn-primary btn-block" disabled={loading}>
-                {loading
-                  ? mode === 'login'
-                    ? 'Signing In...'
-                    : 'Registering...'
-                  : mode === 'login'
-                    ? 'Sign In'
-                    : 'Create Account'}
+            <div className="auth-modal-actions">
+              <button type="submit" className="btn-primary auth-submit-btn" disabled={loading}>
+                {loading ? (
+                  <>
+                    <Loader2 size={16} className="icon-spin" />
+                    <span>{mode === 'login' ? 'Signing In...' : 'Creating Account...'}</span>
+                  </>
+                ) : (
+                  <>
+                    <span>{mode === 'login' ? 'Sign In' : 'Create Account'}</span>
+                    <ArrowRight size={16} />
+                  </>
+                )}
               </button>
             </div>
 
-            <div className="auth-switch-prompt mt-3">
+            <div className="auth-switch-prompt">
               {mode === 'login' ? (
                 <p>
-                  Don't have an account?{' '}
-                  <button
-                    type="button"
-                    className="btn-link"
-                    onClick={() => {
-                      setMode('signup');
-                      setError('');
-                    }}
-                  >
+                  Don&apos;t have an account?
+                  <button type="button" className="btn-link" onClick={() => switchMode('signup')}>
                     Create Account
                   </button>
                 </p>
               ) : (
                 <p>
-                  Already registered?{' '}
-                  <button
-                    type="button"
-                    className="btn-link"
-                    onClick={() => {
-                      setMode('login');
-                      setError('');
-                    }}
-                  >
+                  Already registered?
+                  <button type="button" className="btn-link" onClick={() => switchMode('login')}>
                     Sign In
                   </button>
                 </p>

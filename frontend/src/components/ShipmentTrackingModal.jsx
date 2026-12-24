@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { fetchShipmentDetails } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 
 export const MAIN_MILESTONES_DIRECT = [
   'Booking Request Submitted',
@@ -253,6 +254,8 @@ export default function ShipmentTrackingModal({
   bookingId,
   onClose,
 }) {
+  const { user } = useAuth();
+  const isAdminUser = user?.role === 'admin';
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -318,6 +321,29 @@ export default function ShipmentTrackingModal({
 
   const cancelEvent = timeline.find((e) => e.status.toLowerCase().includes('cancel'));
   const rejectEvent = timeline.find((e) => e.status.toLowerCase().includes('reject'));
+  const cancelledByAdmin = Boolean(
+    booking?.cancelled_by_role === 'admin' ||
+    dStatus.toLowerCase().includes('administrator') ||
+    (cancelEvent?.remark_type || '').toLowerCase() === 'admin' ||
+    ['admin', 'administrator'].includes((cancelEvent?.updated_by || '').trim().toLowerCase())
+  );
+  const cancelledByLabel = cancelledByAdmin
+    ? (isAdminUser ? 'Booking Cancelled by You (Admin)' : 'Booking Cancelled by Admin')
+    : (isAdminUser ? 'Booking Cancelled by Customer' : 'Booking Cancelled by You');
+
+  const formatCancellationReason = (rawRemarks) => {
+    const raw = (rawRemarks || '').trim();
+    if (!raw) return 'This shipment booking has been cancelled.';
+    const match = raw.match(/Reason:\s*(.+)$/i);
+    let clean = match ? match[1].trim() : raw;
+    clean = clean.replace(/^(Booking cancelled by [^.]+\.|Revised quotation declined by [^.]+\.)\s*/i, '').trim();
+    if (!isAdminUser) {
+      clean = clean.replace(/^Shipper declined revised admin offer\.?$/i, 'You declined revised admin offer.');
+      clean = clean.replace(/^Cancelled by user request\.?$/i, 'Cancelled at your request.');
+    }
+    return clean || 'This shipment booking has been cancelled.';
+  };
+  const cleanCancelReason = isCancelled ? formatCancellationReason(cancelEvent?.remarks) : '';
 
   // Route characteristics
   const isTransshipment = Boolean(
@@ -473,13 +499,22 @@ export default function ShipmentTrackingModal({
                       isDelivered ? 'status-color-approved' :
                       'status-color-dispatch'
                     }`}>
-                      {isCancelled ? 'Cancelled' : isRejected ? 'Rejected' : normalizeStatusName(dStatus) || (isApproved ? 'Booking Confirmed' : 'Booking Request Submitted')}
+                      {isCancelled ? cancelledByLabel : isRejected ? 'Rejected' : normalizeStatusName(dStatus) || (isApproved ? 'Booking Confirmed' : 'Booking Request Submitted')}
                     </span>
                   </div>
 
                   <div className="t-meta-item">
-                    <span className="t-meta-label">Route Reference</span>
-                    <span className="t-meta-val font-mono">{booking.route_id || 'R-DIR'} ({booking.transit_days} Days)</span>
+                    <span className="t-meta-label">{isAdminUser ? 'Route Reference' : 'Transit & Customs'}</span>
+                    <span className="t-meta-val">
+                      {isAdminUser ? (
+                        <span className="font-mono">{booking.route_id || 'R-DIR'} ({booking.transit_days} Days)</span>
+                      ) : (
+                        <span>
+                          {booking.transit_days} Days • {booking.incoterm || 'CIF'}
+                          {booking.hs_code ? <div className="text-muted text-xs font-mono">HS {booking.hs_code}{booking.invoice_number ? ` • ${booking.invoice_number}` : ''}</div> : null}
+                        </span>
+                      )}
+                    </span>
                   </div>
 
                   <div className="t-meta-item">
@@ -498,9 +533,10 @@ export default function ShipmentTrackingModal({
 
               {/* Cancellation or Rejection Notice */}
               {isCancelled && (
-                <div className="alert-banner alert-danger">
-                  <strong>Consignment Cancelled:</strong> {cancelEvent?.remarks || 'This shipment booking has been cancelled.'}
-                  <div className="text-xs text-muted mt-1">Recorded: {formatMilestoneTimestamp(cancelEvent?.timestamp || booking.updated_at)}</div>
+                <div className="alert-banner alert-danger" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <div><strong>{cancelledByLabel}</strong></div>
+                  <div><strong>Reason:</strong> {cleanCancelReason}</div>
+                  <div className="text-xs text-muted">Recorded: {formatMilestoneTimestamp(cancelEvent?.timestamp || booking.updated_at)}</div>
                 </div>
               )}
               {isRejected && (

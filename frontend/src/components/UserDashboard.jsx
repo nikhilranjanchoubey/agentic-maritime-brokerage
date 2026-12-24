@@ -318,7 +318,7 @@ export default function UserDashboard({ onBackToHome, onOpenSearch, viewMode = '
                       <th>Date</th>
                       <th>Origin Port</th>
                       <th>Destination Port</th>
-                      <th>Best Route</th>
+                      <th>Best Service</th>
                       <th>Transit (Days)</th>
                       <th>Distance (NM)</th>
                       <th>Freight (USD)</th>
@@ -331,7 +331,7 @@ export default function UserDashboard({ onBackToHome, onOpenSearch, viewMode = '
                         <td>{new Date(s.created_at).toLocaleDateString()}</td>
                         <td>{s.origin}</td>
                         <td>{s.destination}</td>
-                        <td><strong>{s.best_route_id || 'N/A'}</strong></td>
+                        <td><strong>{s.best_route_type || 'Direct'} Service</strong></td>
                         <td>{s.transit_days || '-'}</td>
                         <td>{s.distance_nm?.toLocaleString() || '-'}</td>
                         <td>${s.base_freight_usd?.toLocaleString() || '-'}</td>

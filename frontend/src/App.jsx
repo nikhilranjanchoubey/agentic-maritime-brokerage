@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Sun, Sunset, Moon, Sparkles, X } from 'lucide-react';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { fetchPorts, fetchUserNotifications } from './services/api';
@@ -15,10 +16,71 @@ import ShipmentBookingModal from './components/ShipmentBookingModal';
 import ShipmentTrackingModal from './components/ShipmentTrackingModal';
 import Footer from './components/Footer';
 import UserManual from './components/UserManual';
+import ContactPage from './components/ContactPage';
 import './App.css';
 
+function getTimeGreeting() {
+  const hour = new Date().getHours();
+  if (hour >= 5 && hour < 12) return { label: 'Good morning', period: 'morning' };
+  if (hour >= 12 && hour < 17) return { label: 'Good afternoon', period: 'afternoon' };
+  return { label: 'Good evening', period: 'evening' };
+}
+
+function WelcomeGreetingToast({ notice, onDismiss }) {
+  if (!notice?.user || notice.user.role === 'admin') return null;
+  const u = notice.user;
+  const firstName =
+    (u.first_name || '').trim() ||
+    (u.full_name || '').trim().split(/\s+/)[0] ||
+    (u.email || '').split('@')[0] ||
+    'there';
+  const isSignup = notice.type === 'signup';
+  const { label: timeGreeting, period } = getTimeGreeting();
+
+  const title = isSignup
+    ? `Welcome to SeaRoute, ${firstName}!`
+    : `${timeGreeting}, ${firstName}!`;
+
+  const subtitle = isSignup
+    ? 'Great to have you on board. Your freight account is active and ready to quote and book.'
+    : 'Happy to see you back. Your quotes, corridors, and live shipments are ready.';
+
+  const PeriodIcon = isSignup
+    ? Sparkles
+    : period === 'morning'
+    ? Sun
+    : period === 'afternoon'
+    ? Sunset
+    : Moon;
+
+  return (
+    <div
+      key={notice.id}
+      className={`welcome-toast-popup ${isSignup ? 'is-signup' : 'is-login'}`}
+      role="status"
+      aria-live="polite"
+    >
+      <div className="welcome-toast-icon">
+        <PeriodIcon size={19} />
+      </div>
+      <div className="welcome-toast-copy">
+        <div className="welcome-toast-title">{title}</div>
+        <div className="welcome-toast-sub">{subtitle}</div>
+      </div>
+      <button
+        type="button"
+        className="welcome-toast-close"
+        onClick={onDismiss}
+        aria-label="Dismiss welcome message"
+      >
+        <X size={15} />
+      </button>
+    </div>
+  );
+}
+
 function MainApp() {
-  const { user, isAuthenticated, isAdmin, loading } = useAuth();
+  const { user, isAuthenticated, isAdmin, loading, welcomeNotice, dismissWelcomeNotice } = useAuth();
   
   // Navigation / View state: 'auto', 'manual', 'login', 'register'
   const [viewState, setViewState] = useState('auto');
@@ -74,6 +136,9 @@ function MainApp() {
     if (target === 'manual' || target === 'how-it-works') {
       setViewState('manual');
       window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (target === 'contact') {
+      setViewState('contact');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } else if (target === 'home') {
       setViewState('auto');
       setShipperTab('home');
@@ -86,20 +151,21 @@ function MainApp() {
         if (el) el.scrollIntoView({ behavior: 'smooth' });
         else window.scrollTo({ top: 0, behavior: 'smooth' });
       }, 50);
-    } else if (['quotations', 'bookings', 'consignments', 'notifications'].includes(target)) {
+    } else if (['quotations', 'tracking', 'bookings', 'consignments', 'notifications'].includes(target)) {
       if (!isAuthenticated) {
         handleOpenAuth('login');
       } else {
         setViewState('auto');
-        setShipperTab(target);
+        setShipperTab(target === 'bookings' || target === 'consignments' ? 'tracking' : target);
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
-    } else if (target === 'admin_dashboard' || target === 'admin_shipments' || target === 'admin_routes' || target === 'admin_shippers') {
+    } else if (['admin_dashboard', 'admin_shipments', 'admin_routes', 'admin_shippers', 'admin_inquiries'].includes(target)) {
       const tabMap = {
         admin_dashboard: 'dashboard',
         admin_shipments: 'shipments',
         admin_routes: 'routes',
         admin_shippers: 'shippers',
+        admin_inquiries: 'inquiries',
       };
       setViewState('auto');
       setAdminTab(tabMap[target] || 'dashboard');
@@ -150,6 +216,7 @@ function MainApp() {
   if (viewState === 'manual') {
     return (
       <div className="app-layout">
+        <WelcomeGreetingToast notice={welcomeNotice} onDismiss={dismissWelcomeNotice} />
         <Navbar
           onOpenAuth={handleOpenAuth}
           currentView="how-it-works"
@@ -160,6 +227,31 @@ function MainApp() {
           onBackToHome={() => handleNavClick('home')}
           onOpenAuth={handleOpenAuth}
         />
+        <Footer
+          onNavClick={handleNavClick}
+          onOpenAuth={handleOpenAuth}
+        />
+        <AuthModal
+          isOpen={authModalOpen}
+          initialMode={authModalMode}
+          onClose={() => setAuthModalOpen(false)}
+        />
+      </div>
+    );
+  }
+
+  // 2b. Contact Us View
+  if (viewState === 'contact') {
+    return (
+      <div className="app-layout">
+        <WelcomeGreetingToast notice={welcomeNotice} onDismiss={dismissWelcomeNotice} />
+        <Navbar
+          onOpenAuth={handleOpenAuth}
+          currentView="contact"
+          onNavClick={handleNavClick}
+          unreadCount={unreadNotificationsCount}
+        />
+        <ContactPage onBackToHome={() => handleNavClick('home')} />
         <Footer
           onNavClick={handleNavClick}
           onOpenAuth={handleOpenAuth}
@@ -194,6 +286,7 @@ function MainApp() {
   // Why Choose Us, Platform Features, and My Consignments (protected by login).
   return (
     <div className="app-layout">
+      <WelcomeGreetingToast notice={welcomeNotice} onDismiss={dismissWelcomeNotice} />
       <ShipperDashboard
         onBackToHome={() => handleNavClick('home')}
         onOpenAuth={handleOpenAuth}

@@ -1,0 +1,1513 @@
+weather_id,route_id,region,wind_speed_knots,wave_height_m,visibility_km,storm_probability,weather_condition
+W001,R001,Bay of Bengal–Arabian Sea corridor,28.0,3.5,12.0,25.0,Moderate
+W002,R002,Arabian Sea,14.2,1.9,16.0,42.8,Good
+W003,R003,Arabian Sea–Bay of Bengal corridor,31.1,2.4,18.0,45.3,Moderate
+W004,R004,Bay of Bengal,38.8,4.0,7.3,38.8,Severe
+W005,R005,Bay of Bengal–Strait of Malacca corridor,33.4,2.7,11.2,9.5,Good
+W006,R006,Strait of Malacca,25.2,2.2,6.9,53.5,Moderate
+W007,R007,Strait of Malacca,33.0,4.5,18.4,12.0,Moderate
+W008,R008,Strait of Malacca–Java Sea corridor,20.0,4.0,7.3,21.2,Moderate
+W009,R009,Java Sea–Gulf of Thailand corridor,32.2,3.9,14.2,39.6,Moderate
+W010,R010,Gulf of Thailand–South China Sea corridor,13.1,2.0,16.4,48.1,Good
+W011,R011,South China Sea–Philippine Sea corridor,27.4,4.4,18.0,23.7,Moderate
+W012,R012,Philippine Sea–South China Sea corridor,38.9,4.4,15.4,35.4,Moderate
+W013,R013,South China Sea,37.8,4.2,8.4,39.7,Moderate
+W014,R014,South China Sea–East China Sea corridor,35.2,4.9,6.5,44.6,Severe
+W015,R015,East China Sea,39.8,1.9,19.0,44.7,Moderate
+W016,R016,East China Sea–Yellow Sea corridor,29.9,4.5,8.9,32.3,Moderate
+W017,R017,Yellow Sea–Sea of Japan corridor,35.5,4.4,8.6,16.9,Moderate
+W018,R018,Sea of Japan–North Pacific corridor,14.7,1.7,10.1,45.9,Moderate
+W019,R019,North Pacific–South China Sea corridor,28.2,2.9,15.6,49.3,Moderate
+W020,R020,South China Sea–Persian Gulf corridor,36.8,1.3,9.3,52.5,Moderate
+W021,R021,Persian Gulf,18.1,4.1,16.1,32.6,Good
+W022,R022,Persian Gulf–Indian Ocean corridor,24.9,4.0,8.5,15.3,Good
+W023,R023,Indian Ocean–Red Sea corridor,41.6,3.3,12.7,18.9,Moderate
+W024,R024,Red Sea–North Sea corridor,42.0,2.2,6.5,8.6,Moderate
+W025,R025,North Sea,14.1,4.2,9.7,49.5,Moderate
+W026,R026,North Sea,20.2,2.9,16.5,52.6,Good
+W027,R027,North Sea,27.8,3.4,9.9,34.9,Moderate
+W028,R028,North Sea–Mediterranean Sea corridor,33.6,1.4,5.0,12.7,Moderate
+W029,R029,Mediterranean Sea,23.4,2.7,13.5,20.2,Good
+W030,R030,Mediterranean Sea,18.8,4.1,18.3,23.4,Good
+W031,R031,Mediterranean Sea–North Pacific corridor,32.0,2.6,5.7,26.0,Moderate
+W032,R032,North Pacific,20.0,4.1,6.3,38.2,Moderate
+W033,R033,North Pacific–North Atlantic corridor,37.7,2.3,7.4,24.7,Moderate
+W034,R034,North Atlantic,25.0,1.9,12.5,7.9,Good
+W035,R035,North Atlantic–North Pacific corridor,23.3,1.3,14.6,6.3,Good
+W036,R036,North Pacific,33.7,2.3,13.7,41.5,Moderate
+W037,R037,North Pacific–South Atlantic corridor,34.0,4.1,14.5,45.7,Moderate
+W038,R038,South Atlantic,30.6,4.1,18.7,20.7,Moderate
+W039,R039,South Atlantic–South Pacific corridor,26.4,4.1,18.0,36.0,Moderate
+W040,R040,South Pacific–Indian Ocean corridor,32.9,1.2,15.9,22.2,Good
+W041,R041,Indian Ocean–South Atlantic corridor,12.2,5.0,5.8,28.6,Moderate
+W042,R042,South Atlantic,41.6,5.0,17.4,21.2,Moderate
+W043,R043,South Atlantic–Indian Ocean corridor,39.2,2.3,12.4,35.5,Moderate
+W044,R044,Indian Ocean–Tasman Sea corridor,15.8,5.2,11.5,27.2,Moderate
+W045,R045,Tasman Sea,26.6,4.8,10.3,14.8,Moderate
+W046,R046,Tasman Sea,36.8,2.6,5.4,24.6,Moderate
+W047,R047,Tasman Sea–Bay of Bengal corridor,30.6,2.2,15.0,54.2,Moderate
+W048,R048,Bay of Bengal–Arabian Sea corridor,36.6,5.5,7.2,18.3,Severe
+W049,R049,Arabian Sea–Bay of Bengal corridor,21.9,5.5,19.9,10.8,Good
+W050,R050,Arabian Sea–Bay of Bengal corridor,40.0,2.7,19.5,52.9,Moderate
+W051,R051,Bay of Bengal–Strait of Malacca corridor,14.7,2.0,6.6,49.8,Moderate
+W052,R052,Bay of Bengal–Strait of Malacca corridor,24.8,3.1,15.3,29.7,Good
+W053,R053,Strait of Malacca,17.1,5.1,11.7,46.2,Moderate
+W054,R054,Strait of Malacca–Java Sea corridor,12.5,3.7,5.8,23.6,Moderate
+W055,R055,Strait of Malacca–Gulf of Thailand corridor,26.2,1.6,16.7,26.5,Good
+W056,R056,Java Sea–South China Sea corridor,40.5,3.2,18.8,8.5,Moderate
+W057,R057,Gulf of Thailand–Philippine Sea corridor,33.8,5.2,10.2,8.6,Moderate
+W058,R058,South China Sea,37.8,5.2,6.0,39.3,Severe
+W059,R059,Philippine Sea–South China Sea corridor,16.1,2.9,12.7,35.8,Good
+W060,R060,South China Sea–East China Sea corridor,39.6,4.6,14.1,38.9,Moderate
+W061,R061,South China Sea–East China Sea corridor,30.6,5.3,9.5,12.7,Moderate
+W062,R062,East China Sea–Yellow Sea corridor,26.6,1.4,19.3,6.3,Good
+W063,R063,East China Sea–Sea of Japan corridor,29.4,2.4,9.0,37.7,Moderate
+W064,R064,Yellow Sea–North Pacific corridor,24.6,2.6,12.5,38.2,Good
+W065,R065,Sea of Japan–South China Sea corridor,25.5,2.7,18.4,42.1,Moderate
+W066,R066,North Pacific–Persian Gulf corridor,38.2,2.9,18.4,19.7,Good
+W067,R067,South China Sea–Persian Gulf corridor,13.1,4.9,16.0,29.5,Moderate
+W068,R068,Persian Gulf–Indian Ocean corridor,37.6,2.3,17.3,25.4,Moderate
+W069,R069,Persian Gulf–Red Sea corridor,31.2,5.2,14.6,53.0,Moderate
+W070,R070,Indian Ocean–North Sea corridor,26.0,5.2,10.6,14.8,Moderate
+W071,R071,Red Sea–North Sea corridor,38.6,2.4,12.3,39.2,Moderate
+W072,R072,North Sea,25.4,2.0,19.6,53.2,Moderate
+W073,R073,North Sea,37.9,4.6,6.7,38.5,Severe
+W074,R074,North Sea–Mediterranean Sea corridor,39.9,4.3,18.3,36.1,Moderate
+W075,R075,North Sea–Mediterranean Sea corridor,17.5,1.6,8.1,22.9,Good
+W076,R076,Mediterranean Sea,37.8,4.6,13.3,25.9,Moderate
+W077,R077,Mediterranean Sea–North Pacific corridor,37.9,2.5,5.4,23.6,Moderate
+W078,R078,Mediterranean Sea–North Pacific corridor,35.2,2.9,6.5,47.6,Severe
+W079,R079,North Pacific–North Atlantic corridor,23.0,5.4,17.1,39.0,Moderate
+W080,R080,North Pacific–North Atlantic corridor,27.3,1.8,5.7,30.5,Moderate
+W081,R081,North Atlantic–North Pacific corridor,21.6,2.5,9.3,6.8,Good
+W082,R082,North Atlantic–North Pacific corridor,15.6,2.9,5.7,22.4,Moderate
+W083,R083,North Pacific–South Atlantic corridor,25.4,4.8,19.5,36.4,Moderate
+W084,R084,North Pacific–South Atlantic corridor,34.9,3.8,18.9,10.7,Good
+W085,R085,South Atlantic–South Pacific corridor,35.8,1.6,16.8,8.9,Good
+W086,R086,South Atlantic–Indian Ocean corridor,25.0,3.4,12.5,53.1,Moderate
+W087,R087,South Pacific–South Atlantic corridor,23.4,3.6,17.8,41.4,Moderate
+W088,R088,Indian Ocean–South Atlantic corridor,16.9,1.3,8.6,9.0,Good
+W089,R089,South Atlantic–Indian Ocean corridor,15.6,1.7,14.2,45.2,Good
+W090,R090,South Atlantic–Tasman Sea corridor,34.0,5.4,15.4,43.0,Moderate
+W091,R091,Indian Ocean–Tasman Sea corridor,28.9,2.6,8.5,11.3,Good
+W092,R092,Tasman Sea,17.8,3.5,16.7,17.9,Good
+W093,R093,Tasman Sea–Bay of Bengal corridor,41.1,1.6,7.1,10.4,Moderate
+W094,R094,Tasman Sea–Arabian Sea corridor,13.6,2.9,8.2,50.0,Moderate
+W095,R095,Bay of Bengal,19.4,2.3,7.8,52.2,Moderate
+W096,R096,Arabian Sea–Bay of Bengal corridor,32.7,4.5,8.0,52.3,Severe
+W097,R097,Arabian Sea–Strait of Malacca corridor,18.4,3.4,13.7,19.7,Good
+W098,R098,Bay of Bengal–Strait of Malacca corridor,25.9,2.7,12.8,5.2,Good
+W099,R099,Bay of Bengal–Strait of Malacca corridor,30.9,2.2,6.9,44.5,Moderate
+W100,R100,Strait of Malacca–Java Sea corridor,31.1,3.5,17.6,51.8,Moderate
+W101,R101,Strait of Malacca–Gulf of Thailand corridor,19.0,1.3,15.9,8.3,Good
+W102,R102,Strait of Malacca–South China Sea corridor,21.4,2.1,8.8,17.6,Good
+W103,R103,Java Sea–Philippine Sea corridor,24.1,3.7,12.8,39.9,Good
+W104,R104,Gulf of Thailand–South China Sea corridor,21.9,3.9,18.5,41.8,Moderate
+W105,R105,South China Sea,15.3,4.0,18.3,44.3,Moderate
+W106,R106,Philippine Sea–East China Sea corridor,21.2,1.4,12.9,29.9,Good
+W107,R107,South China Sea–East China Sea corridor,12.8,3.9,16.7,7.8,Good
+W108,R108,South China Sea–Yellow Sea corridor,25.0,1.8,9.2,23.6,Moderate
+W109,R109,East China Sea–Sea of Japan corridor,41.4,4.4,19.9,27.3,Moderate
+W110,R110,East China Sea–North Pacific corridor,29.7,3.4,10.7,9.8,Moderate
+W111,R111,Yellow Sea–South China Sea corridor,23.1,4.0,9.5,46.6,Moderate
+W112,R112,Sea of Japan–Persian Gulf corridor,41.9,3.4,13.0,20.5,Moderate
+W113,R113,North Pacific–Persian Gulf corridor,12.7,1.4,9.5,39.8,Good
+W114,R114,South China Sea–Indian Ocean corridor,15.9,3.2,10.5,50.9,Moderate
+W115,R115,Persian Gulf–Red Sea corridor,28.7,1.3,13.9,6.8,Good
+W116,R116,Persian Gulf–North Sea corridor,20.2,3.7,19.4,48.5,Moderate
+W117,R117,Indian Ocean–North Sea corridor,19.4,3.6,19.3,34.5,Good
+W118,R118,Red Sea–North Sea corridor,38.1,1.4,12.2,7.9,Good
+W119,R119,North Sea,16.8,4.7,15.8,26.8,Moderate
+W120,R120,North Sea–Mediterranean Sea corridor,15.2,5.4,18.2,5.9,Good
+W121,R121,North Sea–Mediterranean Sea corridor,13.5,2.6,11.0,42.2,Moderate
+W122,R122,North Sea–Mediterranean Sea corridor,31.9,5.3,18.0,37.0,Moderate
+W123,R123,Mediterranean Sea–North Pacific corridor,18.0,2.7,8.2,33.3,Good
+W124,R124,Mediterranean Sea–North Pacific corridor,14.3,3.4,11.0,45.9,Moderate
+W125,R125,Mediterranean Sea–North Atlantic corridor,16.8,4.8,17.6,31.4,Moderate
+W126,R126,North Pacific–North Atlantic corridor,21.9,4.1,14.4,26.6,Good
+W127,R127,North Pacific,14.7,4.0,18.4,30.3,Good
+W128,R128,North Atlantic–North Pacific corridor,14.2,1.7,5.7,7.6,Good
+W129,R129,North Atlantic–South Atlantic corridor,25.0,1.7,6.5,40.2,Moderate
+W130,R130,North Pacific–South Atlantic corridor,38.2,3.3,6.5,6.9,Moderate
+W131,R131,North Pacific–South Pacific corridor,13.5,3.1,8.3,18.4,Good
+W132,R132,South Atlantic–Indian Ocean corridor,23.2,2.2,19.8,21.0,Good
+W133,R133,South Atlantic,12.5,2.2,10.3,17.5,Good
+W134,R134,South Pacific–South Atlantic corridor,16.2,3.1,19.8,18.2,Good
+W135,R135,Indian Ocean,17.1,4.2,10.5,32.8,Moderate
+W136,R136,South Atlantic–Tasman Sea corridor,15.4,4.6,18.0,53.2,Moderate
+W137,R137,South Atlantic–Tasman Sea corridor,31.3,1.5,15.4,21.9,Good
+W138,R138,Indian Ocean–Tasman Sea corridor,39.2,3.1,14.8,11.0,Moderate
+W139,R139,Tasman Sea–Bay of Bengal corridor,31.5,2.2,7.9,41.8,Moderate
+W140,R140,Tasman Sea–Arabian Sea corridor,37.3,4.8,12.3,11.3,Moderate
+W141,R141,Tasman Sea–Arabian Sea corridor,25.3,4.3,16.9,23.4,Moderate
+W142,R142,Bay of Bengal,15.7,4.7,15.6,10.2,Good
+W143,R143,Arabian Sea–Strait of Malacca corridor,13.9,1.7,15.5,53.5,Good
+W144,R144,Arabian Sea–Strait of Malacca corridor,28.9,3.9,17.7,32.0,Moderate
+W145,R145,Bay of Bengal–Strait of Malacca corridor,20.8,5.4,11.3,25.3,Moderate
+W146,R146,Bay of Bengal–Java Sea corridor,15.9,1.8,14.6,35.7,Good
+W147,R147,Strait of Malacca–Gulf of Thailand corridor,17.5,4.7,17.5,34.0,Moderate
+W148,R148,Strait of Malacca–South China Sea corridor,30.2,4.3,5.2,24.3,Moderate
+W149,R149,Strait of Malacca–Philippine Sea corridor,36.1,3.5,7.6,23.1,Severe
+W150,R150,Java Sea–South China Sea corridor,36.9,4.1,7.0,24.0,Severe
+W151,R151,Gulf of Thailand–South China Sea corridor,30.5,2.7,7.6,32.8,Moderate
+W152,R152,South China Sea–East China Sea corridor,14.5,3.9,16.1,14.7,Good
+W153,R153,Philippine Sea–East China Sea corridor,22.9,1.9,16.0,24.3,Good
+W154,R154,South China Sea–Yellow Sea corridor,38.6,1.2,10.6,6.2,Moderate
+W155,R155,South China Sea–Sea of Japan corridor,32.1,4.3,11.7,32.9,Moderate
+W156,R156,East China Sea–North Pacific corridor,21.4,4.7,16.8,52.3,Moderate
+W157,R157,East China Sea–South China Sea corridor,13.9,3.2,7.4,44.4,Moderate
+W158,R158,Yellow Sea–Persian Gulf corridor,12.5,3.8,16.8,54.7,Moderate
+W159,R159,Sea of Japan–Persian Gulf corridor,20.8,2.3,7.3,36.8,Moderate
+W160,R160,North Pacific–Indian Ocean corridor,26.9,1.3,14.2,35.6,Good
+W161,R161,South China Sea–Red Sea corridor,19.3,2.6,6.3,23.1,Moderate
+W162,R162,Persian Gulf–North Sea corridor,37.8,3.0,13.0,47.2,Moderate
+W163,R163,Persian Gulf–North Sea corridor,14.0,5.2,12.7,28.5,Moderate
+W164,R164,Indian Ocean–North Sea corridor,15.4,5.1,19.2,17.6,Good
+W165,R165,Red Sea–North Sea corridor,13.6,3.0,8.3,43.9,Moderate
+W166,R166,North Sea–Mediterranean Sea corridor,41.5,2.5,9.1,37.8,Moderate
+W167,R167,North Sea–Mediterranean Sea corridor,33.4,3.0,17.7,32.0,Moderate
+W168,R168,North Sea–Mediterranean Sea corridor,26.4,4.3,13.7,31.4,Moderate
+W169,R169,North Sea–North Pacific corridor,33.0,4.3,6.9,15.4,Moderate
+W170,R170,Mediterranean Sea–North Pacific corridor,41.2,1.8,17.8,15.8,Good
+W171,R171,Mediterranean Sea–North Atlantic corridor,22.1,3.4,13.5,39.3,Good
+W172,R172,Mediterranean Sea–North Atlantic corridor,12.1,4.7,11.2,29.0,Moderate
+W173,R173,North Pacific,38.0,2.0,17.8,39.0,Moderate
+W174,R174,North Pacific,16.0,2.8,17.0,29.3,Good
+W175,R175,North Atlantic–South Atlantic corridor,40.4,2.7,9.7,41.3,Moderate
+W176,R176,North Atlantic–South Atlantic corridor,37.9,5.3,19.2,18.5,Moderate
+W177,R177,North Pacific–South Pacific corridor,20.4,2.5,11.1,8.3,Good
+W178,R178,North Pacific–Indian Ocean corridor,30.0,1.3,5.5,29.2,Moderate
+W179,R179,South Atlantic,36.5,3.5,19.0,9.9,Moderate
+W180,R180,South Atlantic,21.0,2.9,16.4,20.4,Good
+W181,R181,South Pacific–Indian Ocean corridor,23.9,2.7,9.2,44.5,Moderate
+W182,R182,Indian Ocean–Tasman Sea corridor,41.7,4.7,17.4,37.2,Moderate
+W183,R183,South Atlantic–Tasman Sea corridor,36.4,2.5,9.9,14.8,Moderate
+W184,R184,South Atlantic–Tasman Sea corridor,33.7,3.5,19.3,9.3,Good
+W185,R185,Indian Ocean–Bay of Bengal corridor,33.1,3.5,16.0,22.4,Moderate
+W186,R186,Tasman Sea–Arabian Sea corridor,13.2,1.2,13.9,30.8,Good
+W187,R187,Tasman Sea–Arabian Sea corridor,17.4,5.1,7.0,16.1,Moderate
+W188,R188,Tasman Sea–Bay of Bengal corridor,12.7,4.4,5.8,54.2,Moderate
+W189,R189,Bay of Bengal–Strait of Malacca corridor,13.8,2.1,15.2,50.8,Good
+W190,R190,Arabian Sea–Strait of Malacca corridor,24.6,4.5,14.9,23.8,Moderate
+W191,R191,Arabian Sea–Strait of Malacca corridor,33.6,1.6,13.9,46.7,Moderate
+W192,R192,Bay of Bengal–Java Sea corridor,36.8,1.3,5.3,35.1,Moderate
+W193,R193,Bay of Bengal–Gulf of Thailand corridor,12.6,3.3,16.3,14.9,Good
+W194,R194,Strait of Malacca–South China Sea corridor,22.4,3.9,14.3,19.7,Good
+W195,R195,Strait of Malacca–Philippine Sea corridor,27.8,1.3,8.7,21.1,Moderate
+W196,R196,Strait of Malacca–South China Sea corridor,32.2,3.1,7.6,23.0,Moderate
+W197,R197,Java Sea–South China Sea corridor,26.7,3.3,14.1,54.0,Moderate
+W198,R198,Gulf of Thailand–East China Sea corridor,41.9,2.9,8.4,48.1,Moderate
+W199,R199,South China Sea–East China Sea corridor,22.4,2.9,16.1,23.1,Good
+W200,R200,Philippine Sea–Yellow Sea corridor,37.0,3.7,19.5,44.4,Moderate
+W201,R201,South China Sea–Sea of Japan corridor,12.2,2.5,10.9,24.0,Good
+W202,R202,South China Sea–North Pacific corridor,26.4,4.0,7.6,29.1,Moderate
+W203,R203,East China Sea–South China Sea corridor,15.1,5.4,18.6,14.4,Good
+W204,R204,East China Sea–Persian Gulf corridor,23.6,4.1,8.5,47.1,Moderate
+W205,R205,Yellow Sea–Persian Gulf corridor,25.3,2.1,7.5,43.0,Moderate
+W206,R206,Sea of Japan–Indian Ocean corridor,14.3,3.1,15.4,21.5,Good
+W207,R207,North Pacific–Red Sea corridor,24.4,4.5,12.5,7.9,Good
+W208,R208,South China Sea–North Sea corridor,26.6,3.8,15.5,30.6,Moderate
+W209,R209,Persian Gulf–North Sea corridor,23.6,3.0,17.1,37.4,Good
+W210,R210,Persian Gulf–North Sea corridor,34.6,1.3,19.6,21.4,Good
+W211,R211,Indian Ocean–North Sea corridor,16.2,3.9,10.3,44.3,Moderate
+W212,R212,Red Sea–Mediterranean Sea corridor,24.7,1.3,15.7,44.2,Good
+W213,R213,North Sea–Mediterranean Sea corridor,26.8,1.3,8.8,11.2,Good
+W214,R214,North Sea–Mediterranean Sea corridor,34.9,3.5,7.0,50.9,Severe
+W215,R215,North Sea–North Pacific corridor,40.2,5.1,18.5,32.9,Moderate
+W216,R216,North Sea–North Pacific corridor,26.2,1.3,11.9,24.7,Moderate
+W217,R217,Mediterranean Sea–North Atlantic corridor,33.5,1.5,7.8,52.0,Moderate
+W218,R218,Mediterranean Sea–North Atlantic corridor,20.2,3.8,5.8,52.4,Moderate
+W219,R219,Mediterranean Sea–North Pacific corridor,34.7,2.7,8.6,13.2,Good
+W220,R220,North Pacific,33.2,5.4,11.1,23.0,Moderate
+W221,R221,North Pacific–South Atlantic corridor,24.5,1.8,9.9,51.1,Moderate
+W222,R222,North Atlantic–South Atlantic corridor,17.2,1.7,12.2,23.3,Good
+W223,R223,North Atlantic–South Pacific corridor,22.7,1.2,18.2,5.1,Good
+W224,R224,North Pacific–Indian Ocean corridor,34.6,5.4,8.3,9.4,Moderate
+W225,R225,North Pacific–South Atlantic corridor,24.5,4.4,6.3,38.9,Moderate
+W226,R226,South Atlantic,26.3,5.1,15.7,28.3,Moderate
+W227,R227,South Atlantic–Indian Ocean corridor,38.8,1.9,14.2,37.2,Moderate
+W228,R228,South Pacific–Tasman Sea corridor,14.9,5.2,13.4,8.5,Good
+W229,R229,Indian Ocean–Tasman Sea corridor,39.6,3.0,16.3,48.6,Moderate
+W230,R230,South Atlantic–Tasman Sea corridor,40.4,1.2,5.4,23.1,Moderate
+W231,R231,South Atlantic–Bay of Bengal corridor,34.7,2.3,15.0,29.8,Good
+W232,R232,Indian Ocean–Arabian Sea corridor,34.7,1.6,16.0,26.0,Good
+W233,R233,Tasman Sea–Arabian Sea corridor,41.5,3.4,13.6,11.1,Moderate
+W234,R234,Tasman Sea–Bay of Bengal corridor,22.7,5.5,8.7,12.0,Moderate
+W235,R235,Tasman Sea–Bay of Bengal corridor,19.2,3.9,11.0,21.5,Moderate
+W236,R236,Bay of Bengal–Strait of Malacca corridor,15.4,4.8,16.0,50.2,Moderate
+W237,R237,Arabian Sea–Strait of Malacca corridor,27.1,4.7,13.7,51.8,Moderate
+W238,R238,Arabian Sea–Java Sea corridor,33.5,4.1,7.8,34.4,Moderate
+W239,R239,Bay of Bengal–Gulf of Thailand corridor,28.5,2.6,6.9,33.7,Moderate
+W240,R240,Bay of Bengal–South China Sea corridor,14.2,5.2,13.8,28.0,Moderate
+W241,R241,Strait of Malacca–Philippine Sea corridor,33.0,3.6,19.4,44.0,Moderate
+W242,R242,Strait of Malacca–South China Sea corridor,25.7,2.9,9.4,11.0,Good
+W243,R243,Strait of Malacca–South China Sea corridor,33.7,3.3,9.7,24.7,Moderate
+W244,R244,Java Sea–East China Sea corridor,29.8,4.0,17.2,53.5,Moderate
+W245,R245,Gulf of Thailand–East China Sea corridor,27.3,3.7,13.4,29.8,Moderate
+W246,R246,South China Sea–Yellow Sea corridor,38.5,4.0,16.4,18.8,Moderate
+W247,R247,Philippine Sea–Sea of Japan corridor,23.0,1.4,7.9,8.8,Good
+W248,R248,South China Sea–North Pacific corridor,25.2,4.0,7.9,32.1,Moderate
+W249,R249,South China Sea,41.9,1.7,17.1,12.7,Good
+W250,R250,East China Sea–Persian Gulf corridor,22.4,3.5,7.2,8.7,Moderate
+W251,R251,East China Sea–Persian Gulf corridor,23.8,5.1,12.0,14.9,Good
+W252,R252,Yellow Sea–Indian Ocean corridor,30.2,3.5,8.6,36.9,Moderate
+W253,R253,Sea of Japan–Red Sea corridor,40.7,1.7,15.0,19.9,Good
+W254,R254,North Pacific–North Sea corridor,38.1,2.5,9.8,54.8,Moderate
+W255,R255,South China Sea–North Sea corridor,30.3,4.6,12.5,30.3,Moderate
+W256,R256,Persian Gulf–North Sea corridor,20.0,5.4,9.7,44.0,Moderate
+W257,R257,Persian Gulf–North Sea corridor,32.1,3.5,7.0,15.8,Moderate
+W258,R258,Indian Ocean–Mediterranean Sea corridor,30.1,4.6,8.0,14.2,Moderate
+W259,R259,Red Sea–Mediterranean Sea corridor,29.5,3.0,8.4,15.0,Moderate
+W260,R260,North Sea–Mediterranean Sea corridor,20.4,4.5,16.5,26.8,Moderate
+W261,R261,North Sea–North Pacific corridor,40.4,5.1,6.7,6.5,Severe
+W262,R262,North Sea–North Pacific corridor,38.0,4.1,6.4,13.7,Moderate
+W263,R263,North Sea–North Atlantic corridor,21.3,5.1,7.9,22.3,Moderate
+W264,R264,Mediterranean Sea–North Atlantic corridor,23.5,2.2,5.6,35.8,Moderate
+W265,R265,Mediterranean Sea–North Pacific corridor,21.4,1.9,19.1,26.3,Good
+W266,R266,Mediterranean Sea–North Pacific corridor,40.9,3.9,6.6,23.6,Severe
+W267,R267,North Pacific–South Atlantic corridor,18.9,3.2,7.8,38.7,Moderate
+W268,R268,North Pacific–South Atlantic corridor,33.1,3.6,18.7,46.8,Moderate
+W269,R269,North Atlantic–South Pacific corridor,30.4,4.7,16.2,26.9,Moderate
+W270,R270,North Atlantic–Indian Ocean corridor,34.8,3.7,18.0,6.2,Good
+W271,R271,North Pacific–South Atlantic corridor,38.5,2.4,19.6,23.0,Moderate
+W272,R272,North Pacific–South Atlantic corridor,33.9,2.0,7.5,39.9,Moderate
+W273,R273,South Atlantic–Indian Ocean corridor,20.0,5.0,9.0,47.4,Moderate
+W274,R274,South Atlantic–Tasman Sea corridor,29.1,5.0,10.9,45.8,Severe
+W275,R275,South Pacific–Tasman Sea corridor,28.4,1.4,9.4,43.6,Moderate
+W276,R276,Indian Ocean–Tasman Sea corridor,26.8,2.5,8.6,47.0,Moderate
+W277,R277,South Atlantic–Bay of Bengal corridor,35.6,4.0,18.5,42.7,Moderate
+W278,R278,South Atlantic–Arabian Sea corridor,30.7,1.6,15.5,37.3,Good
+W279,R279,Indian Ocean–Arabian Sea corridor,16.1,1.9,19.4,13.1,Good
+W280,R280,Tasman Sea–Bay of Bengal corridor,22.0,1.7,17.8,48.3,Good
+W281,R281,Tasman Sea–Bay of Bengal corridor,13.8,3.5,5.8,48.6,Moderate
+W282,R282,Tasman Sea–Strait of Malacca corridor,18.5,3.0,17.1,33.3,Good
+W283,R283,Bay of Bengal–Strait of Malacca corridor,15.8,1.4,8.6,9.4,Good
+W284,R284,Arabian Sea–Java Sea corridor,29.9,4.5,7.2,40.2,Severe
+W285,R285,Arabian Sea–Gulf of Thailand corridor,22.1,3.4,9.9,14.3,Good
+W286,R286,Bay of Bengal–South China Sea corridor,23.7,4.9,8.2,47.5,Moderate
+W287,R287,Bay of Bengal–Philippine Sea corridor,16.2,4.9,7.1,22.2,Moderate
+W288,R288,Strait of Malacca–South China Sea corridor,39.5,4.6,8.9,14.8,Moderate
+W289,R289,Strait of Malacca–South China Sea corridor,33.9,2.1,6.3,25.9,Moderate
+W290,R290,Strait of Malacca–East China Sea corridor,30.8,2.7,9.5,53.6,Moderate
+W291,R291,Java Sea–East China Sea corridor,12.1,5.2,12.9,20.6,Moderate
+W292,R292,Gulf of Thailand–Yellow Sea corridor,35.0,1.7,10.3,8.5,Moderate
+W293,R293,South China Sea–Sea of Japan corridor,30.3,3.8,9.9,27.6,Moderate
+W294,R294,Philippine Sea–North Pacific corridor,29.1,2.3,6.4,13.6,Moderate
+W295,R295,South China Sea,33.4,4.6,8.4,53.6,Severe
+W296,R296,South China Sea–Persian Gulf corridor,15.9,3.3,16.3,24.3,Good
+W297,R297,East China Sea–Persian Gulf corridor,19.8,2.3,10.4,32.5,Good
+W298,R298,East China Sea–Indian Ocean corridor,14.4,1.9,13.5,22.5,Good
+W299,R299,Yellow Sea–Red Sea corridor,39.8,3.7,11.1,26.3,Moderate
+W300,R300,Sea of Japan–North Sea corridor,15.2,4.7,14.7,17.7,Good
+W301,R301,North Pacific–North Sea corridor,31.6,5.1,8.1,5.9,Moderate
+W302,R302,South China Sea–North Sea corridor,38.1,3.5,17.0,48.0,Moderate
+W303,R303,Persian Gulf–North Sea corridor,20.8,5.0,8.7,13.3,Moderate
+W304,R304,Persian Gulf–Mediterranean Sea corridor,23.2,2.6,15.4,32.9,Good
+W305,R305,Indian Ocean–Mediterranean Sea corridor,17.0,4.4,19.8,33.0,Good
+W306,R306,Red Sea–Mediterranean Sea corridor,12.6,3.0,8.0,21.6,Moderate
+W307,R307,North Sea–North Pacific corridor,34.0,1.8,13.2,29.5,Good
+W308,R308,North Sea–North Pacific corridor,19.0,5.2,7.3,27.1,Moderate
+W309,R309,North Sea–North Atlantic corridor,28.4,2.6,18.0,21.0,Good
+W310,R310,North Sea–North Atlantic corridor,29.8,4.7,17.0,6.0,Moderate
+W311,R311,Mediterranean Sea–North Pacific corridor,17.5,3.8,10.2,17.5,Good
+W312,R312,Mediterranean Sea–North Pacific corridor,36.8,1.5,19.8,54.2,Moderate
+W313,R313,Mediterranean Sea–South Atlantic corridor,24.7,4.0,9.9,50.2,Moderate
+W314,R314,North Pacific–South Atlantic corridor,17.2,3.9,13.7,12.5,Good
+W315,R315,North Pacific–South Pacific corridor,15.7,3.7,11.8,37.8,Moderate
+W316,R316,North Atlantic–Indian Ocean corridor,14.8,4.2,15.7,22.4,Good
+W317,R317,North Atlantic–South Atlantic corridor,39.8,2.1,18.9,16.3,Good
+W318,R318,North Pacific–South Atlantic corridor,35.5,2.1,17.9,15.6,Good
+W319,R319,North Pacific–Indian Ocean corridor,16.5,1.8,16.1,46.1,Good
+W320,R320,South Atlantic–Tasman Sea corridor,20.0,3.8,12.7,35.1,Good
+W321,R321,South Atlantic–Tasman Sea corridor,18.4,4.8,6.6,18.1,Moderate
+W322,R322,South Pacific–Tasman Sea corridor,14.3,3.5,16.2,9.9,Good
+W323,R323,Indian Ocean–Bay of Bengal corridor,21.1,1.9,13.3,28.8,Good
+W324,R324,South Atlantic–Arabian Sea corridor,23.9,5.4,18.2,33.1,Moderate
+W325,R325,South Atlantic–Arabian Sea corridor,23.4,3.5,13.0,32.8,Good
+W326,R326,Indian Ocean–Bay of Bengal corridor,35.7,3.5,16.7,51.6,Moderate
+W327,R327,Tasman Sea–Bay of Bengal corridor,15.6,2.8,7.6,14.2,Good
+W328,R328,Tasman Sea–Strait of Malacca corridor,22.0,1.4,11.4,37.7,Good
+W329,R329,Tasman Sea–Strait of Malacca corridor,15.6,2.3,16.4,32.5,Good
+W330,R330,Bay of Bengal–Java Sea corridor,40.7,5.5,10.4,12.2,Moderate
+W331,R331,Arabian Sea–Gulf of Thailand corridor,12.1,4.5,18.7,33.4,Moderate
+W332,R332,Arabian Sea–South China Sea corridor,16.7,3.8,8.7,11.7,Good
+W333,R333,Bay of Bengal–Philippine Sea corridor,38.8,1.9,16.0,18.1,Good
+W334,R334,Bay of Bengal–South China Sea corridor,23.2,2.8,8.8,50.3,Moderate
+W335,R335,Strait of Malacca–South China Sea corridor,31.4,3.5,19.0,39.9,Moderate
+W336,R336,Strait of Malacca–East China Sea corridor,33.1,4.3,14.7,15.4,Good
+W337,R337,Strait of Malacca–East China Sea corridor,12.2,2.3,19.6,12.7,Good
+W338,R338,Java Sea–Yellow Sea corridor,16.0,4.8,10.7,52.6,Moderate
+W339,R339,Gulf of Thailand–Sea of Japan corridor,24.7,3.1,9.8,24.0,Moderate
+W340,R340,South China Sea–North Pacific corridor,31.9,3.7,17.1,8.7,Good
+W341,R341,Philippine Sea–South China Sea corridor,28.6,3.7,18.6,30.6,Moderate
+W342,R342,South China Sea–Persian Gulf corridor,38.2,3.5,16.4,22.4,Moderate
+W343,R343,South China Sea–Persian Gulf corridor,26.1,4.0,9.7,5.3,Moderate
+W344,R344,East China Sea–Indian Ocean corridor,38.2,3.3,16.1,5.7,Moderate
+W345,R345,East China Sea–Red Sea corridor,41.5,5.4,19.0,34.7,Moderate
+W346,R346,Yellow Sea–North Sea corridor,15.1,2.1,10.8,31.8,Good
+W347,R347,Sea of Japan–North Sea corridor,28.0,2.7,14.4,45.5,Moderate
+W348,R348,North Pacific–North Sea corridor,32.9,4.5,6.2,36.4,Severe
+W349,R349,South China Sea–North Sea corridor,22.6,3.7,5.2,18.0,Moderate
+W350,R350,Persian Gulf–Mediterranean Sea corridor,37.7,1.3,8.0,46.7,Moderate
+W351,R351,Persian Gulf–Mediterranean Sea corridor,31.1,2.8,6.2,26.5,Moderate
+W352,R352,Indian Ocean–Mediterranean Sea corridor,15.4,2.5,17.4,16.3,Good
+W353,R353,Red Sea–North Pacific corridor,23.3,1.3,17.9,17.9,Good
+W354,R354,North Sea–North Pacific corridor,40.6,4.7,18.5,15.2,Moderate
+W355,R355,North Sea–North Atlantic corridor,26.1,2.4,8.7,12.9,Good
+W356,R356,North Sea–North Atlantic corridor,16.4,5.3,6.9,45.1,Severe
+W357,R357,North Sea–North Pacific corridor,29.1,1.4,16.9,15.2,Good
+W358,R358,Mediterranean Sea–North Pacific corridor,32.6,4.3,19.4,31.5,Moderate
+W359,R359,Mediterranean Sea–South Atlantic corridor,27.3,2.4,17.4,25.0,Good
+W360,R360,Mediterranean Sea–South Atlantic corridor,28.9,3.2,10.5,40.7,Moderate
+W361,R361,North Pacific–South Pacific corridor,21.6,3.1,13.8,49.9,Moderate
+W362,R362,North Pacific–Indian Ocean corridor,37.5,3.1,11.7,14.5,Moderate
+W363,R363,North Atlantic–South Atlantic corridor,14.4,4.1,9.1,37.2,Moderate
+W364,R364,North Atlantic–South Atlantic corridor,21.4,4.7,11.1,7.5,Moderate
+W365,R365,North Pacific–Indian Ocean corridor,20.4,3.3,10.9,38.2,Moderate
+W366,R366,North Pacific–Tasman Sea corridor,41.2,2.0,6.7,49.9,Severe
+W367,R367,South Atlantic–Tasman Sea corridor,31.9,2.5,12.9,54.8,Moderate
+W368,R368,South Atlantic–Tasman Sea corridor,23.8,5.4,16.8,51.6,Moderate
+W369,R369,South Pacific–Bay of Bengal corridor,39.6,3.2,19.0,8.7,Moderate
+W370,R370,Indian Ocean–Arabian Sea corridor,16.7,4.6,19.1,7.0,Good
+W371,R371,South Atlantic–Arabian Sea corridor,12.8,3.7,19.7,42.1,Moderate
+W372,R372,South Atlantic–Bay of Bengal corridor,38.9,1.9,13.8,14.9,Good
+W373,R373,Indian Ocean–Bay of Bengal corridor,23.4,4.7,12.8,42.4,Moderate
+W374,R374,Tasman Sea–Strait of Malacca corridor,38.1,3.8,13.8,29.8,Moderate
+W375,R375,Tasman Sea–Strait of Malacca corridor,20.6,4.0,18.1,39.9,Good
+W376,R376,Tasman Sea–Strait of Malacca corridor,22.2,2.1,15.6,47.1,Good
+W377,R377,Bay of Bengal–Gulf of Thailand corridor,30.9,5.2,19.6,28.3,Moderate
+W378,R378,Arabian Sea–South China Sea corridor,25.2,4.4,7.8,42.3,Severe
+W379,R379,Arabian Sea–Philippine Sea corridor,31.5,2.8,5.1,13.3,Moderate
+W380,R380,Bay of Bengal–South China Sea corridor,32.3,1.5,14.5,5.6,Good
+W381,R381,Bay of Bengal–South China Sea corridor,14.6,5.0,14.2,7.2,Good
+W382,R382,Strait of Malacca–East China Sea corridor,41.0,2.2,5.6,44.1,Severe
+W383,R383,Strait of Malacca–East China Sea corridor,41.9,2.0,13.7,25.8,Moderate
+W384,R384,Strait of Malacca–Yellow Sea corridor,19.3,3.6,8.8,6.1,Good
+W385,R385,Java Sea–Sea of Japan corridor,13.6,4.9,11.3,22.8,Moderate
+W386,R386,Gulf of Thailand–North Pacific corridor,35.8,5.4,17.9,46.9,Severe
+W387,R387,South China Sea,35.3,2.8,13.6,6.6,Good
+W388,R388,Philippine Sea–Persian Gulf corridor,25.4,2.3,16.1,51.2,Moderate
+W389,R389,South China Sea–Persian Gulf corridor,12.1,3.1,14.9,50.8,Moderate
+W390,R390,South China Sea–Indian Ocean corridor,40.9,4.4,18.5,35.3,Moderate
+W391,R391,East China Sea–Red Sea corridor,18.2,3.1,17.8,52.6,Moderate
+W392,R392,East China Sea–North Sea corridor,16.8,1.5,19.1,18.9,Good
+W393,R393,Yellow Sea–North Sea corridor,20.9,4.8,5.5,11.8,Moderate
+W394,R394,Sea of Japan–North Sea corridor,37.1,3.2,5.7,7.3,Moderate
+W395,R395,North Pacific–North Sea corridor,37.2,4.1,13.8,28.5,Moderate
+W396,R396,South China Sea–Mediterranean Sea corridor,18.9,2.5,15.7,12.8,Good
+W397,R397,Persian Gulf–Mediterranean Sea corridor,38.3,2.1,5.9,29.2,Moderate
+W398,R398,Persian Gulf–Mediterranean Sea corridor,28.6,5.0,16.0,34.9,Moderate
+W399,R399,Indian Ocean–North Pacific corridor,20.5,4.6,17.4,54.7,Moderate
+W400,R400,Red Sea–North Pacific corridor,18.2,2.4,16.6,5.4,Good
+W401,R401,North Sea–North Atlantic corridor,36.5,3.7,14.4,12.0,Moderate
+W402,R402,North Sea–North Atlantic corridor,34.3,3.6,18.3,25.9,Moderate
+W403,R403,North Sea–North Pacific corridor,41.0,3.6,12.6,17.5,Moderate
+W404,R404,North Sea–North Pacific corridor,15.3,4.9,18.8,47.1,Moderate
+W405,R405,Mediterranean Sea–South Atlantic corridor,22.8,2.7,10.1,6.8,Good
+W406,R406,Mediterranean Sea–South Atlantic corridor,16.0,2.9,15.5,25.8,Good
+W407,R407,Mediterranean Sea–South Pacific corridor,17.1,4.0,9.3,13.3,Good
+W408,R408,North Pacific–Indian Ocean corridor,17.5,2.3,15.8,12.3,Good
+W409,R409,North Pacific–South Atlantic corridor,32.8,3.7,17.4,8.8,Good
+W410,R410,North Atlantic–South Atlantic corridor,14.9,5.3,16.4,42.8,Moderate
+W411,R411,North Atlantic–Indian Ocean corridor,26.9,2.1,13.1,28.7,Good
+W412,R412,North Pacific–Tasman Sea corridor,14.6,3.4,19.5,25.5,Good
+W413,R413,North Pacific–Tasman Sea corridor,14.2,5.3,16.4,28.2,Moderate
+W414,R414,South Atlantic–Tasman Sea corridor,18.6,2.2,18.1,18.1,Good
+W415,R415,South Atlantic–Bay of Bengal corridor,28.5,1.9,10.1,47.1,Moderate
+W416,R416,South Pacific–Arabian Sea corridor,33.1,4.7,16.1,46.8,Moderate
+W417,R417,Indian Ocean–Arabian Sea corridor,28.0,2.2,15.4,49.0,Moderate
+W418,R418,South Atlantic–Bay of Bengal corridor,13.2,4.9,8.0,6.9,Moderate
+W419,R419,South Atlantic–Bay of Bengal corridor,26.9,3.1,8.7,49.1,Moderate
+W420,R420,Indian Ocean–Strait of Malacca corridor,33.5,2.4,8.1,25.4,Moderate
+W421,R421,Tasman Sea–Strait of Malacca corridor,40.1,3.0,10.1,42.0,Severe
+W422,R422,Tasman Sea–Strait of Malacca corridor,19.4,5.1,5.1,49.0,Severe
+W423,R423,Tasman Sea–Java Sea corridor,33.1,5.5,16.3,7.3,Moderate
+W424,R424,Bay of Bengal–South China Sea corridor,15.9,3.3,19.8,34.6,Good
+W425,R425,Arabian Sea–Philippine Sea corridor,27.4,4.3,18.5,45.0,Moderate
+W426,R426,Arabian Sea–South China Sea corridor,19.0,3.8,10.7,44.3,Moderate
+W427,R427,Bay of Bengal–South China Sea corridor,25.7,4.3,9.3,54.0,Moderate
+W428,R428,Bay of Bengal–East China Sea corridor,14.2,1.4,10.9,26.1,Good
+W429,R429,Strait of Malacca–East China Sea corridor,27.2,5.4,19.2,23.2,Moderate
+W430,R430,Strait of Malacca–Yellow Sea corridor,36.0,3.8,20.0,42.6,Moderate
+W431,R431,Strait of Malacca–Sea of Japan corridor,38.2,4.0,6.3,51.6,Severe
+W432,R432,Java Sea–North Pacific corridor,31.3,5.0,14.8,25.2,Moderate
+W433,R433,Gulf of Thailand–South China Sea corridor,32.4,5.3,8.6,25.8,Moderate
+W434,R434,South China Sea–Persian Gulf corridor,33.6,3.5,6.7,53.5,Severe
+W435,R435,Philippine Sea–Persian Gulf corridor,16.0,1.2,6.2,19.6,Good
+W436,R436,South China Sea–Indian Ocean corridor,12.7,1.3,9.8,29.8,Good
+W437,R437,South China Sea–Red Sea corridor,20.8,3.8,7.9,16.0,Moderate
+W438,R438,East China Sea–North Sea corridor,36.1,5.0,5.7,36.8,Severe
+W439,R439,East China Sea–North Sea corridor,35.9,4.3,11.8,30.1,Moderate
+W440,R440,Yellow Sea–North Sea corridor,30.7,2.1,15.5,33.5,Good
+W441,R441,Sea of Japan–North Sea corridor,28.3,2.1,16.8,27.3,Good
+W442,R442,North Pacific–Mediterranean Sea corridor,13.2,3.3,17.6,6.1,Good
+W443,R443,South China Sea–Mediterranean Sea corridor,20.0,1.8,7.2,49.8,Moderate
+W444,R444,Persian Gulf–Mediterranean Sea corridor,13.1,1.8,19.3,37.6,Good
+W445,R445,Persian Gulf–North Pacific corridor,23.6,2.7,13.9,48.0,Good
+W446,R446,Indian Ocean–North Pacific corridor,34.8,2.7,13.9,42.5,Moderate
+W447,R447,Red Sea–North Atlantic corridor,29.4,3.7,14.8,36.7,Moderate
+W448,R448,North Sea–North Atlantic corridor,19.1,4.6,7.3,6.7,Moderate
+W449,R449,North Sea–North Pacific corridor,39.8,4.0,7.7,18.4,Moderate
+W450,R450,North Sea–North Pacific corridor,14.3,1.5,5.6,25.0,Moderate
+W451,R451,North Sea–South Atlantic corridor,36.1,2.3,5.8,23.7,Moderate
+W452,R452,Mediterranean Sea–South Atlantic corridor,12.9,4.0,8.5,33.1,Moderate
+W453,R453,Mediterranean Sea–South Pacific corridor,22.2,2.4,11.1,39.0,Good
+W454,R454,Mediterranean Sea–Indian Ocean corridor,31.8,3.3,11.3,20.1,Moderate
+W455,R455,North Pacific–South Atlantic corridor,34.7,4.5,18.6,54.4,Moderate
+W456,R456,North Pacific–South Atlantic corridor,36.9,3.3,12.6,30.6,Moderate
+W457,R457,North Atlantic–Indian Ocean corridor,39.4,3.7,5.4,12.3,Moderate
+W458,R458,North Atlantic–Tasman Sea corridor,35.5,4.5,14.9,42.1,Severe
+W459,R459,North Pacific–Tasman Sea corridor,31.9,1.7,15.9,16.0,Good
+W460,R460,North Pacific–Tasman Sea corridor,31.6,1.3,17.1,34.3,Good
+W461,R461,South Atlantic–Bay of Bengal corridor,17.9,1.6,15.1,8.3,Good
+W462,R462,South Atlantic–Arabian Sea corridor,34.7,1.6,5.4,13.0,Moderate
+W463,R463,South Pacific–Arabian Sea corridor,29.4,1.4,5.8,9.0,Moderate
+W464,R464,Indian Ocean–Bay of Bengal corridor,16.0,1.3,9.0,17.4,Good
+W465,R465,South Atlantic–Bay of Bengal corridor,18.8,3.1,5.9,27.1,Moderate
+W466,R466,South Atlantic–Strait of Malacca corridor,21.9,3.0,19.7,41.6,Moderate
+W467,R467,Indian Ocean–Strait of Malacca corridor,31.5,3.8,6.4,11.3,Moderate
+W468,R468,Tasman Sea–Strait of Malacca corridor,41.0,4.0,16.5,50.3,Moderate
+W469,R469,Tasman Sea–Java Sea corridor,36.5,3.0,7.6,43.9,Severe
+W470,R470,Tasman Sea–Gulf of Thailand corridor,21.1,3.1,18.1,26.6,Good
+W471,R471,Bay of Bengal–Philippine Sea corridor,30.4,2.4,6.6,37.4,Moderate
+W472,R472,Arabian Sea–South China Sea corridor,34.4,5.5,11.9,7.2,Moderate
+W473,R473,Arabian Sea–South China Sea corridor,15.2,4.6,17.7,35.6,Moderate
+W474,R474,Bay of Bengal–East China Sea corridor,42.0,3.9,9.3,48.9,Severe
+W475,R475,Bay of Bengal–East China Sea corridor,20.0,4.7,9.8,37.4,Moderate
+W476,R476,Strait of Malacca–Yellow Sea corridor,19.7,2.5,14.8,23.3,Good
+W477,R477,Strait of Malacca–Sea of Japan corridor,22.1,2.3,6.1,20.4,Moderate
+W478,R478,Strait of Malacca–North Pacific corridor,21.2,3.3,18.3,34.3,Good
+W479,R479,Java Sea–South China Sea corridor,36.7,4.3,8.5,53.3,Severe
+W480,R480,Gulf of Thailand–Persian Gulf corridor,31.7,1.2,13.2,51.3,Moderate
+W481,R481,South China Sea–Persian Gulf corridor,12.9,5.2,18.3,54.2,Moderate
+W482,R482,Philippine Sea–Indian Ocean corridor,32.2,1.9,6.0,28.9,Moderate
+W483,R483,South China Sea–Red Sea corridor,31.0,5.0,18.3,42.2,Moderate
+W484,R484,South China Sea–North Sea corridor,25.8,4.7,8.3,44.6,Severe
+W485,R485,East China Sea–North Sea corridor,28.6,3.6,9.3,48.4,Moderate
+W486,R486,East China Sea–North Sea corridor,31.3,4.3,7.6,47.3,Severe
+W487,R487,Yellow Sea–North Sea corridor,21.0,5.3,9.4,42.9,Moderate
+W488,R488,Sea of Japan–Mediterranean Sea corridor,31.7,4.2,16.5,35.5,Moderate
+W489,R489,North Pacific–Mediterranean Sea corridor,15.9,1.9,14.5,11.9,Good
+W490,R490,South China Sea–Mediterranean Sea corridor,29.5,3.2,15.7,48.9,Moderate
+W491,R491,Persian Gulf–North Pacific corridor,14.2,2.4,18.4,26.0,Good
+W492,R492,Persian Gulf–North Pacific corridor,28.7,2.5,6.0,20.3,Moderate
+W493,R493,Indian Ocean–North Atlantic corridor,33.9,1.8,12.1,27.1,Good
+W494,R494,Red Sea–North Atlantic corridor,19.4,3.8,16.9,36.2,Good
+W495,R495,North Sea–North Pacific corridor,13.4,5.0,8.7,19.6,Moderate
+W496,R496,North Sea–North Pacific corridor,30.3,2.9,17.5,31.1,Good
+W497,R497,North Sea–South Atlantic corridor,23.4,5.5,7.8,35.7,Moderate
+W498,R498,North Sea–South Atlantic corridor,33.9,4.5,10.7,14.5,Moderate
+W499,R499,Mediterranean Sea–South Pacific corridor,30.2,4.0,16.8,19.4,Good
+W500,R500,Mediterranean Sea–Indian Ocean corridor,25.8,4.8,19.8,38.0,Moderate
+W501,R501,Bay of Bengal–North Sea corridor,32.0,3.2,9.7,47.6,Moderate
+W502,R502,Bay of Bengal–North Sea corridor,41.7,2.7,7.3,12.6,Moderate
+W503,R503,Bay of Bengal–North Sea corridor,32.3,5.5,9.8,20.4,Moderate
+W504,R504,East China Sea–North Pacific corridor,19.6,1.9,16.3,51.3,Good
+W505,R505,East China Sea–North Pacific corridor,22.6,1.6,6.1,51.0,Moderate
+W506,R506,Strait of Malacca–North Sea corridor,18.3,4.8,16.0,18.9,Good
+W507,R507,Strait of Malacca–North Sea corridor,12.4,5.5,13.6,5.7,Good
+W508,R508,Indian Ocean–Bay of Bengal corridor,27.6,4.0,10.9,30.5,Moderate
+W509,R509,Indian Ocean–Bay of Bengal corridor,22.8,1.3,6.5,39.4,Moderate
+W510,R510,Arabian Sea–Strait of Malacca corridor,30.8,5.5,5.5,14.8,Moderate
+W511,R511,Persian Gulf–North Sea corridor,21.2,4.8,8.3,27.0,Moderate
+W512,R512,Bay of Bengal–Arabian Sea corridor,11.0,1.8,12.7,17.7,Good
+W513,R513,Bay of Bengal–Arabian Sea corridor,11.4,2.5,15.6,18.2,Good
+W514,R514,Arabian Sea,26.9,3.4,9.0,31.9,Moderate
+W515,R515,Arabian Sea,18.7,2.4,14.6,14.5,Good
+W516,R516,Arabian Sea–Bay of Bengal corridor,27.3,3.8,12.5,23.5,Moderate
+W517,R517,Arabian Sea–Bay of Bengal corridor,15.6,2.0,16.9,6.5,Good
+W518,R518,Bay of Bengal,15.6,1.1,16.8,16.9,Good
+W519,R519,Bay of Bengal,25.1,3.7,12.9,22.5,Moderate
+W520,R520,Bay of Bengal–Strait of Malacca corridor,22.1,3.9,11.3,28.5,Moderate
+W521,R521,Bay of Bengal–Strait of Malacca corridor,33.9,3.8,9.0,21.8,Moderate
+W522,R522,Strait of Malacca,29.8,3.4,12.0,22.8,Moderate
+W523,R523,Strait of Malacca,20.5,1.5,19.5,7.4,Good
+W524,R524,Strait of Malacca,26.6,3.0,10.3,31.3,Moderate
+W525,R525,Strait of Malacca,13.3,2.4,16.3,4.2,Good
+W526,R526,Strait of Malacca–Java Sea corridor,30.6,2.6,11.1,32.9,Moderate
+W527,R527,Strait of Malacca–Java Sea corridor,22.9,2.4,12.6,14.7,Good
+W528,R528,Java Sea–Gulf of Thailand corridor,15.5,2.4,18.6,13.4,Good
+W529,R529,Java Sea–Gulf of Thailand corridor,14.0,2.4,16.6,12.8,Good
+W530,R530,Gulf of Thailand–South China Sea corridor,13.1,2.2,13.7,17.3,Good
+W531,R531,Gulf of Thailand–South China Sea corridor,21.0,2.6,12.5,17.9,Good
+W532,R532,South China Sea–Philippine Sea corridor,22.8,3.1,9.7,29.3,Moderate
+W533,R533,South China Sea–Philippine Sea corridor,25.9,3.0,12.8,24.7,Moderate
+W534,R534,Philippine Sea–South China Sea corridor,28.0,3.2,9.1,22.8,Moderate
+W535,R535,Philippine Sea–South China Sea corridor,28.2,3.5,8.5,22.9,Moderate
+W536,R536,South China Sea,14.0,2.6,19.0,13.8,Good
+W537,R537,South China Sea,29.6,2.6,11.6,21.6,Moderate
+W538,R538,South China Sea–East China Sea corridor,18.8,2.5,18.5,9.0,Good
+W539,R539,South China Sea–East China Sea corridor,33.5,4.0,8.9,24.7,Moderate
+W540,R540,East China Sea,32.4,4.2,9.1,18.7,Moderate
+W541,R541,East China Sea,24.9,3.3,10.7,20.6,Moderate
+W542,R542,East China Sea–Yellow Sea corridor,27.7,3.9,12.9,24.4,Moderate
+W543,R543,East China Sea–Yellow Sea corridor,16.6,2.3,15.4,6.3,Good
+W544,R544,Yellow Sea–Sea of Japan corridor,29.4,3.0,8.5,25.7,Moderate
+W545,R545,Yellow Sea–Sea of Japan corridor,32.0,4.0,12.2,25.2,Moderate
+W546,R546,Sea of Japan–North Pacific corridor,17.7,2.3,18.3,6.8,Good
+W547,R547,Sea of Japan–North Pacific corridor,14.2,1.6,15.9,11.4,Good
+W548,R548,North Pacific–South China Sea corridor,31.3,3.7,12.4,21.6,Moderate
+W549,R549,North Pacific–South China Sea corridor,11.7,1.9,19.1,13.5,Good
+W550,R550,South China Sea–Persian Gulf corridor,27.5,4.2,13.4,22.4,Moderate
+W551,R551,South China Sea–Persian Gulf corridor,23.0,1.1,15.9,7.6,Good
+W552,R552,Persian Gulf,20.1,2.4,19.9,9.5,Good
+W553,R553,Persian Gulf,28.0,3.8,10.1,18.3,Moderate
+W554,R554,Persian Gulf–Indian Ocean corridor,29.9,2.8,8.8,36.6,Moderate
+W555,R555,Persian Gulf–Indian Ocean corridor,16.7,2.8,17.4,4.6,Good
+W556,R556,Indian Ocean–Red Sea corridor,16.1,1.4,16.3,4.1,Good
+W557,R557,Indian Ocean–Red Sea corridor,45.5,6.7,5.0,60.3,Severe
+W558,R558,Red Sea–North Sea corridor,10.7,1.9,13.0,14.9,Good
+W559,R559,Red Sea–North Sea corridor,20.2,2.3,15.3,7.0,Good
+W560,R560,North Sea,23.2,1.5,14.7,8.9,Good
+W561,R561,North Sea,15.8,2.6,15.7,10.8,Good
+W562,R562,North Sea,33.9,3.6,12.9,35.2,Moderate
+W563,R563,North Sea,20.1,1.1,19.1,16.9,Good
+W564,R564,North Sea,21.6,1.2,18.4,17.0,Good
+W565,R565,North Sea,22.5,4.1,8.8,22.2,Moderate
+W566,R566,North Sea–Mediterranean Sea corridor,29.5,3.7,9.1,27.9,Moderate
+W567,R567,North Sea–Mediterranean Sea corridor,20.9,1.1,17.9,6.7,Good
+W568,R568,Mediterranean Sea,19.2,2.6,18.3,17.2,Good
+W569,R569,Mediterranean Sea,14.5,2.3,19.5,9.0,Good
+W570,R570,Mediterranean Sea,31.7,3.6,10.8,23.0,Moderate
+W571,R571,Mediterranean Sea,11.5,1.7,19.5,6.8,Good
+W572,R572,Mediterranean Sea–North Pacific corridor,25.7,4.1,12.1,37.9,Moderate
+W573,R573,Mediterranean Sea–North Pacific corridor,42.1,5.2,5.2,66.9,Severe
+W574,R574,North Pacific,15.0,1.2,14.5,12.3,Good
+W575,R575,North Pacific,30.5,3.4,11.6,31.6,Moderate
+W576,R576,North Pacific–North Atlantic corridor,24.0,3.2,10.2,33.0,Moderate
+W577,R577,North Pacific–North Atlantic corridor,13.8,1.9,12.9,5.4,Good
+W578,R578,North Atlantic,25.1,2.9,10.4,35.0,Moderate
+W579,R579,North Atlantic,26.2,3.8,12.8,26.3,Moderate
+W580,R580,North Atlantic–North Pacific corridor,32.8,2.8,11.9,22.6,Moderate
+W581,R581,North Atlantic–North Pacific corridor,13.1,2.6,13.5,11.8,Good
+W582,R582,North Pacific,29.5,3.5,13.2,37.8,Moderate
+W583,R583,North Pacific,10.6,2.5,17.8,5.6,Good
+W584,R584,North Pacific–South Atlantic corridor,21.3,2.0,17.4,10.0,Good
+W585,R585,North Pacific–South Atlantic corridor,32.0,3.5,11.6,32.3,Moderate
+W586,R586,South Atlantic,30.5,2.8,11.2,21.7,Moderate
+W587,R587,South Atlantic,40.0,5.6,6.3,52.4,Severe
+W588,R588,South Atlantic–South Pacific corridor,18.4,2.3,13.6,13.3,Good
+W589,R589,South Atlantic–South Pacific corridor,24.2,3.2,10.7,37.1,Moderate
+W590,R590,South Pacific–Indian Ocean corridor,32.5,2.5,8.4,25.2,Moderate
+W591,R591,South Pacific–Indian Ocean corridor,32.1,3.4,13.2,28.3,Moderate
+W592,R592,Indian Ocean–South Atlantic corridor,29.0,3.8,10.6,32.7,Moderate
+W593,R593,Indian Ocean–South Atlantic corridor,43.0,6.6,4.5,57.3,Severe
+W594,R594,South Atlantic,28.3,4.2,12.2,37.4,Moderate
+W595,R595,South Atlantic,11.4,2.6,15.2,14.7,Good
+W596,R596,South Atlantic–Indian Ocean corridor,13.6,1.8,19.6,11.4,Good
+W597,R597,South Atlantic–Indian Ocean corridor,28.6,2.7,10.0,28.7,Moderate
+W598,R598,Indian Ocean–Tasman Sea corridor,11.8,2.5,14.6,6.6,Good
+W599,R599,Indian Ocean–Tasman Sea corridor,27.3,2.9,8.7,31.1,Moderate
+W600,R600,Tasman Sea,26.0,3.6,13.1,28.3,Moderate
+W601,R601,Tasman Sea,26.6,3.2,9.3,20.8,Moderate
+W602,R602,Tasman Sea,21.1,1.4,14.5,8.8,Good
+W603,R603,Tasman Sea,18.0,1.6,15.9,15.3,Good
+W604,R604,Tasman Sea–Bay of Bengal corridor,28.6,3.9,8.4,32.5,Moderate
+W605,R605,Tasman Sea–Bay of Bengal corridor,19.2,2.3,17.4,10.4,Good
+W606,R606,Bay of Bengal–Arabian Sea corridor,20.9,2.2,18.4,5.1,Good
+W607,R607,Bay of Bengal–Arabian Sea corridor,32.7,4.2,11.7,20.5,Moderate
+W608,R608,Arabian Sea–Bay of Bengal corridor,25.2,3.2,11.9,25.2,Moderate
+W609,R609,Arabian Sea–Bay of Bengal corridor,27.0,4.3,9.7,33.9,Moderate
+W610,R610,Arabian Sea–Bay of Bengal corridor,18.0,2.1,12.5,11.4,Good
+W611,R611,Arabian Sea–Bay of Bengal corridor,11.5,1.1,15.9,13.9,Good
+W612,R612,Bay of Bengal–Strait of Malacca corridor,12.6,1.1,14.4,13.3,Good
+W613,R613,Bay of Bengal–Strait of Malacca corridor,35.5,4.7,7.3,59.5,Severe
+W614,R614,Bay of Bengal–Strait of Malacca corridor,21.0,2.5,13.6,16.4,Good
+W615,R615,Bay of Bengal–Strait of Malacca corridor,24.7,3.6,11.8,21.2,Moderate
+W616,R616,Strait of Malacca,13.0,2.7,17.7,13.7,Good
+W617,R617,Strait of Malacca,31.8,2.5,9.7,33.2,Moderate
+W618,R618,Strait of Malacca–Java Sea corridor,13.8,1.8,13.7,17.3,Good
+W619,R619,Strait of Malacca–Java Sea corridor,15.2,1.1,18.6,13.9,Good
+W620,R620,Strait of Malacca–Gulf of Thailand corridor,17.4,2.7,12.5,10.1,Good
+W621,R621,Strait of Malacca–Gulf of Thailand corridor,36.3,5.6,5.3,52.6,Severe
+W622,R622,Java Sea–South China Sea corridor,18.7,2.3,16.5,6.6,Good
+W623,R623,Java Sea–South China Sea corridor,26.9,2.6,9.0,26.0,Moderate
+W624,R624,Gulf of Thailand–Philippine Sea corridor,28.1,4.1,12.7,36.3,Moderate
+W625,R625,Gulf of Thailand–Philippine Sea corridor,30.4,3.6,11.2,36.6,Moderate
+W626,R626,South China Sea,15.6,2.0,14.4,7.4,Good
+W627,R627,South China Sea,26.3,3.9,11.3,31.0,Moderate
+W628,R628,Philippine Sea–South China Sea corridor,22.2,4.0,10.5,23.4,Moderate
+W629,R629,Philippine Sea–South China Sea corridor,24.8,4.1,8.9,28.1,Moderate
+W630,R630,South China Sea–East China Sea corridor,23.5,3.5,9.4,27.0,Moderate
+W631,R631,South China Sea–East China Sea corridor,32.4,3.0,8.8,33.8,Moderate
+W632,R632,South China Sea–East China Sea corridor,23.1,3.3,9.8,26.3,Moderate
+W633,R633,South China Sea–East China Sea corridor,28.1,2.9,8.7,22.6,Moderate
+W634,R634,East China Sea–Yellow Sea corridor,26.7,2.9,9.5,32.7,Moderate
+W635,R635,East China Sea–Yellow Sea corridor,12.0,2.1,14.3,5.9,Good
+W636,R636,East China Sea–Sea of Japan corridor,22.4,1.5,13.4,17.0,Good
+W637,R637,East China Sea–Sea of Japan corridor,14.4,2.4,18.5,5.2,Good
+W638,R638,Yellow Sea–North Pacific corridor,14.3,1.7,15.0,7.0,Good
+W639,R639,Yellow Sea–North Pacific corridor,19.8,1.5,18.8,9.0,Good
+W640,R640,Sea of Japan–South China Sea corridor,26.1,4.0,13.5,36.7,Moderate
+W641,R641,Sea of Japan–South China Sea corridor,32.4,3.4,9.2,19.0,Moderate
+W642,R642,North Pacific–Persian Gulf corridor,30.8,2.8,11.5,34.5,Moderate
+W643,R643,North Pacific–Persian Gulf corridor,10.3,1.2,20.0,13.0,Good
+W644,R644,South China Sea–Persian Gulf corridor,32.4,3.4,9.9,20.9,Moderate
+W645,R645,South China Sea–Persian Gulf corridor,26.5,3.3,9.6,33.6,Moderate
+W646,R646,Persian Gulf–Indian Ocean corridor,11.2,2.0,18.6,15.9,Good
+W647,R647,Persian Gulf–Indian Ocean corridor,32.2,2.9,11.2,24.8,Moderate
+W648,R648,Persian Gulf–Red Sea corridor,19.8,2.2,15.4,15.8,Good
+W649,R649,Persian Gulf–Red Sea corridor,33.6,3.3,12.9,21.2,Moderate
+W650,R650,Indian Ocean–North Sea corridor,31.5,3.2,9.2,19.7,Moderate
+W651,R651,Indian Ocean–North Sea corridor,16.4,1.1,19.8,16.1,Good
+W652,R652,Red Sea–North Sea corridor,10.9,2.0,16.1,13.2,Good
+W653,R653,Red Sea–North Sea corridor,17.3,1.6,13.2,18.0,Good
+W654,R654,North Sea,22.0,3.1,11.2,27.1,Moderate
+W655,R655,North Sea,27.1,2.9,8.8,26.5,Moderate
+W656,R656,North Sea,15.1,1.9,17.2,4.1,Good
+W657,R657,North Sea,26.8,4.2,11.3,19.2,Moderate
+W658,R658,North Sea–Mediterranean Sea corridor,23.7,4.3,8.5,21.4,Moderate
+W659,R659,North Sea–Mediterranean Sea corridor,13.3,1.5,16.7,18.4,Good
+W660,R660,North Sea–Mediterranean Sea corridor,20.9,1.9,12.7,5.7,Good
+W661,R661,North Sea–Mediterranean Sea corridor,25.1,4.0,12.0,25.5,Moderate
+W662,R662,Mediterranean Sea,12.7,1.3,14.2,6.3,Good
+W663,R663,Mediterranean Sea,28.2,3.3,12.0,33.2,Moderate
+W664,R664,Mediterranean Sea–North Pacific corridor,30.0,3.7,10.0,23.5,Moderate
+W665,R665,Mediterranean Sea–North Pacific corridor,27.0,3.6,12.9,26.8,Moderate
+W666,R666,Mediterranean Sea–North Pacific corridor,14.1,1.2,19.7,10.4,Good
+W667,R667,Mediterranean Sea–North Pacific corridor,24.8,3.6,10.6,34.6,Moderate
+W668,R668,North Pacific–North Atlantic corridor,32.4,3.0,13.5,34.9,Moderate
+W669,R669,North Pacific–North Atlantic corridor,31.2,3.2,11.0,29.1,Moderate
+W670,R670,North Pacific–North Atlantic corridor,19.9,1.3,13.0,15.4,Good
+W671,R671,North Pacific–North Atlantic corridor,12.8,1.8,16.5,18.3,Good
+W672,R672,North Atlantic–North Pacific corridor,23.7,3.0,11.7,21.7,Moderate
+W673,R673,North Atlantic–North Pacific corridor,31.5,3.9,9.2,26.2,Moderate
+W674,R674,North Atlantic–North Pacific corridor,16.4,2.4,16.0,11.6,Good
+W675,R675,North Atlantic–North Pacific corridor,12.1,2.7,19.8,5.7,Good
+W676,R676,North Pacific–South Atlantic corridor,25.2,3.7,13.3,25.4,Moderate
+W677,R677,North Pacific–South Atlantic corridor,11.4,2.7,18.9,7.5,Good
+W678,R678,North Pacific–South Atlantic corridor,18.8,2.5,15.5,4.1,Good
+W679,R679,North Pacific–South Atlantic corridor,14.2,2.7,18.1,9.2,Good
+W680,R680,South Atlantic–South Pacific corridor,22.2,3.3,8.9,31.5,Moderate
+W681,R681,South Atlantic–South Pacific corridor,13.3,2.4,14.1,8.1,Good
+W682,R682,South Atlantic–Indian Ocean corridor,33.5,3.6,10.7,30.5,Moderate
+W683,R683,South Atlantic–Indian Ocean corridor,33.9,3.3,12.3,32.2,Moderate
+W684,R684,South Pacific–South Atlantic corridor,28.8,4.1,12.5,37.2,Moderate
+W685,R685,South Pacific–South Atlantic corridor,22.1,1.7,19.3,5.5,Good
+W686,R686,Indian Ocean–South Atlantic corridor,30.0,3.4,12.2,25.3,Moderate
+W687,R687,Indian Ocean–South Atlantic corridor,31.4,4.2,10.4,20.7,Moderate
+W688,R688,South Atlantic–Indian Ocean corridor,15.1,2.7,14.2,13.3,Good
+W689,R689,South Atlantic–Indian Ocean corridor,26.1,3.6,11.5,29.8,Moderate
+W690,R690,South Atlantic–Tasman Sea corridor,23.5,3.4,9.5,22.8,Moderate
+W691,R691,South Atlantic–Tasman Sea corridor,27.2,3.1,13.3,37.4,Moderate
+W692,R692,Indian Ocean–Tasman Sea corridor,27.0,3.0,8.3,37.4,Moderate
+W693,R693,Indian Ocean–Tasman Sea corridor,31.4,3.3,12.2,25.7,Moderate
+W694,R694,Tasman Sea,11.5,1.4,13.3,18.0,Good
+W695,R695,Tasman Sea,35.3,5.9,7.2,44.2,Severe
+W696,R696,Tasman Sea–Bay of Bengal corridor,27.2,3.3,10.8,19.6,Moderate
+W697,R697,Tasman Sea–Bay of Bengal corridor,32.0,3.1,11.2,24.1,Moderate
+W698,R698,Tasman Sea–Arabian Sea corridor,26.2,2.5,8.9,24.9,Moderate
+W699,R699,Tasman Sea–Arabian Sea corridor,12.8,2.4,17.6,9.7,Good
+W700,R700,Bay of Bengal,17.5,2.5,19.7,6.5,Good
+W701,R701,Bay of Bengal,36.0,6.0,5.1,70.0,Severe
+W702,R702,Arabian Sea–Bay of Bengal corridor,14.7,2.4,15.1,13.5,Good
+W703,R703,Arabian Sea–Bay of Bengal corridor,32.6,3.4,10.1,31.6,Moderate
+W704,R704,Arabian Sea–Strait of Malacca corridor,16.8,2.4,17.9,11.1,Good
+W705,R705,Arabian Sea–Strait of Malacca corridor,32.0,3.6,10.6,36.5,Moderate
+W706,R706,Bay of Bengal–Strait of Malacca corridor,19.4,1.4,17.4,15.9,Good
+W707,R707,Bay of Bengal–Strait of Malacca corridor,32.0,2.6,11.4,37.8,Moderate
+W708,R708,Bay of Bengal–Strait of Malacca corridor,29.5,3.8,9.1,22.7,Moderate
+W709,R709,Bay of Bengal–Strait of Malacca corridor,26.0,3.2,13.4,35.0,Moderate
+W710,R710,Strait of Malacca–Java Sea corridor,18.7,1.1,19.5,13.0,Good
+W711,R711,Strait of Malacca–Java Sea corridor,32.0,3.7,8.4,35.3,Moderate
+W712,R712,Strait of Malacca–Gulf of Thailand corridor,13.7,2.3,17.1,11.5,Good
+W713,R713,Strait of Malacca–Gulf of Thailand corridor,29.5,3.6,8.5,34.2,Moderate
+W714,R714,Strait of Malacca–South China Sea corridor,21.2,2.7,17.8,16.0,Good
+W715,R715,Strait of Malacca–South China Sea corridor,16.6,1.9,15.0,6.2,Good
+W716,R716,Java Sea–Philippine Sea corridor,10.1,1.5,17.3,6.6,Good
+W717,R717,Java Sea–Philippine Sea corridor,24.5,4.3,8.4,29.0,Moderate
+W718,R718,Gulf of Thailand–South China Sea corridor,14.6,2.0,12.2,17.5,Good
+W719,R719,Gulf of Thailand–South China Sea corridor,37.0,5.1,7.3,62.2,Severe
+W720,R720,South China Sea,27.5,4.2,8.4,19.4,Moderate
+W721,R721,South China Sea,11.7,1.7,13.7,14.1,Good
+W722,R722,Philippine Sea–East China Sea corridor,22.3,4.3,8.9,22.9,Moderate
+W723,R723,Philippine Sea–East China Sea corridor,31.3,3.1,9.0,36.0,Moderate
+W724,R724,South China Sea–East China Sea corridor,28.7,3.4,9.1,25.9,Moderate
+W725,R725,South China Sea–East China Sea corridor,44.7,4.9,7.1,53.5,Severe
+W726,R726,South China Sea–Yellow Sea corridor,19.4,1.1,13.2,13.5,Good
+W727,R727,South China Sea–Yellow Sea corridor,31.1,4.1,8.3,24.7,Moderate
+W728,R728,East China Sea–Sea of Japan corridor,27.0,3.2,9.9,32.2,Moderate
+W729,R729,East China Sea–Sea of Japan corridor,26.1,4.2,11.9,30.3,Moderate
+W730,R730,East China Sea–North Pacific corridor,22.4,2.7,16.5,9.4,Good
+W731,R731,East China Sea–North Pacific corridor,43.2,5.5,4.8,60.2,Severe
+W732,R732,Yellow Sea–South China Sea corridor,15.6,1.3,17.4,10.8,Good
+W733,R733,Yellow Sea–South China Sea corridor,14.6,2.6,18.1,7.7,Good
+W734,R734,Sea of Japan–Persian Gulf corridor,19.5,1.2,13.0,11.5,Good
+W735,R735,Sea of Japan–Persian Gulf corridor,26.2,3.8,12.3,35.2,Moderate
+W736,R736,North Pacific–Persian Gulf corridor,29.8,3.5,13.5,35.1,Moderate
+W737,R737,North Pacific–Persian Gulf corridor,17.4,1.9,18.6,17.9,Good
+W738,R738,South China Sea–Indian Ocean corridor,19.4,1.4,14.6,18.1,Good
+W739,R739,South China Sea–Indian Ocean corridor,32.3,2.8,11.7,24.4,Moderate
+W740,R740,Persian Gulf–Red Sea corridor,24.8,4.0,10.7,29.2,Moderate
+W741,R741,Persian Gulf–Red Sea corridor,11.1,1.8,19.9,11.4,Good
+W742,R742,Persian Gulf–North Sea corridor,23.9,4.1,8.5,34.3,Moderate
+W743,R743,Persian Gulf–North Sea corridor,13.0,1.8,15.6,10.5,Good
+W744,R744,Indian Ocean–North Sea corridor,16.5,1.5,19.5,7.9,Good
+W745,R745,Indian Ocean–North Sea corridor,28.0,3.9,13.4,29.0,Moderate
+W746,R746,Red Sea–North Sea corridor,33.2,3.1,9.5,28.3,Moderate
+W747,R747,Red Sea–North Sea corridor,21.0,2.0,12.4,7.6,Good
+W748,R748,North Sea,30.4,3.6,13.0,25.4,Moderate
+W749,R749,North Sea,23.1,4.1,10.8,28.0,Moderate
+W750,R750,North Sea–Mediterranean Sea corridor,16.6,1.8,12.7,5.9,Good
+W751,R751,North Sea–Mediterranean Sea corridor,33.7,2.9,11.5,22.4,Moderate
+W752,R752,North Sea–Mediterranean Sea corridor,20.5,1.5,17.1,5.0,Good
+W753,R753,North Sea–Mediterranean Sea corridor,19.8,1.8,14.3,5.8,Good
+W754,R754,North Sea–Mediterranean Sea corridor,21.2,1.3,12.3,16.5,Good
+W755,R755,North Sea–Mediterranean Sea corridor,27.0,3.0,10.4,32.3,Moderate
+W756,R756,Mediterranean Sea–North Pacific corridor,15.7,2.5,18.3,11.3,Good
+W757,R757,Mediterranean Sea–North Pacific corridor,26.8,3.6,13.3,36.0,Moderate
+W758,R758,Mediterranean Sea–North Pacific corridor,10.2,2.7,14.1,12.4,Good
+W759,R759,Mediterranean Sea–North Pacific corridor,33.2,2.5,10.3,34.8,Moderate
+W760,R760,Mediterranean Sea–North Atlantic corridor,25.6,3.0,12.2,25.9,Moderate
+W761,R761,Mediterranean Sea–North Atlantic corridor,15.0,1.7,13.9,13.0,Good
+W762,R762,North Pacific–North Atlantic corridor,24.6,3.4,9.9,21.5,Moderate
+W763,R763,North Pacific–North Atlantic corridor,26.7,3.8,11.9,26.4,Moderate
+W764,R764,North Pacific,13.3,2.7,12.5,11.8,Good
+W765,R765,North Pacific,36.0,5.0,7.1,64.5,Severe
+W766,R766,North Atlantic–North Pacific corridor,28.9,3.2,8.5,34.6,Moderate
+W767,R767,North Atlantic–North Pacific corridor,28.4,3.8,9.9,27.7,Moderate
+W768,R768,North Atlantic–South Atlantic corridor,30.3,3.0,9.6,20.4,Moderate
+W769,R769,North Atlantic–South Atlantic corridor,26.0,3.5,8.3,19.9,Moderate
+W770,R770,North Pacific–South Atlantic corridor,27.9,3.0,9.6,28.9,Moderate
+W771,R771,North Pacific–South Atlantic corridor,19.5,2.1,17.9,13.2,Good
+W772,R772,North Pacific–South Pacific corridor,16.0,2.8,15.9,11.4,Good
+W773,R773,North Pacific–South Pacific corridor,28.8,3.6,10.7,32.1,Moderate
+W774,R774,South Atlantic–Indian Ocean corridor,26.4,3.0,8.5,22.0,Moderate
+W775,R775,South Atlantic–Indian Ocean corridor,28.9,3.6,8.8,30.0,Moderate
+W776,R776,South Atlantic,16.0,1.6,12.8,14.0,Good
+W777,R777,South Atlantic,19.2,1.7,12.2,12.6,Good
+W778,R778,South Pacific–South Atlantic corridor,24.7,3.8,8.2,27.2,Moderate
+W779,R779,South Pacific–South Atlantic corridor,33.3,2.9,9.2,20.5,Moderate
+W780,R780,Indian Ocean,28.4,4.1,12.8,30.7,Moderate
+W781,R781,Indian Ocean,28.3,3.6,8.4,36.2,Moderate
+W782,R782,South Atlantic–Tasman Sea corridor,16.3,2.3,19.3,4.0,Good
+W783,R783,South Atlantic–Tasman Sea corridor,36.2,5.6,7.1,43.2,Severe
+W784,R784,South Atlantic–Tasman Sea corridor,27.6,4.3,11.3,24.7,Moderate
+W785,R785,South Atlantic–Tasman Sea corridor,30.2,3.5,12.7,35.4,Moderate
+W786,R786,Indian Ocean–Tasman Sea corridor,19.1,1.9,17.4,14.0,Good
+W787,R787,Indian Ocean–Tasman Sea corridor,22.3,3.5,10.1,21.3,Moderate
+W788,R788,Tasman Sea–Bay of Bengal corridor,26.6,3.2,12.6,36.8,Moderate
+W789,R789,Tasman Sea–Bay of Bengal corridor,32.9,2.7,8.7,23.8,Moderate
+W790,R790,Tasman Sea–Arabian Sea corridor,23.4,3.0,11.6,24.5,Moderate
+W791,R791,Tasman Sea–Arabian Sea corridor,29.8,3.8,13.3,22.9,Moderate
+W792,R792,Tasman Sea–Arabian Sea corridor,22.4,3.0,10.0,26.5,Moderate
+W793,R793,Tasman Sea–Arabian Sea corridor,22.1,3.6,10.0,37.1,Moderate
+W794,R794,Bay of Bengal,27.9,3.7,11.4,23.6,Moderate
+W795,R795,Bay of Bengal,17.6,2.1,14.1,4.4,Good
+W796,R796,Arabian Sea–Strait of Malacca corridor,24.1,3.4,9.0,31.8,Moderate
+W797,R797,Arabian Sea–Strait of Malacca corridor,27.2,2.6,10.1,33.0,Moderate
+W798,R798,Arabian Sea–Strait of Malacca corridor,29.7,3.3,11.3,33.6,Moderate
+W799,R799,Bay of Bengal–Strait of Malacca corridor,12.6,1.6,15.4,5.4,Good
+W800,R800,Bay of Bengal–Strait of Malacca corridor,21.9,2.7,17.4,16.7,Good
+W801,R801,Bay of Bengal–Java Sea corridor,12.7,1.2,19.3,11.1,Good
+W802,R802,Bay of Bengal–Java Sea corridor,22.4,3.7,8.4,28.7,Moderate
+W803,R803,Strait of Malacca–Gulf of Thailand corridor,13.5,2.7,14.5,4.8,Good
+W804,R804,Strait of Malacca–Gulf of Thailand corridor,38.7,6.4,4.0,68.0,Severe
+W805,R805,Strait of Malacca–South China Sea corridor,30.5,2.9,10.1,28.7,Moderate
+W806,R806,Strait of Malacca–South China Sea corridor,28.3,4.0,9.5,28.9,Moderate
+W807,R807,Strait of Malacca–Philippine Sea corridor,21.7,2.0,16.5,5.4,Good
+W808,R808,Strait of Malacca–Philippine Sea corridor,29.6,3.7,11.4,33.1,Moderate
+W809,R809,Java Sea–South China Sea corridor,21.1,2.0,13.0,12.2,Good
+W810,R810,Java Sea–South China Sea corridor,30.1,4.1,8.6,18.7,Moderate
+W811,R811,Gulf of Thailand–South China Sea corridor,29.6,4.3,12.8,22.3,Moderate
+W812,R812,Gulf of Thailand–South China Sea corridor,22.2,4.2,11.8,28.6,Moderate
+W813,R813,South China Sea–East China Sea corridor,32.3,4.0,10.9,30.5,Moderate
+W814,R814,South China Sea–East China Sea corridor,29.4,4.2,13.1,29.9,Moderate
+W815,R815,Philippine Sea–East China Sea corridor,24.2,3.3,9.1,33.8,Moderate
+W816,R816,Philippine Sea–East China Sea corridor,15.5,2.0,14.7,16.5,Good
+W817,R817,South China Sea–Yellow Sea corridor,28.8,3.1,10.9,23.4,Moderate
+W818,R818,South China Sea–Yellow Sea corridor,29.8,2.6,11.2,26.4,Moderate
+W819,R819,South China Sea–Sea of Japan corridor,25.6,2.6,9.1,27.8,Moderate
+W820,R820,South China Sea–Sea of Japan corridor,47.1,6.7,5.8,63.7,Severe
+W821,R821,East China Sea–North Pacific corridor,22.0,4.0,11.6,36.1,Moderate
+W822,R822,East China Sea–North Pacific corridor,25.4,3.2,10.9,36.6,Moderate
+W823,R823,East China Sea–South China Sea corridor,20.7,2.3,16.3,15.7,Good
+W824,R824,East China Sea–South China Sea corridor,32.5,3.5,10.6,32.6,Moderate
+W825,R825,Yellow Sea–Persian Gulf corridor,27.2,2.9,9.9,35.8,Moderate
+W826,R826,Yellow Sea–Persian Gulf corridor,22.7,2.2,18.7,5.3,Good
+W827,R827,Sea of Japan–Persian Gulf corridor,26.8,3.8,9.0,19.7,Moderate
+W828,R828,Sea of Japan–Persian Gulf corridor,14.7,2.4,14.9,17.9,Good
+W829,R829,North Pacific–Indian Ocean corridor,25.1,4.0,11.6,33.0,Moderate
+W830,R830,North Pacific–Indian Ocean corridor,19.7,1.3,14.9,12.0,Good
+W831,R831,South China Sea–Red Sea corridor,27.9,2.5,11.6,34.4,Moderate
+W832,R832,South China Sea–Red Sea corridor,22.1,3.9,10.3,28.5,Moderate
+W833,R833,Persian Gulf–North Sea corridor,24.3,4.2,10.9,34.4,Moderate
+W834,R834,Persian Gulf–North Sea corridor,18.0,1.5,14.6,15.3,Good
+W835,R835,Persian Gulf–North Sea corridor,21.3,1.6,16.0,14.5,Good
+W836,R836,Indian Ocean–North Sea corridor,32.8,4.2,9.5,29.9,Moderate
+W837,R837,Indian Ocean–North Sea corridor,31.1,3.3,10.7,31.7,Moderate
+W838,R838,Red Sea–North Sea corridor,27.7,3.0,9.1,26.6,Moderate
+W839,R839,Red Sea–North Sea corridor,17.8,2.0,18.2,15.5,Good
+W840,R840,North Sea–Mediterranean Sea corridor,19.5,2.2,18.8,11.2,Good
+W841,R841,North Sea–Mediterranean Sea corridor,18.6,2.8,17.1,15.7,Good
+W842,R842,North Sea–Mediterranean Sea corridor,26.3,3.4,9.0,18.2,Moderate
+W843,R843,North Sea–Mediterranean Sea corridor,23.4,3.0,11.2,27.9,Moderate
+W844,R844,North Sea–Mediterranean Sea corridor,30.2,3.6,13.0,20.6,Moderate
+W845,R845,North Sea–Mediterranean Sea corridor,29.1,3.4,13.1,22.4,Moderate
+W846,R846,North Sea–North Pacific corridor,26.2,3.2,12.1,25.7,Moderate
+W847,R847,North Sea–North Pacific corridor,30.4,3.3,8.7,37.9,Moderate
+W848,R848,Mediterranean Sea–North Pacific corridor,12.2,2.5,18.5,14.9,Good
+W849,R849,Mediterranean Sea–North Pacific corridor,20.0,1.6,17.6,10.4,Good
+W850,R850,Mediterranean Sea–North Atlantic corridor,14.3,1.6,17.6,11.5,Good
+W851,R851,Mediterranean Sea–North Atlantic corridor,20.8,1.2,13.2,14.6,Good
+W852,R852,Mediterranean Sea–North Atlantic corridor,30.7,3.5,13.2,23.1,Moderate
+W853,R853,Mediterranean Sea–North Atlantic corridor,14.4,1.5,16.3,13.5,Good
+W854,R854,North Pacific,13.9,1.3,14.6,15.7,Good
+W855,R855,North Pacific,22.9,2.4,13.2,11.1,Good
+W856,R856,North Pacific,17.0,2.5,16.9,7.9,Good
+W857,R857,North Pacific,19.8,1.1,16.3,11.8,Good
+W858,R858,North Atlantic–South Atlantic corridor,21.3,2.1,18.3,12.9,Good
+W859,R859,North Atlantic–South Atlantic corridor,27.5,2.5,9.1,36.5,Moderate
+W860,R860,North Atlantic–South Atlantic corridor,28.8,3.3,10.0,36.6,Moderate
+W861,R861,North Atlantic–South Atlantic corridor,18.5,1.4,12.5,5.1,Good
+W862,R862,North Pacific–South Pacific corridor,33.2,3.8,13.5,33.8,Moderate
+W863,R863,North Pacific–South Pacific corridor,14.2,2.6,12.9,10.0,Good
+W864,R864,North Pacific–Indian Ocean corridor,22.4,4.2,9.3,29.8,Moderate
+W865,R865,North Pacific–Indian Ocean corridor,15.0,2.6,18.1,16.5,Good
+W866,R866,South Atlantic,32.4,2.9,10.8,23.3,Moderate
+W867,R867,South Atlantic,24.7,3.6,9.7,33.3,Moderate
+W868,R868,South Atlantic,20.1,1.1,16.2,18.4,Good
+W869,R869,South Atlantic,30.4,3.8,9.1,33.5,Moderate
+W870,R870,South Pacific–Indian Ocean corridor,30.8,4.2,11.3,26.1,Moderate
+W871,R871,South Pacific–Indian Ocean corridor,21.4,2.1,14.3,16.0,Good
+W872,R872,Indian Ocean–Tasman Sea corridor,15.5,1.5,14.8,4.4,Good
+W873,R873,Indian Ocean–Tasman Sea corridor,24.8,3.1,10.9,27.6,Moderate
+W874,R874,South Atlantic–Tasman Sea corridor,14.3,1.5,19.5,14.3,Good
+W875,R875,South Atlantic–Tasman Sea corridor,31.3,2.5,10.7,33.3,Moderate
+W876,R876,South Atlantic–Tasman Sea corridor,18.3,2.2,18.8,6.4,Good
+W877,R877,South Atlantic–Tasman Sea corridor,30.9,2.7,10.6,34.5,Moderate
+W878,R878,Indian Ocean–Bay of Bengal corridor,17.6,1.5,15.6,5.5,Good
+W879,R879,Indian Ocean–Bay of Bengal corridor,25.9,3.0,12.7,37.3,Moderate
+W880,R880,Tasman Sea–Arabian Sea corridor,31.2,3.8,8.7,29.4,Moderate
+W881,R881,Tasman Sea–Arabian Sea corridor,11.9,1.0,13.8,10.9,Good
+W882,R882,Tasman Sea–Arabian Sea corridor,28.7,3.6,12.9,34.7,Moderate
+W883,R883,Tasman Sea–Arabian Sea corridor,33.7,3.2,8.9,34.3,Moderate
+W884,R884,Tasman Sea–Bay of Bengal corridor,33.8,3.5,9.1,30.6,Moderate
+W885,R885,Tasman Sea–Bay of Bengal corridor,46.6,6.0,5.1,44.7,Severe
+W886,R886,Bay of Bengal–Strait of Malacca corridor,29.5,3.9,11.0,19.7,Moderate
+W887,R887,Bay of Bengal–Strait of Malacca corridor,24.9,3.8,10.9,22.1,Moderate
+W888,R888,Arabian Sea–Strait of Malacca corridor,12.5,1.6,18.0,17.0,Good
+W889,R889,Arabian Sea–Strait of Malacca corridor,37.7,6.1,4.2,57.2,Severe
+W890,R890,Arabian Sea–Strait of Malacca corridor,32.0,3.4,9.1,27.9,Moderate
+W891,R891,Arabian Sea–Strait of Malacca corridor,28.4,2.9,11.1,30.3,Moderate
+W892,R892,Bay of Bengal–Java Sea corridor,11.8,1.0,16.5,6.6,Good
+W893,R893,Bay of Bengal–Java Sea corridor,20.1,1.7,14.2,13.8,Good
+W894,R894,Bay of Bengal–Gulf of Thailand corridor,15.2,1.2,16.1,17.0,Good
+W895,R895,Bay of Bengal–Gulf of Thailand corridor,10.4,2.3,19.4,18.3,Good
+W896,R896,Strait of Malacca–South China Sea corridor,18.3,1.1,12.8,17.6,Good
+W897,R897,Strait of Malacca–South China Sea corridor,37.0,5.5,6.8,48.7,Severe
+W898,R898,Strait of Malacca–Philippine Sea corridor,33.6,4.1,11.9,20.1,Moderate
+W899,R899,Strait of Malacca–Philippine Sea corridor,30.0,3.5,12.1,21.7,Moderate
+W900,R900,Strait of Malacca–South China Sea corridor,21.0,1.5,12.4,8.5,Good
+W901,R901,Strait of Malacca–South China Sea corridor,16.9,2.0,16.7,11.5,Good
+W902,R902,Java Sea–South China Sea corridor,33.1,3.2,8.6,18.6,Moderate
+W903,R903,Java Sea–South China Sea corridor,30.9,3.8,10.7,27.3,Moderate
+W904,R904,Gulf of Thailand–East China Sea corridor,26.3,3.2,12.4,37.5,Moderate
+W905,R905,Gulf of Thailand–East China Sea corridor,13.0,2.3,19.3,17.2,Good
+W906,R906,South China Sea–East China Sea corridor,33.9,3.9,10.4,18.2,Moderate
+W907,R907,South China Sea–East China Sea corridor,17.6,1.4,15.1,11.4,Good
+W908,R908,Philippine Sea–Yellow Sea corridor,14.9,2.8,12.6,15.3,Good
+W909,R909,Philippine Sea–Yellow Sea corridor,32.5,4.1,10.2,31.6,Moderate
+W910,R910,South China Sea–Sea of Japan corridor,16.4,1.7,18.5,10.7,Good
+W911,R911,South China Sea–Sea of Japan corridor,16.4,1.8,18.5,6.7,Good
+W912,R912,South China Sea–North Pacific corridor,14.8,2.1,18.9,17.0,Good
+W913,R913,South China Sea–North Pacific corridor,18.4,1.2,12.6,16.3,Good
+W914,R914,East China Sea–South China Sea corridor,23.9,3.2,9.0,27.6,Moderate
+W915,R915,East China Sea–South China Sea corridor,15.0,1.4,15.6,15.9,Good
+W916,R916,East China Sea–Persian Gulf corridor,12.8,1.1,15.3,17.6,Good
+W917,R917,East China Sea–Persian Gulf corridor,14.9,1.5,13.5,4.6,Good
+W918,R918,Yellow Sea–Persian Gulf corridor,24.0,3.0,10.7,27.8,Moderate
+W919,R919,Yellow Sea–Persian Gulf corridor,26.7,3.5,8.8,27.8,Moderate
+W920,R920,Sea of Japan–Indian Ocean corridor,17.0,1.4,18.2,17.2,Good
+W921,R921,Sea of Japan–Indian Ocean corridor,13.3,1.3,13.8,12.2,Good
+W922,R922,North Pacific–Red Sea corridor,16.6,2.5,15.9,13.4,Good
+W923,R923,North Pacific–Red Sea corridor,31.2,2.7,8.5,27.3,Moderate
+W924,R924,South China Sea–North Sea corridor,18.5,1.2,19.0,12.2,Good
+W925,R925,South China Sea–North Sea corridor,23.4,3.8,9.7,20.5,Moderate
+W926,R926,Persian Gulf–North Sea corridor,27.2,3.7,13.4,31.4,Moderate
+W927,R927,Persian Gulf–North Sea corridor,27.4,3.6,10.8,25.8,Moderate
+W928,R928,Persian Gulf–North Sea corridor,30.3,3.2,11.7,29.1,Moderate
+W929,R929,Persian Gulf–North Sea corridor,26.2,3.4,11.8,31.9,Moderate
+W930,R930,Indian Ocean–North Sea corridor,17.2,2.7,16.6,15.9,Good
+W931,R931,Indian Ocean–North Sea corridor,28.0,2.6,10.6,29.6,Moderate
+W932,R932,Red Sea–Mediterranean Sea corridor,25.8,2.7,10.4,35.0,Moderate
+W933,R933,Red Sea–Mediterranean Sea corridor,13.6,1.4,13.7,16.9,Good
+W934,R934,North Sea–Mediterranean Sea corridor,14.5,1.5,14.7,13.2,Good
+W935,R935,North Sea–Mediterranean Sea corridor,30.2,3.3,8.9,20.6,Moderate
+W936,R936,North Sea–Mediterranean Sea corridor,11.2,2.6,12.5,5.8,Good
+W937,R937,North Sea–Mediterranean Sea corridor,25.8,3.5,11.2,34.2,Moderate
+W938,R938,North Sea–North Pacific corridor,22.4,2.1,16.7,9.8,Good
+W939,R939,North Sea–North Pacific corridor,12.4,2.4,18.3,15.6,Good
+W940,R940,North Sea–North Pacific corridor,31.3,3.6,12.1,37.5,Moderate
+W941,R941,North Sea–North Pacific corridor,17.2,1.5,19.3,16.4,Good
+W942,R942,Mediterranean Sea–North Atlantic corridor,21.9,2.3,14.9,8.2,Good
+W943,R943,Mediterranean Sea–North Atlantic corridor,29.5,3.6,11.1,23.3,Moderate
+W944,R944,Mediterranean Sea–North Atlantic corridor,23.3,2.8,14.7,4.9,Good
+W945,R945,Mediterranean Sea–North Atlantic corridor,17.7,2.5,15.6,6.9,Good
+W946,R946,Mediterranean Sea–North Pacific corridor,29.0,4.2,10.4,33.9,Moderate
+W947,R947,Mediterranean Sea–North Pacific corridor,31.5,3.1,11.6,36.9,Moderate
+W948,R948,North Pacific,13.5,1.3,13.2,5.0,Good
+W949,R949,North Pacific,31.9,3.4,9.1,35.8,Moderate
+W950,R950,North Pacific–South Atlantic corridor,32.8,4.1,13.5,34.7,Moderate
+W951,R951,North Pacific–South Atlantic corridor,28.1,2.7,9.8,35.9,Moderate
+W952,R952,North Atlantic–South Atlantic corridor,23.6,3.6,8.5,29.6,Moderate
+W953,R953,North Atlantic–South Atlantic corridor,28.9,2.8,8.5,34.6,Moderate
+W954,R954,North Atlantic–South Pacific corridor,26.3,4.0,13.3,37.7,Moderate
+W955,R955,North Atlantic–South Pacific corridor,10.4,1.2,13.5,12.3,Good
+W956,R956,North Pacific–Indian Ocean corridor,13.5,1.2,19.5,12.0,Good
+W957,R957,North Pacific–Indian Ocean corridor,39.7,6.1,4.4,64.9,Severe
+W958,R958,North Pacific–South Atlantic corridor,29.1,3.0,12.1,20.4,Moderate
+W959,R959,North Pacific–South Atlantic corridor,26.2,3.0,10.3,34.3,Moderate
+W960,R960,South Atlantic,13.4,1.7,16.3,11.7,Good
+W961,R961,South Atlantic,26.6,2.9,9.0,27.7,Moderate
+W962,R962,South Atlantic–Indian Ocean corridor,12.4,2.4,12.9,18.1,Good
+W963,R963,South Atlantic–Indian Ocean corridor,14.1,1.3,15.4,5.2,Good
+W964,R964,South Pacific–Tasman Sea corridor,23.5,3.3,10.7,32.0,Moderate
+W965,R965,South Pacific–Tasman Sea corridor,12.9,2.5,19.7,6.5,Good
+W966,R966,Indian Ocean–Tasman Sea corridor,21.0,2.2,12.9,7.3,Good
+W967,R967,Indian Ocean–Tasman Sea corridor,25.3,3.6,12.6,36.2,Moderate
+W968,R968,South Atlantic–Tasman Sea corridor,21.5,1.3,19.4,15.6,Good
+W969,R969,South Atlantic–Tasman Sea corridor,20.9,2.4,14.9,7.5,Good
+W970,R970,South Atlantic–Bay of Bengal corridor,21.6,1.9,16.8,8.0,Good
+W971,R971,South Atlantic–Bay of Bengal corridor,25.0,3.7,9.0,23.8,Moderate
+W972,R972,Indian Ocean–Arabian Sea corridor,16.8,1.1,12.2,13.1,Good
+W973,R973,Indian Ocean–Arabian Sea corridor,23.4,1.2,14.6,13.7,Good
+W974,R974,Tasman Sea–Arabian Sea corridor,30.1,3.3,9.4,33.9,Moderate
+W975,R975,Tasman Sea–Arabian Sea corridor,39.8,5.5,4.8,53.9,Severe
+W976,R976,Tasman Sea–Bay of Bengal corridor,23.3,3.0,11.9,36.2,Moderate
+W977,R977,Tasman Sea–Bay of Bengal corridor,23.7,4.0,10.8,33.2,Moderate
+W978,R978,Tasman Sea–Bay of Bengal corridor,25.7,3.0,9.4,20.8,Moderate
+W979,R979,Tasman Sea–Bay of Bengal corridor,39.6,4.6,7.4,44.3,Severe
+W980,R980,Bay of Bengal–Strait of Malacca corridor,23.1,3.3,9.0,22.7,Moderate
+W981,R981,Bay of Bengal–Strait of Malacca corridor,19.9,1.9,17.3,15.4,Good
+W982,R982,Arabian Sea–Strait of Malacca corridor,21.9,1.6,12.2,12.2,Good
+W983,R983,Arabian Sea–Strait of Malacca corridor,12.1,1.7,13.5,12.8,Good
+W984,R984,Arabian Sea–Java Sea corridor,33.4,3.9,12.3,29.5,Moderate
+W985,R985,Arabian Sea–Java Sea corridor,40.0,6.7,5.4,68.2,Severe
+W986,R986,Bay of Bengal–Gulf of Thailand corridor,13.0,1.7,13.8,16.9,Good
+W987,R987,Bay of Bengal–Gulf of Thailand corridor,31.7,2.8,8.2,36.5,Moderate
+W988,R988,Bay of Bengal–South China Sea corridor,27.4,3.2,12.1,33.1,Moderate
+W989,R989,Bay of Bengal–South China Sea corridor,24.8,4.0,10.8,31.1,Moderate
+W990,R990,Strait of Malacca–Philippine Sea corridor,23.3,4.1,11.0,37.0,Moderate
+W991,R991,Strait of Malacca–Philippine Sea corridor,16.5,2.3,12.3,5.4,Good
+W992,R992,Strait of Malacca–South China Sea corridor,27.4,3.3,12.4,34.5,Moderate
+W993,R993,Strait of Malacca–South China Sea corridor,16.1,2.3,19.6,14.9,Good
+W994,R994,Strait of Malacca–South China Sea corridor,29.8,3.6,10.6,24.6,Moderate
+W995,R995,Strait of Malacca–South China Sea corridor,30.2,3.8,10.6,23.6,Moderate
+W996,R996,Java Sea–East China Sea corridor,28.3,3.7,12.4,20.9,Moderate
+W997,R997,Java Sea–East China Sea corridor,24.2,3.1,9.4,23.7,Moderate
+W998,R998,Gulf of Thailand–East China Sea corridor,33.1,2.8,10.1,36.4,Moderate
+W999,R999,Gulf of Thailand–East China Sea corridor,26.0,3.5,11.1,28.2,Moderate
+W1000,R1000,South China Sea–Yellow Sea corridor,27.1,3.2,8.8,29.1,Moderate
+W1001,R1001,South China Sea–Yellow Sea corridor,33.3,2.7,9.6,37.5,Moderate
+W1002,R1002,Philippine Sea–Sea of Japan corridor,22.4,1.7,13.0,11.6,Good
+W1003,R1003,Philippine Sea–Sea of Japan corridor,28.1,3.2,12.2,30.4,Moderate
+W1004,R1004,South China Sea–North Pacific corridor,16.2,2.2,17.3,5.5,Good
+W1005,R1005,South China Sea–North Pacific corridor,20.4,2.3,19.2,11.3,Good
+W1006,R1006,South China Sea,12.5,1.2,19.6,6.9,Good
+W1007,R1007,South China Sea,29.5,3.2,12.0,33.3,Moderate
+W1008,R1008,East China Sea–Persian Gulf corridor,27.6,2.7,11.1,22.5,Moderate
+W1009,R1009,East China Sea–Persian Gulf corridor,24.8,3.9,10.3,35.2,Moderate
+W1010,R1010,East China Sea–Persian Gulf corridor,23.8,4.2,9.9,34.0,Moderate
+W1011,R1011,East China Sea–Persian Gulf corridor,24.0,3.2,9.0,23.3,Moderate
+W1012,R1012,Yellow Sea–Indian Ocean corridor,15.9,1.5,18.1,13.7,Good
+W1013,R1013,Yellow Sea–Indian Ocean corridor,31.0,3.9,9.1,24.7,Moderate
+W1014,R1014,Sea of Japan–Red Sea corridor,27.1,2.6,8.5,33.0,Moderate
+W1015,R1015,Sea of Japan–Red Sea corridor,26.8,3.5,9.2,22.2,Moderate
+W1016,R1016,North Pacific–North Sea corridor,31.2,3.1,8.5,31.0,Moderate
+W1017,R1017,North Pacific–North Sea corridor,13.6,2.6,16.0,6.2,Good
+W1018,R1018,South China Sea–North Sea corridor,31.2,3.2,11.8,22.5,Moderate
+W1019,R1019,South China Sea–North Sea corridor,30.1,4.0,10.0,31.1,Moderate
+W1020,R1020,Persian Gulf–North Sea corridor,13.9,1.1,19.0,12.3,Good
+W1021,R1021,Persian Gulf–North Sea corridor,21.5,2.5,18.3,14.6,Good
+W1022,R1022,Persian Gulf–North Sea corridor,21.6,1.2,16.2,11.7,Good
+W1023,R1023,Persian Gulf–North Sea corridor,12.4,1.5,16.2,13.2,Good
+W1024,R1024,Indian Ocean–Mediterranean Sea corridor,23.2,2.7,14.4,10.9,Good
+W1025,R1025,Indian Ocean–Mediterranean Sea corridor,14.3,2.1,12.3,14.0,Good
+W1026,R1026,Red Sea–Mediterranean Sea corridor,30.9,3.8,12.8,31.3,Moderate
+W1027,R1027,Red Sea–Mediterranean Sea corridor,26.7,4.1,11.1,26.2,Moderate
+W1028,R1028,North Sea–Mediterranean Sea corridor,22.9,3.9,11.6,37.3,Moderate
+W1029,R1029,North Sea–Mediterranean Sea corridor,10.8,2.1,12.4,14.1,Good
+W1030,R1030,North Sea–North Pacific corridor,20.2,2.7,16.6,12.7,Good
+W1031,R1031,North Sea–North Pacific corridor,26.1,3.1,12.6,29.9,Moderate
+W1032,R1032,North Sea–North Pacific corridor,27.3,4.2,11.7,26.9,Moderate
+W1033,R1033,North Sea–North Pacific corridor,37.8,6.8,6.4,45.7,Severe
+W1034,R1034,North Sea–North Atlantic corridor,29.0,3.5,12.0,22.0,Moderate
+W1035,R1035,North Sea–North Atlantic corridor,31.9,2.9,8.4,30.1,Moderate
+W1036,R1036,Mediterranean Sea–North Atlantic corridor,33.6,2.6,8.7,30.9,Moderate
+W1037,R1037,Mediterranean Sea–North Atlantic corridor,13.9,2.5,17.6,7.8,Good
+W1038,R1038,Mediterranean Sea–North Pacific corridor,29.1,3.2,10.4,25.8,Moderate
+W1039,R1039,Mediterranean Sea–North Pacific corridor,33.4,3.9,11.2,18.9,Moderate
+W1040,R1040,Mediterranean Sea–North Pacific corridor,22.9,2.3,15.2,13.4,Good
+W1041,R1041,Mediterranean Sea–North Pacific corridor,28.0,3.7,9.6,21.8,Moderate
+W1042,R1042,North Pacific–South Atlantic corridor,32.7,3.3,10.0,28.2,Moderate
+W1043,R1043,North Pacific–South Atlantic corridor,15.9,2.3,18.2,10.3,Good
+W1044,R1044,North Pacific–South Atlantic corridor,17.4,2.2,13.3,16.2,Good
+W1045,R1045,North Pacific–South Atlantic corridor,14.0,1.1,14.1,14.6,Good
+W1046,R1046,North Atlantic–South Pacific corridor,15.7,1.8,15.0,17.0,Good
+W1047,R1047,North Atlantic–South Pacific corridor,30.9,3.2,9.9,37.7,Moderate
+W1048,R1048,North Atlantic–Indian Ocean corridor,28.6,4.0,10.0,27.6,Moderate
+W1049,R1049,North Atlantic–Indian Ocean corridor,30.3,3.2,13.1,27.5,Moderate
+W1050,R1050,North Pacific–South Atlantic corridor,18.5,1.5,19.3,6.8,Good
+W1051,R1051,North Pacific–South Atlantic corridor,26.8,3.9,9.9,18.4,Moderate
+W1052,R1052,North Pacific–South Atlantic corridor,25.3,4.2,11.6,18.1,Moderate
+W1053,R1053,North Pacific–South Atlantic corridor,22.3,3.6,9.8,22.1,Moderate
+W1054,R1054,South Atlantic–Indian Ocean corridor,33.8,4.2,13.3,21.8,Moderate
+W1055,R1055,South Atlantic–Indian Ocean corridor,17.8,1.3,18.5,8.0,Good
+W1056,R1056,South Atlantic–Tasman Sea corridor,14.1,2.1,19.3,16.0,Good
+W1057,R1057,South Atlantic–Tasman Sea corridor,29.9,2.8,11.2,37.0,Moderate
+W1058,R1058,South Pacific–Tasman Sea corridor,31.6,3.9,10.3,33.4,Moderate
+W1059,R1059,South Pacific–Tasman Sea corridor,40.3,6.7,6.2,62.0,Severe
+W1060,R1060,Indian Ocean–Tasman Sea corridor,15.0,1.7,14.3,15.4,Good
+W1061,R1061,Indian Ocean–Tasman Sea corridor,32.6,4.1,10.8,31.8,Moderate
+W1062,R1062,South Atlantic–Bay of Bengal corridor,24.8,3.9,9.9,36.2,Moderate
+W1063,R1063,South Atlantic–Bay of Bengal corridor,20.3,2.6,18.3,17.6,Good
+W1064,R1064,South Atlantic–Arabian Sea corridor,32.8,3.1,8.4,20.4,Moderate
+W1065,R1065,South Atlantic–Arabian Sea corridor,41.7,5.6,6.8,50.2,Severe
+W1066,R1066,Indian Ocean–Arabian Sea corridor,18.4,2.3,12.7,4.6,Good
+W1067,R1067,Indian Ocean–Arabian Sea corridor,32.9,2.7,11.7,20.4,Moderate
+W1068,R1068,Tasman Sea–Bay of Bengal corridor,18.9,1.9,16.4,15.3,Good
+W1069,R1069,Tasman Sea–Bay of Bengal corridor,33.7,3.8,11.4,34.9,Moderate
+W1070,R1070,Tasman Sea–Bay of Bengal corridor,11.9,2.6,14.0,12.8,Good
+W1071,R1071,Tasman Sea–Bay of Bengal corridor,22.8,3.8,9.5,26.8,Moderate
+W1072,R1072,Tasman Sea–Strait of Malacca corridor,11.9,2.4,16.9,8.2,Good
+W1073,R1073,Tasman Sea–Strait of Malacca corridor,33.4,3.0,11.8,35.0,Moderate
+W1074,R1074,Bay of Bengal–Strait of Malacca corridor,33.6,3.7,8.7,33.9,Moderate
+W1075,R1075,Bay of Bengal–Strait of Malacca corridor,17.5,1.5,13.0,8.8,Good
+W1076,R1076,Arabian Sea–Java Sea corridor,10.6,2.6,16.9,8.0,Good
+W1077,R1077,Arabian Sea–Java Sea corridor,30.7,4.2,10.7,30.1,Moderate
+W1078,R1078,Arabian Sea–Gulf of Thailand corridor,19.2,1.9,19.5,7.6,Good
+W1079,R1079,Arabian Sea–Gulf of Thailand corridor,25.1,2.7,11.7,27.3,Moderate
+W1080,R1080,Bay of Bengal–South China Sea corridor,33.3,3.1,9.3,33.2,Moderate
+W1081,R1081,Bay of Bengal–South China Sea corridor,25.3,4.0,10.4,30.7,Moderate
+W1082,R1082,Bay of Bengal–Philippine Sea corridor,17.2,2.0,17.4,4.7,Good
+W1083,R1083,Bay of Bengal–Philippine Sea corridor,26.8,3.3,12.1,22.1,Moderate
+W1084,R1084,Strait of Malacca–South China Sea corridor,13.1,1.0,19.3,4.6,Good
+W1085,R1085,Strait of Malacca–South China Sea corridor,16.9,1.9,14.6,12.2,Good
+W1086,R1086,Strait of Malacca–South China Sea corridor,29.7,3.1,11.3,34.5,Moderate
+W1087,R1087,Strait of Malacca–South China Sea corridor,29.0,4.3,8.9,35.3,Moderate
+W1088,R1088,Strait of Malacca–East China Sea corridor,17.9,2.5,15.0,6.8,Good
+W1089,R1089,Strait of Malacca–East China Sea corridor,42.3,6.0,5.0,65.4,Severe
+W1090,R1090,Java Sea–East China Sea corridor,31.8,4.1,11.1,25.3,Moderate
+W1091,R1091,Java Sea–East China Sea corridor,30.3,4.0,12.2,31.4,Moderate
+W1092,R1092,Gulf of Thailand–Yellow Sea corridor,10.8,1.3,19.1,16.8,Good
+W1093,R1093,Gulf of Thailand–Yellow Sea corridor,33.3,3.6,11.1,20.5,Moderate
+W1094,R1094,South China Sea–Sea of Japan corridor,30.7,2.7,10.7,20.9,Moderate
+W1095,R1095,South China Sea–Sea of Japan corridor,14.7,2.5,14.2,5.3,Good
+W1096,R1096,Philippine Sea–North Pacific corridor,22.5,1.1,16.4,7.6,Good
+W1097,R1097,Philippine Sea–North Pacific corridor,33.6,4.0,10.7,30.5,Moderate
+W1098,R1098,South China Sea,19.3,1.9,13.8,15.9,Good
+W1099,R1099,South China Sea,31.8,4.0,10.2,19.0,Moderate
+W1100,R1100,South China Sea–Persian Gulf corridor,31.0,3.2,12.7,27.6,Moderate
+W1101,R1101,South China Sea–Persian Gulf corridor,27.9,3.5,11.0,22.8,Moderate
+W1102,R1102,East China Sea–Persian Gulf corridor,10.2,1.7,16.8,11.1,Good
+W1103,R1103,East China Sea–Persian Gulf corridor,12.5,2.2,19.9,6.1,Good
+W1104,R1104,East China Sea–Indian Ocean corridor,23.1,4.0,11.2,20.6,Moderate
+W1105,R1105,East China Sea–Indian Ocean corridor,15.0,2.2,14.7,16.6,Good
+W1106,R1106,Yellow Sea–Red Sea corridor,12.1,2.7,17.6,6.6,Good
+W1107,R1107,Yellow Sea–Red Sea corridor,22.8,4.2,8.7,23.1,Moderate
+W1108,R1108,Sea of Japan–North Sea corridor,13.9,1.9,13.8,4.0,Good
+W1109,R1109,Sea of Japan–North Sea corridor,27.5,3.4,9.3,23.3,Moderate
+W1110,R1110,North Pacific–North Sea corridor,25.9,3.9,11.2,29.0,Moderate
+W1111,R1111,North Pacific–North Sea corridor,33.5,3.1,11.4,18.4,Moderate
+W1112,R1112,South China Sea–North Sea corridor,28.4,2.8,11.9,37.0,Moderate
+W1113,R1113,South China Sea–North Sea corridor,17.1,1.7,18.7,12.1,Good
+W1114,R1114,Persian Gulf–North Sea corridor,11.2,1.4,19.9,5.3,Good
+W1115,R1115,Persian Gulf–North Sea corridor,32.2,2.7,10.9,31.5,Moderate
+W1116,R1116,Persian Gulf–Mediterranean Sea corridor,23.0,3.4,10.1,21.1,Moderate
+W1117,R1117,Persian Gulf–Mediterranean Sea corridor,32.9,3.3,11.3,20.5,Moderate
+W1118,R1118,Indian Ocean–Mediterranean Sea corridor,30.6,4.2,8.2,18.7,Moderate
+W1119,R1119,Indian Ocean–Mediterranean Sea corridor,21.3,2.0,15.9,10.9,Good
+W1120,R1120,Red Sea–Mediterranean Sea corridor,22.6,2.0,18.5,6.3,Good
+W1121,R1121,Red Sea–Mediterranean Sea corridor,14.9,2.4,19.4,15.9,Good
+W1122,R1122,North Sea–North Pacific corridor,26.7,3.7,8.9,28.3,Moderate
+W1123,R1123,North Sea–North Pacific corridor,30.7,3.4,12.5,26.8,Moderate
+W1124,R1124,North Sea–North Pacific corridor,31.3,4.1,12.6,32.3,Moderate
+W1125,R1125,North Sea–North Pacific corridor,13.6,2.6,13.4,14.7,Good
+W1126,R1126,North Sea–North Atlantic corridor,18.3,1.5,16.5,13.0,Good
+W1127,R1127,North Sea–North Atlantic corridor,21.5,2.8,18.9,17.2,Good
+W1128,R1128,North Sea–North Atlantic corridor,19.6,2.4,13.2,5.2,Good
+W1129,R1129,North Sea–North Atlantic corridor,14.8,2.4,16.3,13.1,Good
+W1130,R1130,Mediterranean Sea–North Pacific corridor,24.0,3.1,10.5,28.3,Moderate
+W1131,R1131,Mediterranean Sea–North Pacific corridor,20.2,2.2,16.0,12.8,Good
+W1132,R1132,Mediterranean Sea–North Pacific corridor,19.5,2.6,13.9,14.2,Good
+W1133,R1133,Mediterranean Sea–North Pacific corridor,12.7,1.7,14.5,7.5,Good
+W1134,R1134,Mediterranean Sea–South Atlantic corridor,24.2,3.4,9.7,24.4,Moderate
+W1135,R1135,Mediterranean Sea–South Atlantic corridor,27.6,4.0,10.7,26.3,Moderate
+W1136,R1136,North Pacific–South Atlantic corridor,10.4,1.5,16.7,7.2,Good
+W1137,R1137,North Pacific–South Atlantic corridor,32.9,3.0,9.3,35.9,Moderate
+W1138,R1138,North Pacific–South Pacific corridor,30.3,3.3,11.8,19.0,Moderate
+W1139,R1139,North Pacific–South Pacific corridor,13.6,2.3,19.4,5.3,Good
+W1140,R1140,North Atlantic–Indian Ocean corridor,20.5,2.4,16.1,9.5,Good
+W1141,R1141,North Atlantic–Indian Ocean corridor,25.4,2.7,9.5,37.0,Moderate
+W1142,R1142,North Atlantic–South Atlantic corridor,25.5,3.2,11.4,26.7,Moderate
+W1143,R1143,North Atlantic–South Atlantic corridor,28.8,3.4,10.5,34.5,Moderate
+W1144,R1144,North Pacific–South Atlantic corridor,19.7,2.4,18.3,10.5,Good
+W1145,R1145,North Pacific–South Atlantic corridor,18.2,1.3,19.7,15.2,Good
+W1146,R1146,North Pacific–Indian Ocean corridor,21.0,1.6,16.6,10.5,Good
+W1147,R1147,North Pacific–Indian Ocean corridor,29.2,3.7,12.0,33.2,Moderate
+W1148,R1148,South Atlantic–Tasman Sea corridor,18.9,2.0,19.5,17.3,Good
+W1149,R1149,South Atlantic–Tasman Sea corridor,26.4,3.3,12.8,22.6,Moderate
+W1150,R1150,South Atlantic–Tasman Sea corridor,17.3,1.1,17.6,16.0,Good
+W1151,R1151,South Atlantic–Tasman Sea corridor,23.6,3.9,9.6,29.8,Moderate
+W1152,R1152,South Pacific–Tasman Sea corridor,24.6,3.0,10.4,29.1,Moderate
+W1153,R1153,South Pacific–Tasman Sea corridor,29.2,2.6,10.0,30.7,Moderate
+W1154,R1154,Indian Ocean–Bay of Bengal corridor,24.2,3.9,8.9,32.4,Moderate
+W1155,R1155,Indian Ocean–Bay of Bengal corridor,27.3,4.2,10.1,23.2,Moderate
+W1156,R1156,South Atlantic–Arabian Sea corridor,28.7,3.6,8.4,35.2,Moderate
+W1157,R1157,South Atlantic–Arabian Sea corridor,23.1,3.1,11.1,35.9,Moderate
+W1158,R1158,South Atlantic–Arabian Sea corridor,13.4,2.1,19.1,16.1,Good
+W1159,R1159,South Atlantic–Arabian Sea corridor,32.0,4.0,11.3,20.2,Moderate
+W1160,R1160,Indian Ocean–Bay of Bengal corridor,16.7,1.8,13.9,5.4,Good
+W1161,R1161,Indian Ocean–Bay of Bengal corridor,28.3,3.2,9.7,34.7,Moderate
+W1162,R1162,Tasman Sea–Bay of Bengal corridor,28.9,3.1,9.3,35.9,Moderate
+W1163,R1163,Tasman Sea–Bay of Bengal corridor,17.5,2.6,13.0,7.2,Good
+W1164,R1164,Tasman Sea–Strait of Malacca corridor,23.2,2.7,12.8,15.7,Good
+W1165,R1165,Tasman Sea–Strait of Malacca corridor,22.7,3.7,8.8,35.2,Moderate
+W1166,R1166,Tasman Sea–Strait of Malacca corridor,19.8,1.1,17.2,6.4,Good
+W1167,R1167,Tasman Sea–Strait of Malacca corridor,30.3,3.7,13.0,26.7,Moderate
+W1168,R1168,Bay of Bengal–Java Sea corridor,27.3,3.6,10.4,19.1,Moderate
+W1169,R1169,Bay of Bengal–Java Sea corridor,20.7,1.8,19.7,8.4,Good
+W1170,R1170,Arabian Sea–Gulf of Thailand corridor,20.8,1.1,12.4,14.8,Good
+W1171,R1171,Arabian Sea–Gulf of Thailand corridor,31.2,2.5,8.5,21.1,Moderate
+W1172,R1172,Arabian Sea–South China Sea corridor,12.9,1.0,12.3,16.7,Good
+W1173,R1173,Arabian Sea–South China Sea corridor,22.3,1.4,19.1,9.8,Good
+W1174,R1174,Bay of Bengal–Philippine Sea corridor,23.0,1.4,19.6,5.9,Good
+W1175,R1175,Bay of Bengal–Philippine Sea corridor,26.6,4.2,10.9,34.9,Moderate
+W1176,R1176,Bay of Bengal–South China Sea corridor,24.3,3.8,11.3,30.9,Moderate
+W1177,R1177,Bay of Bengal–South China Sea corridor,33.9,3.4,11.6,35.5,Moderate
+W1178,R1178,Strait of Malacca–South China Sea corridor,31.2,3.5,8.7,31.7,Moderate
+W1179,R1179,Strait of Malacca–South China Sea corridor,15.1,2.7,16.3,12.4,Good
+W1180,R1180,Strait of Malacca–East China Sea corridor,12.2,1.7,12.7,9.8,Good
+W1181,R1181,Strait of Malacca–East China Sea corridor,33.8,3.0,10.4,25.1,Moderate
+W1182,R1182,Strait of Malacca–East China Sea corridor,10.6,2.2,12.2,9.3,Good
+W1183,R1183,Strait of Malacca–East China Sea corridor,11.0,1.5,15.9,4.1,Good
+W1184,R1184,Java Sea–Yellow Sea corridor,25.1,2.7,10.6,36.2,Moderate
+W1185,R1185,Java Sea–Yellow Sea corridor,30.7,3.6,12.3,24.3,Moderate
+W1186,R1186,Gulf of Thailand–Sea of Japan corridor,11.3,1.2,15.7,4.6,Good
+W1187,R1187,Gulf of Thailand–Sea of Japan corridor,25.1,3.0,8.3,28.6,Moderate
+W1188,R1188,South China Sea–North Pacific corridor,33.0,4.1,12.6,27.2,Moderate
+W1189,R1189,South China Sea–North Pacific corridor,21.3,1.3,15.9,4.9,Good
+W1190,R1190,Philippine Sea–South China Sea corridor,21.8,1.0,13.0,8.2,Good
+W1191,R1191,Philippine Sea–South China Sea corridor,15.8,1.2,14.0,9.7,Good
+W1192,R1192,South China Sea–Persian Gulf corridor,28.4,3.8,10.9,26.9,Moderate
+W1193,R1193,South China Sea–Persian Gulf corridor,40.4,6.0,4.2,56.6,Severe
+W1194,R1194,South China Sea–Persian Gulf corridor,12.3,1.2,13.8,9.3,Good
+W1195,R1195,South China Sea–Persian Gulf corridor,31.6,4.1,9.2,21.5,Moderate
+W1196,R1196,East China Sea–Indian Ocean corridor,21.7,1.2,19.9,13.8,Good
+W1197,R1197,East China Sea–Indian Ocean corridor,21.0,2.3,16.0,4.1,Good
+W1198,R1198,East China Sea–Red Sea corridor,11.6,1.3,16.6,9.2,Good
+W1199,R1199,East China Sea–Red Sea corridor,33.1,2.5,9.6,34.4,Moderate
+W1200,R1200,Yellow Sea–North Sea corridor,25.3,3.4,9.3,23.0,Moderate
+W1201,R1201,Yellow Sea–North Sea corridor,28.9,3.5,10.0,37.0,Moderate
+W1202,R1202,Sea of Japan–North Sea corridor,33.9,4.1,9.8,31.4,Moderate
+W1203,R1203,Sea of Japan–North Sea corridor,17.8,1.6,18.2,6.4,Good
+W1204,R1204,North Pacific–North Sea corridor,22.6,1.0,15.1,7.6,Good
+W1205,R1205,North Pacific–North Sea corridor,28.2,2.7,10.8,34.0,Moderate
+W1206,R1206,South China Sea–North Sea corridor,22.7,3.5,8.8,34.4,Moderate
+W1207,R1207,South China Sea–North Sea corridor,17.1,2.2,16.9,17.1,Good
+W1208,R1208,Persian Gulf–Mediterranean Sea corridor,19.8,2.6,19.7,5.9,Good
+W1209,R1209,Persian Gulf–Mediterranean Sea corridor,18.3,2.5,16.6,6.3,Good
+W1210,R1210,Persian Gulf–Mediterranean Sea corridor,33.8,3.4,11.8,33.0,Moderate
+W1211,R1211,Persian Gulf–Mediterranean Sea corridor,32.1,4.2,10.1,20.6,Moderate
+W1212,R1212,Indian Ocean–Mediterranean Sea corridor,26.5,3.2,11.0,28.9,Moderate
+W1213,R1213,Indian Ocean–Mediterranean Sea corridor,33.2,3.5,12.9,22.6,Moderate
+W1214,R1214,Red Sea–North Pacific corridor,23.4,1.8,17.7,10.2,Good
+W1215,R1215,Red Sea–North Pacific corridor,19.1,1.9,13.0,13.9,Good
+W1216,R1216,North Sea–North Pacific corridor,31.7,2.5,8.9,25.5,Moderate
+W1217,R1217,North Sea–North Pacific corridor,26.6,3.1,8.7,34.6,Moderate
+W1218,R1218,North Sea–North Atlantic corridor,22.4,2.1,12.7,5.4,Good
+W1219,R1219,North Sea–North Atlantic corridor,31.2,3.8,13.0,28.5,Moderate
+W1220,R1220,North Sea–North Atlantic corridor,15.9,2.0,14.3,7.7,Good
+W1221,R1221,North Sea–North Atlantic corridor,24.8,3.9,11.3,21.4,Moderate
+W1222,R1222,North Sea–North Pacific corridor,10.2,1.9,15.1,14.4,Good
+W1223,R1223,North Sea–North Pacific corridor,27.6,3.7,13.3,22.1,Moderate
+W1224,R1224,Mediterranean Sea–North Pacific corridor,21.0,2.1,19.0,14.3,Good
+W1225,R1225,Mediterranean Sea–North Pacific corridor,29.1,4.3,12.1,24.6,Moderate
+W1226,R1226,Mediterranean Sea–South Atlantic corridor,30.5,3.6,9.6,37.9,Moderate
+W1227,R1227,Mediterranean Sea–South Atlantic corridor,18.7,2.4,19.9,8.7,Good
+W1228,R1228,Mediterranean Sea–South Atlantic corridor,20.1,2.3,19.5,4.2,Good
+W1229,R1229,Mediterranean Sea–South Atlantic corridor,13.7,2.7,15.5,8.1,Good
+W1230,R1230,North Pacific–South Pacific corridor,15.2,1.9,19.7,13.3,Good
+W1231,R1231,North Pacific–South Pacific corridor,28.4,2.9,8.3,29.9,Moderate
+W1232,R1232,North Pacific–Indian Ocean corridor,22.9,2.0,19.1,15.9,Good
+W1233,R1233,North Pacific–Indian Ocean corridor,25.3,3.8,12.8,33.4,Moderate
+W1234,R1234,North Atlantic–South Atlantic corridor,14.0,1.2,18.4,11.0,Good
+W1235,R1235,North Atlantic–South Atlantic corridor,33.9,3.3,9.7,25.9,Moderate
+W1236,R1236,North Atlantic–South Atlantic corridor,26.7,4.3,12.8,35.6,Moderate
+W1237,R1237,North Atlantic–South Atlantic corridor,25.6,3.5,10.4,30.2,Moderate
+W1238,R1238,North Pacific–Indian Ocean corridor,19.6,2.5,14.9,13.0,Good
+W1239,R1239,North Pacific–Indian Ocean corridor,36.7,5.1,4.0,53.1,Severe
+W1240,R1240,North Pacific–Tasman Sea corridor,23.0,2.4,17.1,14.0,Good
+W1241,R1241,North Pacific–Tasman Sea corridor,28.9,4.1,11.2,32.9,Moderate
+W1242,R1242,South Atlantic–Tasman Sea corridor,16.7,2.4,16.5,10.4,Good
+W1243,R1243,South Atlantic–Tasman Sea corridor,16.3,1.7,18.0,10.4,Good
+W1244,R1244,South Atlantic–Tasman Sea corridor,12.2,1.5,17.0,9.1,Good
+W1245,R1245,South Atlantic–Tasman Sea corridor,25.8,4.0,9.9,30.7,Moderate
+W1246,R1246,South Pacific–Bay of Bengal corridor,27.8,3.4,11.0,24.7,Moderate
+W1247,R1247,South Pacific–Bay of Bengal corridor,26.2,4.1,10.5,22.8,Moderate
+W1248,R1248,Indian Ocean–Arabian Sea corridor,10.5,2.1,15.0,4.9,Good
+W1249,R1249,Indian Ocean–Arabian Sea corridor,24.3,3.6,9.4,24.1,Moderate
+W1250,R1250,South Atlantic–Arabian Sea corridor,17.1,2.7,17.9,5.4,Good
+W1251,R1251,South Atlantic–Arabian Sea corridor,26.7,3.1,13.3,30.7,Moderate
+W1252,R1252,South Atlantic–Bay of Bengal corridor,31.0,2.9,8.5,30.6,Moderate
+W1253,R1253,South Atlantic–Bay of Bengal corridor,33.0,3.0,11.8,35.9,Moderate
+W1254,R1254,Indian Ocean–Bay of Bengal corridor,18.9,1.8,16.1,6.0,Good
+W1255,R1255,Indian Ocean–Bay of Bengal corridor,28.5,3.6,9.4,30.9,Moderate
+W1256,R1256,Tasman Sea–Strait of Malacca corridor,13.2,2.5,18.2,11.3,Good
+W1257,R1257,Tasman Sea–Strait of Malacca corridor,30.4,2.9,10.7,37.8,Moderate
+W1258,R1258,Tasman Sea–Strait of Malacca corridor,12.5,2.6,15.2,10.0,Good
+W1259,R1259,Tasman Sea–Strait of Malacca corridor,42.8,4.5,5.1,45.3,Severe
+W1260,R1260,Tasman Sea–Strait of Malacca corridor,28.4,2.9,10.9,33.0,Moderate
+W1261,R1261,Tasman Sea–Strait of Malacca corridor,22.9,4.2,11.0,36.2,Moderate
+W1262,R1262,Bay of Bengal–Gulf of Thailand corridor,25.7,3.8,9.4,35.2,Moderate
+W1263,R1263,Bay of Bengal–Gulf of Thailand corridor,29.2,4.2,12.4,27.8,Moderate
+W1264,R1264,Arabian Sea–South China Sea corridor,20.0,1.5,15.9,16.7,Good
+W1265,R1265,Arabian Sea–South China Sea corridor,29.0,3.8,11.6,27.6,Moderate
+W1266,R1266,Arabian Sea–Philippine Sea corridor,30.8,3.8,12.1,33.0,Moderate
+W1267,R1267,Arabian Sea–Philippine Sea corridor,14.7,2.0,14.9,13.4,Good
+W1268,R1268,Bay of Bengal–South China Sea corridor,29.9,2.8,8.9,34.0,Moderate
+W1269,R1269,Bay of Bengal–South China Sea corridor,29.9,3.0,11.6,26.5,Moderate
+W1270,R1270,Bay of Bengal–South China Sea corridor,17.8,1.3,17.1,13.2,Good
+W1271,R1271,Bay of Bengal–South China Sea corridor,43.3,6.7,4.2,43.3,Severe
+W1272,R1272,Strait of Malacca–East China Sea corridor,15.8,1.5,16.5,13.2,Good
+W1273,R1273,Strait of Malacca–East China Sea corridor,23.8,3.4,8.3,33.3,Moderate
+W1274,R1274,Strait of Malacca–East China Sea corridor,29.5,3.3,9.4,22.0,Moderate
+W1275,R1275,Strait of Malacca–East China Sea corridor,22.0,1.3,17.4,12.0,Good
+W1276,R1276,Strait of Malacca–Yellow Sea corridor,12.5,1.9,13.5,10.2,Good
+W1277,R1277,Strait of Malacca–Yellow Sea corridor,27.6,3.4,9.1,24.1,Moderate
+W1278,R1278,Java Sea–Sea of Japan corridor,16.9,2.1,17.4,17.2,Good
+W1279,R1279,Java Sea–Sea of Japan corridor,21.3,1.5,14.6,10.7,Good
+W1280,R1280,Gulf of Thailand–North Pacific corridor,11.1,2.5,13.1,18.0,Good
+W1281,R1281,Gulf of Thailand–North Pacific corridor,27.9,4.0,9.2,27.5,Moderate
+W1282,R1282,South China Sea,31.1,4.0,11.0,27.5,Moderate
+W1283,R1283,South China Sea,32.9,3.4,9.3,21.1,Moderate
+W1284,R1284,Philippine Sea–Persian Gulf corridor,15.1,1.4,16.6,16.1,Good
+W1285,R1285,Philippine Sea–Persian Gulf corridor,33.8,2.5,8.4,28.9,Moderate
+W1286,R1286,South China Sea–Persian Gulf corridor,33.7,4.1,9.6,33.7,Moderate
+W1287,R1287,South China Sea–Persian Gulf corridor,31.9,3.9,8.8,37.8,Moderate
+W1288,R1288,South China Sea–Indian Ocean corridor,14.6,1.2,19.3,11.0,Good
+W1289,R1289,South China Sea–Indian Ocean corridor,23.2,3.8,9.3,25.9,Moderate
+W1290,R1290,East China Sea–Red Sea corridor,29.6,3.5,13.2,33.7,Moderate
+W1291,R1291,East China Sea–Red Sea corridor,12.7,1.3,13.8,10.4,Good
+W1292,R1292,East China Sea–North Sea corridor,29.1,3.6,10.5,24.3,Moderate
+W1293,R1293,East China Sea–North Sea corridor,27.5,3.7,13.5,27.7,Moderate
+W1294,R1294,Yellow Sea–North Sea corridor,27.8,3.9,11.4,31.0,Moderate
+W1295,R1295,Yellow Sea–North Sea corridor,27.1,3.8,8.9,34.5,Moderate
+W1296,R1296,Sea of Japan–North Sea corridor,16.6,1.0,15.9,12.9,Good
+W1297,R1297,Sea of Japan–North Sea corridor,32.0,3.0,10.0,33.0,Moderate
+W1298,R1298,North Pacific–North Sea corridor,23.5,4.2,11.9,22.8,Moderate
+W1299,R1299,North Pacific–North Sea corridor,27.0,4.2,9.7,24.3,Moderate
+W1300,R1300,South China Sea–Mediterranean Sea corridor,29.5,3.9,10.7,31.4,Moderate
+W1301,R1301,South China Sea–Mediterranean Sea corridor,29.8,4.3,12.6,21.3,Moderate
+W1302,R1302,Persian Gulf–Mediterranean Sea corridor,21.8,2.0,14.6,7.3,Good
+W1303,R1303,Persian Gulf–Mediterranean Sea corridor,32.5,2.9,10.8,25.5,Moderate
+W1304,R1304,Persian Gulf–Mediterranean Sea corridor,32.9,3.4,12.5,22.3,Moderate
+W1305,R1305,Persian Gulf–Mediterranean Sea corridor,29.7,3.5,8.8,18.3,Moderate
+W1306,R1306,Indian Ocean–North Pacific corridor,23.9,3.5,10.2,36.4,Moderate
+W1307,R1307,Indian Ocean–North Pacific corridor,19.1,2.2,14.3,14.4,Good
+W1308,R1308,Red Sea–North Pacific corridor,18.8,1.5,17.4,17.5,Good
+W1309,R1309,Red Sea–North Pacific corridor,47.1,6.6,7.6,62.8,Severe
+W1310,R1310,North Sea–North Atlantic corridor,25.4,2.7,8.8,37.8,Moderate
+W1311,R1311,North Sea–North Atlantic corridor,15.2,2.8,12.4,5.5,Good
+W1312,R1312,North Sea–North Atlantic corridor,12.1,1.9,18.5,6.3,Good
+W1313,R1313,North Sea–North Atlantic corridor,33.0,3.4,9.3,24.2,Moderate
+W1314,R1314,North Sea–North Pacific corridor,25.7,3.5,10.6,35.9,Moderate
+W1315,R1315,North Sea–North Pacific corridor,26.1,4.0,13.2,26.2,Moderate
+W1316,R1316,North Sea–North Pacific corridor,20.7,1.1,12.4,15.8,Good
+W1317,R1317,North Sea–North Pacific corridor,32.8,3.7,10.5,25.9,Moderate
+W1318,R1318,Mediterranean Sea–South Atlantic corridor,30.9,2.8,10.7,28.3,Moderate
+W1319,R1319,Mediterranean Sea–South Atlantic corridor,28.8,3.9,8.6,37.3,Moderate
+W1320,R1320,Mediterranean Sea–South Atlantic corridor,21.3,1.4,18.3,15.1,Good
+W1321,R1321,Mediterranean Sea–South Atlantic corridor,28.8,3.1,13.5,33.7,Moderate
+W1322,R1322,Mediterranean Sea–South Pacific corridor,33.1,2.8,8.7,35.4,Moderate
+W1323,R1323,Mediterranean Sea–South Pacific corridor,32.0,3.1,9.8,36.2,Moderate
+W1324,R1324,North Pacific–Indian Ocean corridor,20.9,1.9,14.8,15.5,Good
+W1325,R1325,North Pacific–Indian Ocean corridor,31.7,2.8,9.6,21.5,Moderate
+W1326,R1326,North Pacific–South Atlantic corridor,26.0,3.2,11.2,36.4,Moderate
+W1327,R1327,North Pacific–South Atlantic corridor,25.5,2.9,8.6,36.3,Moderate
+W1328,R1328,North Atlantic–South Atlantic corridor,26.2,3.2,8.5,22.8,Moderate
+W1329,R1329,North Atlantic–South Atlantic corridor,11.3,2.3,15.1,14.0,Good
+W1330,R1330,North Atlantic–Indian Ocean corridor,13.5,1.1,16.0,10.7,Good
+W1331,R1331,North Atlantic–Indian Ocean corridor,27.1,3.9,12.4,30.4,Moderate
+W1332,R1332,North Pacific–Tasman Sea corridor,20.3,2.6,13.4,15.7,Good
+W1333,R1333,North Pacific–Tasman Sea corridor,18.2,2.3,17.1,4.3,Good
+W1334,R1334,North Pacific–Tasman Sea corridor,31.7,2.8,10.0,25.7,Moderate
+W1335,R1335,North Pacific–Tasman Sea corridor,13.2,1.9,16.3,8.8,Good
+W1336,R1336,South Atlantic–Tasman Sea corridor,32.3,2.6,11.3,33.1,Moderate
+W1337,R1337,South Atlantic–Tasman Sea corridor,33.8,3.2,9.8,26.8,Moderate
+W1338,R1338,South Atlantic–Bay of Bengal corridor,28.8,3.1,8.6,30.7,Moderate
+W1339,R1339,South Atlantic–Bay of Bengal corridor,26.0,2.6,10.3,30.4,Moderate
+W1340,R1340,South Pacific–Arabian Sea corridor,11.5,2.4,17.1,9.6,Good
+W1341,R1341,South Pacific–Arabian Sea corridor,11.7,1.7,19.4,15.2,Good
+W1342,R1342,Indian Ocean–Arabian Sea corridor,19.4,1.4,13.8,11.7,Good
+W1343,R1343,Indian Ocean–Arabian Sea corridor,23.4,1.6,14.3,11.2,Good
+W1344,R1344,South Atlantic–Bay of Bengal corridor,23.4,2.5,16.3,14.7,Good
+W1345,R1345,South Atlantic–Bay of Bengal corridor,31.9,4.1,9.5,35.5,Moderate
+W1346,R1346,South Atlantic–Bay of Bengal corridor,25.2,2.9,11.4,23.0,Moderate
+W1347,R1347,South Atlantic–Bay of Bengal corridor,14.1,2.6,14.9,4.4,Good
+W1348,R1348,Indian Ocean–Strait of Malacca corridor,33.4,3.1,8.7,36.8,Moderate
+W1349,R1349,Indian Ocean–Strait of Malacca corridor,29.8,4.2,8.3,27.2,Moderate
+W1350,R1350,Tasman Sea–Strait of Malacca corridor,20.9,2.5,12.3,13.6,Good
+W1351,R1351,Tasman Sea–Strait of Malacca corridor,31.5,3.3,9.9,22.6,Moderate
+W1352,R1352,Tasman Sea–Strait of Malacca corridor,10.3,1.3,17.8,15.6,Good
+W1353,R1353,Tasman Sea–Strait of Malacca corridor,26.0,2.7,10.1,22.1,Moderate
+W1354,R1354,Tasman Sea–Java Sea corridor,20.1,1.3,17.6,10.9,Good
+W1355,R1355,Tasman Sea–Java Sea corridor,29.8,3.5,13.2,36.0,Moderate
+W1356,R1356,Bay of Bengal–South China Sea corridor,23.3,3.8,10.6,27.2,Moderate
+W1357,R1357,Bay of Bengal–South China Sea corridor,25.2,3.5,13.4,25.0,Moderate
+W1358,R1358,Arabian Sea–Philippine Sea corridor,17.9,1.6,12.8,16.1,Good
+W1359,R1359,Arabian Sea–Philippine Sea corridor,28.8,2.7,9.6,22.8,Moderate
+W1360,R1360,Arabian Sea–South China Sea corridor,27.3,3.5,12.7,28.4,Moderate
+W1361,R1361,Arabian Sea–South China Sea corridor,33.3,3.8,11.9,35.8,Moderate
+W1362,R1362,Bay of Bengal–South China Sea corridor,12.4,1.5,12.7,13.0,Good
+W1363,R1363,Bay of Bengal–South China Sea corridor,19.7,1.6,17.5,9.2,Good
+W1364,R1364,Bay of Bengal–East China Sea corridor,14.2,2.8,13.4,9.4,Good
+W1365,R1365,Bay of Bengal–East China Sea corridor,18.4,2.6,14.9,16.5,Good
+W1366,R1366,Strait of Malacca–East China Sea corridor,29.6,3.7,8.7,21.2,Moderate
+W1367,R1367,Strait of Malacca–East China Sea corridor,32.0,3.4,10.6,20.1,Moderate
+W1368,R1368,Strait of Malacca–Yellow Sea corridor,26.5,3.3,11.6,28.4,Moderate
+W1369,R1369,Strait of Malacca–Yellow Sea corridor,11.2,2.4,13.6,5.7,Good
+W1370,R1370,Strait of Malacca–Sea of Japan corridor,13.9,1.9,19.7,15.7,Good
+W1371,R1371,Strait of Malacca–Sea of Japan corridor,26.3,3.4,12.9,25.0,Moderate
+W1372,R1372,Java Sea–North Pacific corridor,12.3,1.4,14.0,10.5,Good
+W1373,R1373,Java Sea–North Pacific corridor,14.7,2.4,19.3,12.5,Good
+W1374,R1374,Gulf of Thailand–South China Sea corridor,26.8,4.1,11.6,30.3,Moderate
+W1375,R1375,Gulf of Thailand–South China Sea corridor,28.6,3.7,12.6,30.8,Moderate
+W1376,R1376,South China Sea–Persian Gulf corridor,13.1,2.7,15.7,14.2,Good
+W1377,R1377,South China Sea–Persian Gulf corridor,24.1,3.7,9.1,22.9,Moderate
+W1378,R1378,Philippine Sea–Persian Gulf corridor,25.4,4.3,8.4,36.9,Moderate
+W1379,R1379,Philippine Sea–Persian Gulf corridor,20.5,1.6,13.8,8.7,Good
+W1380,R1380,South China Sea–Indian Ocean corridor,31.0,4.0,10.4,30.9,Moderate
+W1381,R1381,South China Sea–Indian Ocean corridor,26.2,3.0,11.7,26.6,Moderate
+W1382,R1382,South China Sea–Red Sea corridor,32.3,3.4,11.1,33.9,Moderate
+W1383,R1383,South China Sea–Red Sea corridor,29.9,3.8,12.2,20.8,Moderate
+W1384,R1384,East China Sea–North Sea corridor,12.6,2.1,13.5,16.3,Good
+W1385,R1385,East China Sea–North Sea corridor,27.0,3.0,8.6,21.8,Moderate
+W1386,R1386,East China Sea–North Sea corridor,31.2,3.2,12.3,26.8,Moderate
+W1387,R1387,East China Sea–North Sea corridor,27.1,3.9,12.3,38.0,Moderate
+W1388,R1388,Yellow Sea–North Sea corridor,30.8,3.3,10.5,27.6,Moderate
+W1389,R1389,Yellow Sea–North Sea corridor,23.4,2.6,13.9,16.5,Good
+W1390,R1390,Sea of Japan–North Sea corridor,17.1,2.6,12.9,18.5,Good
+W1391,R1391,Sea of Japan–North Sea corridor,33.5,3.7,10.5,26.4,Moderate
+W1392,R1392,North Pacific–Mediterranean Sea corridor,12.4,2.0,18.1,11.6,Good
+W1393,R1393,North Pacific–Mediterranean Sea corridor,31.6,3.0,10.3,37.7,Moderate
+W1394,R1394,South China Sea–Mediterranean Sea corridor,28.7,3.4,12.5,34.5,Moderate
+W1395,R1395,South China Sea–Mediterranean Sea corridor,33.2,3.9,11.2,35.5,Moderate
+W1396,R1396,Persian Gulf–Mediterranean Sea corridor,23.4,1.7,16.3,11.6,Good
+W1397,R1397,Persian Gulf–Mediterranean Sea corridor,23.1,3.8,8.9,23.1,Moderate
+W1398,R1398,Persian Gulf–North Pacific corridor,19.5,2.7,14.8,9.8,Good
+W1399,R1399,Persian Gulf–North Pacific corridor,28.3,2.7,11.5,37.7,Moderate
+W1400,R1400,Indian Ocean–North Pacific corridor,20.5,2.5,12.7,13.9,Good
+W1401,R1401,Indian Ocean–North Pacific corridor,10.1,1.3,17.8,17.8,Good
+W1402,R1402,Red Sea–North Atlantic corridor,25.0,3.4,9.6,31.3,Moderate
+W1403,R1403,Red Sea–North Atlantic corridor,16.5,2.4,14.8,17.0,Good
+W1404,R1404,North Sea–North Atlantic corridor,16.5,2.2,15.9,14.1,Good
+W1405,R1405,North Sea–North Atlantic corridor,33.7,4.2,10.1,28.4,Moderate
+W1406,R1406,North Sea–North Pacific corridor,28.2,3.6,10.3,27.3,Moderate
+W1407,R1407,North Sea–North Pacific corridor,18.1,1.3,18.3,10.8,Good
+W1408,R1408,North Sea–North Pacific corridor,31.4,3.0,12.4,27.1,Moderate
+W1409,R1409,North Sea–North Pacific corridor,43.6,5.8,7.4,65.2,Severe
+W1410,R1410,North Sea–South Atlantic corridor,29.8,3.8,13.4,23.9,Moderate
+W1411,R1411,North Sea–South Atlantic corridor,31.8,3.2,8.4,37.0,Moderate
+W1412,R1412,Mediterranean Sea–South Atlantic corridor,25.0,2.6,11.7,26.0,Moderate
+W1413,R1413,Mediterranean Sea–South Atlantic corridor,22.3,3.0,8.6,27.4,Moderate
+W1414,R1414,Mediterranean Sea–South Pacific corridor,29.6,3.9,10.5,19.8,Moderate
+W1415,R1415,Mediterranean Sea–South Pacific corridor,13.9,1.4,17.3,11.9,Good
+W1416,R1416,Mediterranean Sea–Indian Ocean corridor,16.4,2.6,19.0,11.3,Good
+W1417,R1417,Mediterranean Sea–Indian Ocean corridor,19.1,2.6,18.2,13.5,Good
+W1418,R1418,North Pacific–South Atlantic corridor,25.3,3.3,10.3,33.8,Moderate
+W1419,R1419,North Pacific–South Atlantic corridor,27.9,3.0,10.2,21.1,Moderate
+W1420,R1420,North Pacific–South Atlantic corridor,18.5,2.4,19.9,10.5,Good
+W1421,R1421,North Pacific–South Atlantic corridor,22.1,1.5,17.1,13.4,Good
+W1422,R1422,North Atlantic–Indian Ocean corridor,12.0,2.1,18.4,8.1,Good
+W1423,R1423,North Atlantic–Indian Ocean corridor,19.8,1.1,14.1,9.3,Good
+W1424,R1424,North Atlantic–Tasman Sea corridor,15.0,2.4,15.8,17.5,Good
+W1425,R1425,North Atlantic–Tasman Sea corridor,26.9,3.0,12.0,26.8,Moderate
+W1426,R1426,North Pacific–Tasman Sea corridor,17.5,2.8,14.0,10.2,Good
+W1427,R1427,North Pacific–Tasman Sea corridor,13.5,1.9,12.7,10.8,Good
+W1428,R1428,North Pacific–Tasman Sea corridor,23.7,3.2,10.6,27.6,Moderate
+W1429,R1429,North Pacific–Tasman Sea corridor,22.6,1.1,18.2,6.9,Good
+W1430,R1430,South Atlantic–Bay of Bengal corridor,25.1,3.7,9.7,27.3,Moderate
+W1431,R1431,South Atlantic–Bay of Bengal corridor,12.9,2.0,16.3,15.8,Good
+W1432,R1432,South Atlantic–Arabian Sea corridor,14.2,1.4,16.2,7.5,Good
+W1433,R1433,South Atlantic–Arabian Sea corridor,32.2,4.2,11.5,37.6,Moderate
+W1434,R1434,South Pacific–Arabian Sea corridor,14.4,1.5,17.1,11.3,Good
+W1435,R1435,South Pacific–Arabian Sea corridor,29.7,3.0,10.6,23.1,Moderate
+W1436,R1436,Indian Ocean–Bay of Bengal corridor,15.3,1.9,17.7,10.5,Good
+W1437,R1437,Indian Ocean–Bay of Bengal corridor,43.7,5.5,6.6,71.5,Severe
+W1438,R1438,South Atlantic–Bay of Bengal corridor,16.6,1.7,13.4,15.5,Good
+W1439,R1439,South Atlantic–Bay of Bengal corridor,24.7,4.0,10.8,26.8,Moderate
+W1440,R1440,South Atlantic–Strait of Malacca corridor,27.3,3.5,12.9,31.5,Moderate
+W1441,R1441,South Atlantic–Strait of Malacca corridor,33.7,4.3,11.1,19.8,Moderate
+W1442,R1442,Indian Ocean–Strait of Malacca corridor,31.4,4.3,13.0,23.4,Moderate
+W1443,R1443,Indian Ocean–Strait of Malacca corridor,21.0,1.2,18.1,10.7,Good
+W1444,R1444,Tasman Sea–Strait of Malacca corridor,28.7,3.9,8.7,20.9,Moderate
+W1445,R1445,Tasman Sea–Strait of Malacca corridor,27.3,4.2,12.5,21.7,Moderate
+W1446,R1446,Tasman Sea–Java Sea corridor,20.3,2.4,17.1,6.4,Good
+W1447,R1447,Tasman Sea–Java Sea corridor,27.3,2.6,9.3,31.8,Moderate
+W1448,R1448,Tasman Sea–Gulf of Thailand corridor,16.4,2.4,14.2,10.8,Good
+W1449,R1449,Tasman Sea–Gulf of Thailand corridor,21.6,2.4,17.2,6.2,Good
+W1450,R1450,Bay of Bengal–Philippine Sea corridor,10.0,1.5,16.2,8.4,Good
+W1451,R1451,Bay of Bengal–Philippine Sea corridor,23.9,3.2,10.9,22.0,Moderate
+W1452,R1452,Arabian Sea–South China Sea corridor,18.9,2.5,14.5,7.5,Good
+W1453,R1453,Arabian Sea–South China Sea corridor,19.8,1.9,15.1,10.2,Good
+W1454,R1454,Arabian Sea–South China Sea corridor,17.4,2.5,17.1,12.8,Good
+W1455,R1455,Arabian Sea–South China Sea corridor,28.9,4.2,10.8,33.7,Moderate
+W1456,R1456,Bay of Bengal–East China Sea corridor,16.1,2.5,16.5,8.1,Good
+W1457,R1457,Bay of Bengal–East China Sea corridor,33.8,4.0,13.1,37.1,Moderate
+W1458,R1458,Bay of Bengal–East China Sea corridor,18.0,2.4,12.7,12.7,Good
+W1459,R1459,Bay of Bengal–East China Sea corridor,12.9,1.8,16.8,14.8,Good
+W1460,R1460,Strait of Malacca–Yellow Sea corridor,27.4,3.3,10.7,32.7,Moderate
+W1461,R1461,Strait of Malacca–Yellow Sea corridor,25.4,4.1,12.3,29.5,Moderate
+W1462,R1462,Strait of Malacca–Sea of Japan corridor,26.1,4.0,13.1,32.1,Moderate
+W1463,R1463,Strait of Malacca–Sea of Japan corridor,30.8,3.7,12.2,26.6,Moderate
+W1464,R1464,Strait of Malacca–North Pacific corridor,33.1,2.5,11.4,24.9,Moderate
+W1465,R1465,Strait of Malacca–North Pacific corridor,32.0,2.9,11.6,20.7,Moderate
+W1466,R1466,Java Sea–South China Sea corridor,21.3,2.8,14.0,5.7,Good
+W1467,R1467,Java Sea–South China Sea corridor,32.4,3.5,10.8,37.6,Moderate
+W1468,R1468,Gulf of Thailand–Persian Gulf corridor,14.1,1.5,17.4,8.5,Good
+W1469,R1469,Gulf of Thailand–Persian Gulf corridor,42.1,4.8,5.4,64.0,Severe
+W1470,R1470,South China Sea–Persian Gulf corridor,19.9,1.3,19.5,4.4,Good
+W1471,R1471,South China Sea–Persian Gulf corridor,30.6,2.8,8.5,33.2,Moderate
+W1472,R1472,Philippine Sea–Indian Ocean corridor,12.2,2.1,16.1,8.6,Good
+W1473,R1473,Philippine Sea–Indian Ocean corridor,29.6,3.1,9.5,27.8,Moderate
+W1474,R1474,South China Sea–Red Sea corridor,30.1,4.2,8.2,18.1,Moderate
+W1475,R1475,South China Sea–Red Sea corridor,25.1,3.3,10.1,23.9,Moderate
+W1476,R1476,South China Sea–North Sea corridor,22.3,2.1,13.0,15.6,Good
+W1477,R1477,South China Sea–North Sea corridor,33.6,2.9,11.1,37.5,Moderate
+W1478,R1478,East China Sea–North Sea corridor,28.1,3.3,12.2,37.8,Moderate
+W1479,R1479,East China Sea–North Sea corridor,30.1,3.1,11.8,22.7,Moderate
+W1480,R1480,East China Sea–North Sea corridor,14.5,1.8,16.5,18.3,Good
+W1481,R1481,East China Sea–North Sea corridor,26.4,3.4,10.0,22.6,Moderate
+W1482,R1482,Yellow Sea–North Sea corridor,19.1,1.2,19.7,4.9,Good
+W1483,R1483,Yellow Sea–North Sea corridor,30.6,4.0,12.2,21.1,Moderate
+W1484,R1484,Sea of Japan–Mediterranean Sea corridor,12.2,1.3,17.3,17.5,Good
+W1485,R1485,Sea of Japan–Mediterranean Sea corridor,19.8,1.2,15.6,6.2,Good
+W1486,R1486,North Pacific–Mediterranean Sea corridor,33.1,3.6,8.3,28.6,Moderate
+W1487,R1487,North Pacific–Mediterranean Sea corridor,23.9,4.0,10.3,34.5,Moderate
+W1488,R1488,South China Sea–Mediterranean Sea corridor,22.9,3.6,9.3,33.3,Moderate
+W1489,R1489,South China Sea–Mediterranean Sea corridor,24.3,4.1,8.7,25.2,Moderate
+W1490,R1490,Persian Gulf–North Pacific corridor,29.5,4.1,9.5,22.1,Moderate
+W1491,R1491,Persian Gulf–North Pacific corridor,38.0,4.8,4.4,52.0,Severe
+W1492,R1492,Persian Gulf–North Pacific corridor,20.7,1.3,16.1,13.2,Good
+W1493,R1493,Persian Gulf–North Pacific corridor,37.0,6.7,5.0,68.6,Severe
+W1494,R1494,Indian Ocean–North Atlantic corridor,11.4,2.6,15.9,12.5,Good
+W1495,R1495,Indian Ocean–North Atlantic corridor,26.5,3.2,9.1,36.9,Moderate
+W1496,R1496,Red Sea–North Atlantic corridor,24.2,4.2,8.8,33.7,Moderate
+W1497,R1497,Red Sea–North Atlantic corridor,13.0,1.6,14.7,16.4,Good
+W1498,R1498,North Sea–North Pacific corridor,32.5,3.7,11.3,22.7,Moderate
+W1499,R1499,North Sea–North Pacific corridor,33.3,3.1,12.9,21.5,Moderate
+W1500,R1500,North Sea–North Pacific corridor,12.9,1.8,14.3,11.0,Good
+W1501,R1501,North Sea–North Pacific corridor,15.5,1.6,14.9,12.2,Good
+W1502,R1502,North Sea–South Atlantic corridor,22.4,3.1,9.9,20.6,Moderate
+W1503,R1503,North Sea–South Atlantic corridor,12.7,1.5,14.2,15.7,Good
+W1504,R1504,North Sea–South Atlantic corridor,31.8,3.5,10.1,30.4,Moderate
+W1505,R1505,North Sea–South Atlantic corridor,30.0,3.3,9.3,32.3,Moderate
+W1506,R1506,Mediterranean Sea–South Pacific corridor,24.3,3.2,8.4,27.1,Moderate
+W1507,R1507,Mediterranean Sea–South Pacific corridor,27.9,3.7,8.3,32.1,Moderate
+W1508,R1508,Mediterranean Sea–Indian Ocean corridor,29.9,3.3,12.5,37.0,Moderate
+W1509,R1509,Mediterranean Sea–Indian Ocean corridor,29.1,4.1,12.2,29.3,Moderate
+W1510,R1510,East China Sea–North Pacific corridor,25.7,3.1,9.9,25.5,Moderate
+W1511,R1511,Strait of Malacca–North Sea corridor,27.9,3.5,12.9,20.2,Moderate
+W1512,R1512,Indian Ocean–Bay of Bengal corridor,14.7,2.1,12.8,14.2,Good

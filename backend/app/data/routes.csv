@@ -510,3 +510,1004 @@ R508	Colombo	Chennai	385	2	0	Direct Feeder	450.0
 R509	Colombo	Chennai	440	4	1	Alternative	380.0
 R510	Mumbai	Singapore	2410	6	0	Express Direct	950.0
 R511	Jebel Ali	Rotterdam	6180	15	0	Express Direct	2380.0
+R512	Chennai	Mumbai	857	8	1	Alternative	710.64
+R513	Chennai	Mumbai	963	11	1	Standard	619.92
+R514	Mumbai	Nhava Sheva	56	5	1	Standard	638.88
+R515	Mumbai	Nhava Sheva	77	10	1	Standard	595.32
+R516	Nhava Sheva	Kolkata	1119	7	1	Standard	765.6
+R517	Nhava Sheva	Kolkata	1548	12	1	Standard	713.4
+R518	Kolkata	Visakhapatnam	638	8	1	Alternative	792.42
+R519	Kolkata	Visakhapatnam	716	11	1	Standard	691.26
+R520	Visakhapatnam	Singapore	1963	9	1	Standard	903.76
+R521	Visakhapatnam	Singapore	2717	14	1	Standard	842.14
+R522	Singapore	Port Klang	224	5	1	Standard	777.04
+R523	Singapore	Port Klang	310	10	1	Standard	724.06
+R524	Port Klang	Tanjung Pelepas	251	7	1	Alternative	630.74
+R525	Port Klang	Tanjung Pelepas	282	10	1	Standard	550.22
+R526	Tanjung Pelepas	Jakarta	615	6	1	Standard	658.24
+R527	Tanjung Pelepas	Jakarta	851	11	1	Standard	613.36
+R528	Jakarta	Laem Chabang	1513	8	1	Standard	770.0
+R529	Jakarta	Laem Chabang	2094	13	1	Standard	717.5
+R530	Laem Chabang	Ho Chi Minh City	570	8	1	Alternative	753.88
+R531	Laem Chabang	Ho Chi Minh City	640	11	1	Standard	657.64
+R532	Ho Chi Minh City	Manila	1088	7	1	Standard	793.76
+R533	Ho Chi Minh City	Manila	1505	12	1	Standard	739.64
+R534	Manila	Hong Kong	757	6	1	Standard	794.64
+R535	Manila	Hong Kong	1048	11	1	Standard	740.46
+R536	Hong Kong	Yantian	69	7	1	Alternative	814.04
+R537	Hong Kong	Yantian	77	10	1	Standard	710.12
+R538	Yantian	Shanghai	812	6	1	Standard	645.04
+R539	Yantian	Shanghai	1124	11	1	Standard	601.06
+R540	Shanghai	Ningbo	103	5	1	Standard	612.48
+R541	Shanghai	Ningbo	143	10	1	Standard	570.72
+R542	Ningbo	Qingdao	582	8	1	Alternative	722.86
+R543	Ningbo	Qingdao	654	11	1	Standard	630.58
+R544	Qingdao	Busan	535	6	1	Standard	712.8
+R545	Qingdao	Busan	741	11	1	Standard	664.2
+R546	Busan	Tokyo	652	6	1	Standard	754.16
+R547	Busan	Tokyo	902	11	1	Standard	702.74
+R548	Tokyo	Kaohsiung	1962	10	1	Alternative	929.66
+R549	Tokyo	Kaohsiung	2204	13	1	Standard	810.98
+R550	Kaohsiung	Jebel Ali	3581	10	0	Express Direct	1753.32
+R551	Kaohsiung	Jebel Ali	4456	17	1	Standard	1353.44
+R552	Jebel Ali	Dammam	352	5	1	Standard	603.68
+R553	Jebel Ali	Dammam	487	10	1	Standard	562.52
+R554	Dammam	Colombo	2080	7	0	Express Direct	1334.94
+R555	Dammam	Colombo	3189	14	1	Alternative	1100.74
+R556	Colombo	Suez	3024	9	0	Express Direct	1511.64
+R557	Colombo	Suez	3763	14	1	Standard	1166.88
+R558	Suez	Rotterdam	1825	6	0	Express Direct	1377.12
+R559	Suez	Rotterdam	2271	10	1	Standard	1063.04
+R560	Rotterdam	Hamburg	345	7	1	Alternative	769.86
+R561	Rotterdam	Hamburg	387	10	1	Standard	671.58
+R562	Hamburg	Antwerp	311	5	1	Standard	754.16
+R563	Hamburg	Antwerp	431	10	1	Standard	702.74
+R564	Antwerp	Felixstowe	153	5	1	Standard	770.88
+R565	Antwerp	Felixstowe	212	10	1	Standard	718.32
+R566	Felixstowe	Barcelona	983	8	1	Alternative	688.08
+R567	Felixstowe	Barcelona	1104	11	1	Standard	600.24
+R568	Barcelona	Genoa	437	6	1	Standard	642.4
+R569	Barcelona	Genoa	604	11	1	Standard	598.6
+R570	Genoa	Piraeus	963	7	1	Standard	720.72
+R571	Genoa	Piraeus	1333	12	1	Standard	671.58
+R572	Piraeus	Los Angeles	6056	16	0	Express Direct	1993.86
+R573	Piraeus	Los Angeles	9286	31	2	Alternative	1644.06
+R574	Los Angeles	Long Beach	56	5	1	Standard	700.48
+R575	Los Angeles	Long Beach	77	10	1	Standard	652.72
+R576	Long Beach	New York	2673	12	1	Standard	968.0
+R577	Long Beach	New York	3700	16	1	Standard	902.0
+R578	New York	Savannah	958	8	1	Alternative	883.6
+R579	New York	Savannah	1076	11	1	Standard	770.8
+R580	Savannah	Vancouver	2681	12	1	Standard	814.0
+R581	Savannah	Vancouver	3711	16	1	Standard	758.5
+R582	Vancouver	Manzanillo	2545	10	1	Standard	832.48
+R583	Vancouver	Manzanillo	3522	15	1	Standard	775.72
+R584	Manzanillo	Santos	4298	12	0	Express Direct	1697.46
+R585	Manzanillo	Santos	6589	23	2	Alternative	1399.66
+R586	Santos	Buenos Aires	1124	7	1	Standard	765.6
+R587	Santos	Buenos Aires	1556	12	1	Standard	713.4
+R588	Buenos Aires	Callao	2128	9	1	Standard	887.04
+R589	Buenos Aires	Callao	2945	14	1	Standard	826.56
+R590	Callao	Durban	6004	16	0	Express Direct	2065.68
+R591	Callao	Durban	9206	31	2	Alternative	1703.28
+R592	Durban	Cape Town	861	7	1	Standard	834.24
+R593	Durban	Cape Town	1192	12	1	Standard	777.36
+R594	Cape Town	Lagos	3224	13	1	Standard	863.28
+R595	Cape Town	Lagos	4462	17	1	Standard	804.42
+R596	Lagos	Mombasa	3500	14	1	Alternative	918.38
+R597	Lagos	Mombasa	3931	16	1	Standard	801.14
+R598	Mombasa	Sydney	6376	16	0	Express Direct	2000.7
+R599	Mombasa	Sydney	7935	27	1	Standard	1544.4
+R600	Sydney	Melbourne	483	6	1	Standard	708.4
+R601	Sydney	Melbourne	668	11	1	Standard	660.1
+R602	Melbourne	Auckland	2191	11	1	Alternative	914.62
+R603	Melbourne	Auckland	2461	14	1	Standard	797.86
+R604	Auckland	Chennai	6134	16	0	Express Direct	2085.06
+R605	Auckland	Chennai	7633	26	1	Standard	1609.52
+R606	Chennai	Nhava Sheva	690	6	1	Standard	819.28
+R607	Chennai	Nhava Sheva	955	11	1	Standard	763.42
+R608	Mumbai	Kolkata	1388	9	1	Alternative	720.04
+R609	Mumbai	Kolkata	1559	12	1	Standard	628.12
+R610	Nhava Sheva	Visakhapatnam	740	6	1	Standard	669.68
+R611	Nhava Sheva	Visakhapatnam	1025	11	1	Standard	624.02
+R612	Kolkata	Singapore	1963	9	1	Standard	811.36
+R613	Kolkata	Singapore	2717	14	1	Standard	756.04
+R614	Visakhapatnam	Port Klang	2143	11	1	Alternative	877.96
+R615	Visakhapatnam	Port Klang	2407	14	1	Standard	765.88
+R616	Singapore	Tanjung Pelepas	56	5	1	Standard	700.48
+R617	Singapore	Tanjung Pelepas	77	10	1	Standard	652.72
+R618	Port Klang	Jakarta	800	6	1	Standard	798.16
+R619	Port Klang	Jakarta	1107	11	1	Standard	743.74
+R620	Tanjung Pelepas	Laem Chabang	1116	9	1	Alternative	895.82
+R621	Tanjung Pelepas	Laem Chabang	1254	12	1	Standard	781.46
+R622	Jakarta	Ho Chi Minh City	1271	7	1	Standard	687.28
+R623	Jakarta	Ho Chi Minh City	1759	12	1	Standard	640.42
+R624	Laem Chabang	Manila	1474	8	1	Standard	735.68
+R625	Laem Chabang	Manila	2040	13	1	Standard	685.52
+R626	Ho Chi Minh City	Hong Kong	1259	9	1	Alternative	775.5
+R627	Ho Chi Minh City	Hong Kong	1414	12	1	Standard	676.5
+R628	Manila	Yantian	767	6	1	Standard	733.92
+R629	Manila	Yantian	1062	11	1	Standard	683.88
+R630	Hong Kong	Shanghai	832	6	1	Standard	770.0
+R631	Hong Kong	Shanghai	1152	11	1	Standard	717.5
+R632	Yantian	Ningbo	908	8	1	Alternative	846.94
+R633	Yantian	Ningbo	1020	11	1	Standard	738.82
+R634	Shanghai	Qingdao	371	5	1	Standard	790.24
+R635	Shanghai	Qingdao	513	10	1	Standard	736.36
+R636	Ningbo	Busan	618	6	1	Standard	627.44
+R637	Ningbo	Busan	856	11	1	Standard	584.66
+R638	Qingdao	Tokyo	1449	9	1	Alternative	757.64
+R639	Qingdao	Tokyo	1627	12	1	Standard	660.92
+R640	Busan	Kaohsiung	1101	7	1	Standard	733.04
+R641	Busan	Kaohsiung	1524	12	1	Standard	683.06
+R642	Tokyo	Jebel Ali	4338	12	0	Express Direct	1743.06
+R643	Tokyo	Jebel Ali	5398	19	1	Standard	1345.52
+R644	Kaohsiung	Dammam	3823	11	0	Express Direct	1708.86
+R645	Kaohsiung	Dammam	5862	22	1	Alternative	1409.06
+R646	Jebel Ali	Colombo	1805	6	0	Express Direct	1454.64
+R647	Jebel Ali	Colombo	2247	10	1	Standard	1122.88
+R648	Dammam	Suez	1194	7	1	Standard	865.04
+R649	Dammam	Suez	1652	12	1	Standard	806.06
+R650	Colombo	Rotterdam	4573	12	0	Express Direct	1657.56
+R651	Colombo	Rotterdam	7012	25	2	Alternative	1366.76
+R652	Suez	Hamburg	1737	6	0	Express Direct	1284.78
+R653	Suez	Hamburg	2162	10	1	Standard	991.76
+R654	Rotterdam	Antwerp	56	5	1	Standard	638.88
+R655	Rotterdam	Antwerp	77	10	1	Standard	595.32
+R656	Hamburg	Felixstowe	506	7	1	Alternative	749.18
+R657	Hamburg	Felixstowe	569	10	1	Standard	653.54
+R658	Antwerp	Barcelona	749	6	1	Standard	762.96
+R659	Antwerp	Barcelona	1037	11	1	Standard	710.94
+R660	Felixstowe	Genoa	684	6	1	Standard	787.6
+R661	Felixstowe	Genoa	947	11	1	Standard	733.9
+R662	Barcelona	Piraeus	1562	9	1	Alternative	930.6
+R663	Barcelona	Piraeus	1755	12	1	Standard	811.8
+R664	Genoa	Los Angeles	5345	14	0	Express Direct	1770.42
+R665	Genoa	Los Angeles	6652	23	1	Standard	1366.64
+R666	Piraeus	Long Beach	6053	16	0	Express Direct	1912.92
+R667	Piraeus	Long Beach	7533	26	1	Standard	1476.64
+R668	Los Angeles	New York	3298	14	1	Alternative	935.3
+R669	Los Angeles	New York	3704	16	1	Standard	815.9
+R670	Long Beach	Savannah	2337	10	1	Standard	875.6
+R671	Long Beach	Savannah	3235	15	1	Standard	815.9
+R672	New York	Vancouver	2645	12	1	Standard	934.56
+R673	New York	Vancouver	3661	16	1	Standard	870.84
+R674	Savannah	Manzanillo	2281	11	1	Alternative	954.1
+R675	Savannah	Manzanillo	2562	14	1	Standard	832.3
+R676	Vancouver	Santos	6044	16	0	Express Direct	2111.28
+R677	Vancouver	Santos	7522	26	1	Standard	1629.76
+R678	Manzanillo	Buenos Aires	4186	12	0	Express Direct	1601.7
+R679	Manzanillo	Buenos Aires	5209	19	1	Standard	1236.4
+R680	Santos	Callao	2924	12	1	Alternative	873.26
+R681	Santos	Callao	3284	15	1	Standard	761.78
+R682	Buenos Aires	Durban	4426	12	0	Express Direct	1716.84
+R683	Buenos Aires	Durban	5508	19	1	Standard	1325.28
+R684	Callao	Cape Town	5314	14	0	Express Direct	1885.56
+R685	Callao	Cape Town	6614	23	1	Standard	1455.52
+R686	Durban	Lagos	4173	16	1	Alternative	1069.72
+R687	Durban	Lagos	4687	17	1	Standard	933.16
+R688	Cape Town	Mombasa	2698	12	1	Standard	969.76
+R689	Cape Town	Mombasa	3734	16	1	Standard	903.64
+R690	Lagos	Sydney	8446	21	0	Express Direct	2712.06
+R691	Lagos	Sydney	10510	35	1	Standard	2093.52
+R692	Mombasa	Melbourne	6020	16	0	Express Direct	1868.46
+R693	Mombasa	Melbourne	9231	31	2	Alternative	1540.66
+R694	Sydney	Auckland	1460	8	1	Standard	734.8
+R695	Sydney	Auckland	2021	13	1	Standard	684.7
+R696	Melbourne	Chennai	4784	12	0	Express Direct	1768.14
+R697	Melbourne	Chennai	5953	20	1	Standard	1364.88
+R698	Auckland	Mumbai	6691	17	0	Express Direct	2086.2
+R699	Auckland	Mumbai	10259	34	2	Alternative	1720.2
+R700	Chennai	Kolkata	920	7	1	Standard	777.92
+R701	Chennai	Kolkata	1273	12	1	Standard	724.88
+R702	Mumbai	Visakhapatnam	748	6	1	Standard	793.76
+R703	Mumbai	Visakhapatnam	1035	11	1	Standard	739.64
+R704	Nhava Sheva	Singapore	3251	14	1	Alternative	1063.14
+R705	Nhava Sheva	Singapore	3652	16	1	Standard	927.42
+R706	Kolkata	Port Klang	1755	9	1	Standard	730.4
+R707	Kolkata	Port Klang	2429	14	1	Standard	680.6
+R708	Visakhapatnam	Tanjung Pelepas	1943	9	1	Standard	778.8
+R709	Visakhapatnam	Tanjung Pelepas	2689	14	1	Standard	725.7
+R710	Singapore	Jakarta	740	8	1	Alternative	735.08
+R711	Singapore	Jakarta	831	11	1	Standard	641.24
+R712	Port Klang	Laem Chabang	760	6	1	Standard	733.04
+R713	Port Klang	Laem Chabang	1052	11	1	Standard	683.06
+R714	Tanjung Pelepas	Ho Chi Minh City	747	6	1	Standard	762.96
+R715	Tanjung Pelepas	Ho Chi Minh City	1034	11	1	Standard	710.94
+R716	Jakarta	Manila	2318	11	1	Alternative	956.92
+R717	Jakarta	Manila	2604	14	1	Standard	834.76
+R718	Laem Chabang	Hong Kong	1178	7	1	Standard	863.28
+R719	Laem Chabang	Hong Kong	1631	12	1	Standard	804.42
+R720	Ho Chi Minh City	Yantian	1042	7	1	Standard	666.16
+R721	Ho Chi Minh City	Yantian	1441	12	1	Standard	620.74
+R722	Manila	Shanghai	1544	9	1	Alternative	765.16
+R723	Manila	Shanghai	1734	12	1	Standard	667.48
+R724	Hong Kong	Ningbo	756	6	1	Standard	702.24
+R725	Hong Kong	Ningbo	1046	11	1	Standard	654.36
+R726	Yantian	Qingdao	1093	7	1	Standard	762.96
+R727	Yantian	Qingdao	1513	12	1	Standard	710.94
+R728	Shanghai	Busan	689	8	1	Alternative	796.18
+R729	Shanghai	Busan	773	11	1	Standard	694.54
+R730	Ningbo	Tokyo	1220	7	1	Standard	836.0
+R731	Ningbo	Tokyo	1688	12	1	Standard	779.0
+R732	Qingdao	Kaohsiung	1012	7	1	Standard	848.32
+R733	Qingdao	Kaohsiung	1401	12	1	Standard	790.48
+R734	Busan	Jebel Ali	3839	11	0	Express Direct	1551.54
+R735	Busan	Jebel Ali	5887	22	1	Alternative	1279.34
+R736	Tokyo	Dammam	4520	12	0	Express Direct	1690.62
+R737	Tokyo	Dammam	5625	20	1	Standard	1305.04
+R738	Kaohsiung	Colombo	3160	13	1	Standard	918.72
+R739	Kaohsiung	Colombo	4373	17	1	Standard	856.08
+R740	Jebel Ali	Suez	1904	10	1	Alternative	859.16
+R741	Jebel Ali	Suez	2139	13	1	Standard	749.48
+R742	Dammam	Rotterdam	2576	8	0	Express Direct	1526.46
+R743	Dammam	Rotterdam	3205	13	1	Standard	1178.32
+R744	Colombo	Hamburg	4390	12	0	Express Direct	1830.84
+R745	Colombo	Hamburg	5463	19	1	Standard	1413.28
+R746	Suez	Antwerp	1803	6	0	Express Direct	1493.4
+R747	Suez	Antwerp	2764	12	1	Alternative	1231.4
+R748	Rotterdam	Felixstowe	146	5	1	Standard	585.2
+R749	Rotterdam	Felixstowe	201	10	1	Standard	545.3
+R750	Hamburg	Barcelona	998	7	1	Standard	692.56
+R751	Hamburg	Barcelona	1381	12	1	Standard	645.34
+R752	Antwerp	Genoa	693	8	1	Alternative	731.32
+R753	Antwerp	Genoa	778	11	1	Standard	637.96
+R754	Felixstowe	Piraeus	1578	8	1	Standard	806.96
+R755	Felixstowe	Piraeus	2184	13	1	Standard	751.94
+R756	Barcelona	Los Angeles	5270	14	0	Express Direct	1918.62
+R757	Barcelona	Los Angeles	6558	23	1	Standard	1481.04
+R758	Genoa	Long Beach	5343	14	0	Express Direct	1969.92
+R759	Genoa	Long Beach	8193	28	2	Alternative	1624.32
+R760	Piraeus	New York	4313	12	0	Express Direct	1859.34
+R761	Piraeus	New York	5367	19	1	Standard	1435.28
+R762	Los Angeles	Savannah	2342	10	1	Standard	783.2
+R763	Los Angeles	Savannah	3241	15	1	Standard	729.8
+R764	Long Beach	Vancouver	1479	9	1	Alternative	759.52
+R765	Long Beach	Vancouver	1662	12	1	Standard	662.56
+R766	New York	Manzanillo	2541	10	1	Standard	863.28
+R767	New York	Manzanillo	3517	15	1	Standard	804.42
+R768	Savannah	Santos	3942	11	0	Express Direct	1686.06
+R769	Savannah	Santos	4906	18	1	Standard	1301.52
+R770	Vancouver	Buenos Aires	6150	16	0	Express Direct	2047.44
+R771	Vancouver	Buenos Aires	9430	31	2	Alternative	1688.24
+R772	Manzanillo	Callao	2485	8	0	Express Direct	1553.82
+R773	Manzanillo	Callao	3092	13	1	Standard	1199.44
+R774	Santos	Durban	4111	11	0	Express Direct	1829.7
+R775	Santos	Durban	5116	18	1	Standard	1412.4
+R776	Buenos Aires	Cape Town	3740	10	0	Express Direct	1536.72
+R777	Buenos Aires	Cape Town	5734	20	1	Alternative	1267.12
+R778	Callao	Lagos	4971	13	0	Express Direct	1755.6
+R779	Callao	Lagos	6186	22	1	Standard	1355.2
+R780	Durban	Mombasa	2040	9	1	Standard	817.52
+R781	Durban	Mombasa	2823	14	1	Standard	761.78
+R782	Cape Town	Sydney	5993	16	0	Express Direct	1984.74
+R783	Cape Town	Sydney	9189	31	2	Alternative	1636.54
+R784	Lagos	Melbourne	8059	20	0	Express Direct	2325.6
+R785	Lagos	Melbourne	10028	33	1	Standard	1795.2
+R786	Mombasa	Auckland	7356	19	0	Express Direct	2262.9
+R787	Mombasa	Auckland	9154	31	1	Standard	1746.8
+R788	Sydney	Chennai	4967	13	0	Express Direct	1955.1
+R789	Sydney	Chennai	7616	26	2	Alternative	1612.1
+R790	Melbourne	Mumbai	5342	14	0	Express Direct	1770.42
+R791	Melbourne	Mumbai	6647	23	1	Standard	1366.64
+R792	Auckland	Nhava Sheva	6685	17	0	Express Direct	2005.26
+R793	Auckland	Nhava Sheva	8319	28	1	Standard	1547.92
+R794	Chennai	Visakhapatnam	502	7	1	Alternative	716.28
+R795	Chennai	Visakhapatnam	564	10	1	Standard	624.84
+R796	Mumbai	Singapore	2645	8	1	Standard	869.88
+R797	Nhava Sheva	Port Klang	2415	10	1	Standard	913.44
+R798	Nhava Sheva	Port Klang	3342	15	1	Standard	851.16
+R799	Kolkata	Tanjung Pelepas	2398	11	1	Alternative	963.5
+R800	Kolkata	Tanjung Pelepas	2694	14	1	Standard	840.5
+R801	Visakhapatnam	Jakarta	2511	10	1	Standard	983.84
+R802	Visakhapatnam	Jakarta	3475	15	1	Standard	916.76
+R803	Singapore	Laem Chabang	917	7	1	Standard	654.72
+R804	Singapore	Laem Chabang	1269	12	1	Standard	610.08
+R805	Port Klang	Ho Chi Minh City	871	8	1	Alternative	712.52
+R806	Port Klang	Ho Chi Minh City	978	11	1	Standard	621.56
+R807	Tanjung Pelepas	Manila	1636	8	1	Standard	781.44
+R808	Tanjung Pelepas	Manila	2265	13	1	Standard	728.16
+R809	Jakarta	Hong Kong	2206	10	1	Standard	864.16
+R810	Jakarta	Hong Kong	3053	15	1	Standard	805.24
+R811	Laem Chabang	Yantian	1472	9	1	Alternative	858.22
+R812	Laem Chabang	Yantian	1654	12	1	Standard	748.66
+R813	Ho Chi Minh City	Shanghai	1854	9	1	Standard	893.2
+R814	Ho Chi Minh City	Shanghai	2565	14	1	Standard	832.3
+R815	Manila	Ningbo	1150	7	1	Standard	860.64
+R816	Manila	Ningbo	1592	12	1	Standard	801.96
+R817	Hong Kong	Qingdao	1372	9	1	Alternative	718.16
+R818	Hong Kong	Qingdao	1541	12	1	Standard	626.48
+R819	Yantian	Busan	1354	8	1	Standard	725.12
+R820	Yantian	Busan	1874	13	1	Standard	675.68
+R821	Shanghai	Tokyo	1184	7	1	Standard	740.96
+R822	Shanghai	Tokyo	1638	12	1	Standard	690.44
+R823	Ningbo	Kaohsiung	680	8	1	Alternative	763.28
+R824	Ningbo	Kaohsiung	764	11	1	Standard	665.84
+R825	Qingdao	Jebel Ali	3410	9	0	Express Direct	1648.44
+R826	Qingdao	Jebel Ali	4244	15	1	Standard	1272.48
+R827	Busan	Dammam	4033	11	0	Express Direct	1778.4
+R828	Busan	Dammam	5019	18	1	Standard	1372.8
+R829	Tokyo	Colombo	3722	10	0	Express Direct	1773.84
+R830	Tokyo	Colombo	5708	20	1	Alternative	1462.64
+R831	Kaohsiung	Suez	4665	12	0	Express Direct	1671.24
+R832	Kaohsiung	Suez	5805	20	1	Standard	1290.08
+R833	Jebel Ali	Rotterdam	3506	14	1	Standard	1603.8
+R834	Dammam	Hamburg	2426	8	0	Express Direct	1425.0
+R835	Dammam	Hamburg	3720	16	1	Alternative	1175.0
+R836	Colombo	Antwerp	4570	12	0	Express Direct	1777.26
+R837	Colombo	Antwerp	5687	20	1	Standard	1371.92
+R838	Suez	Felixstowe	1924	6	0	Express Direct	1431.84
+R839	Suez	Felixstowe	2395	10	1	Standard	1105.28
+R840	Rotterdam	Barcelona	989	8	1	Alternative	852.58
+R841	Rotterdam	Barcelona	1111	11	1	Standard	743.74
+R842	Hamburg	Genoa	691	6	1	Standard	819.28
+R843	Hamburg	Genoa	956	11	1	Standard	763.42
+R844	Antwerp	Piraeus	1429	8	1	Standard	701.36
+R845	Antwerp	Piraeus	1978	13	1	Standard	653.54
+R846	Felixstowe	Los Angeles	4804	12	0	Express Direct	1731.66
+R847	Felixstowe	Los Angeles	7366	25	2	Alternative	1427.86
+R848	Barcelona	Long Beach	5268	14	0	Express Direct	1838.82
+R849	Barcelona	Long Beach	6555	23	1	Standard	1419.44
+R850	Genoa	New York	3540	10	0	Express Direct	1626.78
+R851	Genoa	New York	4405	17	1	Standard	1255.76
+R852	Piraeus	Savannah	4901	13	0	Express Direct	1865.04
+R853	Piraeus	Savannah	7515	26	2	Alternative	1537.84
+R854	Los Angeles	Vancouver	1202	7	1	Standard	834.24
+R855	Los Angeles	Vancouver	1663	12	1	Standard	777.36
+R856	Long Beach	Manzanillo	1448	8	1	Standard	887.92
+R857	Long Beach	Manzanillo	2004	13	1	Standard	827.38
+R858	New York	Santos	4211	12	0	Express Direct	1605.12
+R859	New York	Santos	6457	23	2	Alternative	1323.52
+R860	Savannah	Buenos Aires	4237	12	0	Express Direct	1648.44
+R861	Savannah	Buenos Aires	5273	19	1	Standard	1272.48
+R862	Vancouver	Callao	4445	12	0	Express Direct	1719.12
+R863	Vancouver	Callao	5532	19	1	Standard	1327.04
+R864	Manzanillo	Durban	8365	21	0	Express Direct	2580.96
+R865	Manzanillo	Durban	12826	42	2	Alternative	2128.16
+R866	Santos	Cape Town	3427	9	0	Express Direct	1650.72
+R867	Santos	Cape Town	4265	15	1	Standard	1274.24
+R868	Buenos Aires	Lagos	4306	12	0	Express Direct	1818.3
+R869	Buenos Aires	Lagos	5359	19	1	Standard	1403.6
+R870	Callao	Mombasa	6969	18	0	Express Direct	2245.8
+R871	Callao	Mombasa	10685	36	2	Alternative	1851.8
+R872	Durban	Sydney	5741	15	0	Express Direct	1828.56
+R873	Durban	Sydney	7144	24	1	Standard	1411.52
+R874	Cape Town	Melbourne	5614	15	0	Express Direct	1849.08
+R875	Cape Town	Melbourne	6987	24	1	Standard	1427.36
+R876	Lagos	Auckland	8994	23	0	Express Direct	2632.26
+R877	Lagos	Auckland	13790	45	2	Alternative	2170.46
+R878	Mombasa	Chennai	2650	8	0	Express Direct	1497.96
+R879	Mombasa	Chennai	3298	13	1	Standard	1156.32
+R880	Sydney	Mumbai	5525	14	0	Express Direct	1956.24
+R881	Sydney	Mumbai	6876	23	1	Standard	1510.08
+R882	Melbourne	Nhava Sheva	5337	14	0	Express Direct	1968.78
+R883	Melbourne	Nhava Sheva	8183	28	2	Alternative	1623.38
+R884	Auckland	Kolkata	6088	16	0	Express Direct	2118.12
+R885	Auckland	Kolkata	7576	26	1	Standard	1635.04
+R886	Chennai	Singapore	1969	9	1	Standard	749.76
+R887	Chennai	Singapore	2725	14	1	Standard	698.64
+R888	Mumbai	Port Klang	2984	12	1	Alternative	877.96
+R889	Mumbai	Port Klang	3351	15	1	Standard	765.88
+R890	Nhava Sheva	Tanjung Pelepas	2617	12	1	Standard	870.32
+R891	Nhava Sheva	Tanjung Pelepas	3622	16	1	Standard	810.98
+R892	Kolkata	Jakarta	2555	10	1	Standard	894.96
+R893	Kolkata	Jakarta	3536	15	1	Standard	833.94
+R894	Visakhapatnam	Laem Chabang	1637	10	1	Alternative	870.44
+R895	Visakhapatnam	Laem Chabang	1838	13	1	Standard	759.32
+R896	Singapore	Ho Chi Minh City	748	6	1	Standard	793.76
+R897	Singapore	Ho Chi Minh City	1035	11	1	Standard	739.64
+R898	Port Klang	Manila	1697	8	1	Standard	909.92
+R899	Port Klang	Manila	2348	13	1	Standard	847.88
+R900	Tanjung Pelepas	Hong Kong	2168	11	1	Alternative	781.14
+R901	Tanjung Pelepas	Hong Kong	2435	14	1	Standard	681.42
+R902	Jakarta	Yantian	2227	10	1	Standard	804.32
+R903	Jakarta	Yantian	3081	15	1	Standard	749.48
+R904	Laem Chabang	Shanghai	1975	9	1	Standard	812.24
+R905	Laem Chabang	Shanghai	2733	14	1	Standard	756.86
+R906	Ho Chi Minh City	Ningbo	2187	11	1	Alternative	880.78
+R907	Ho Chi Minh City	Ningbo	2457	14	1	Standard	768.34
+R908	Manila	Qingdao	1617	8	1	Standard	841.28
+R909	Manila	Qingdao	2238	13	1	Standard	783.92
+R910	Hong Kong	Busan	1373	8	1	Standard	850.08
+R911	Hong Kong	Busan	1900	13	1	Standard	792.12
+R912	Yantian	Tokyo	2369	11	1	Alternative	993.58
+R913	Yantian	Tokyo	2661	14	1	Standard	866.74
+R914	Shanghai	Kaohsiung	653	6	1	Standard	630.96
+R915	Shanghai	Kaohsiung	904	11	1	Standard	587.94
+R916	Ningbo	Jebel Ali	3536	10	0	Express Direct	1546.98
+R917	Ningbo	Jebel Ali	4400	17	1	Standard	1194.16
+R918	Qingdao	Dammam	3606	10	0	Express Direct	1597.14
+R919	Qingdao	Dammam	5530	20	1	Alternative	1316.94
+R920	Busan	Colombo	3215	9	0	Express Direct	1580.04
+R921	Busan	Colombo	4001	15	1	Standard	1219.68
+R922	Tokyo	Suez	5162	13	0	Express Direct	1903.8
+R923	Tokyo	Suez	6423	22	1	Standard	1469.6
+R924	Kaohsiung	Rotterdam	5256	14	0	Express Direct	1957.38
+R925	Kaohsiung	Rotterdam	8059	28	2	Alternative	1613.98
+R926	Jebel Ali	Hamburg	2658	8	0	Express Direct	1618.8
+R927	Jebel Ali	Hamburg	3307	13	1	Standard	1249.6
+R928	Dammam	Antwerp	2565	8	0	Express Direct	1365.72
+R929	Dammam	Antwerp	3192	13	1	Standard	1054.24
+R930	Colombo	Felixstowe	4689	12	0	Express Direct	1714.56
+R931	Colombo	Felixstowe	7190	25	2	Alternative	1413.76
+R932	Suez	Barcelona	1634	5	0	Express Direct	1309.86
+R933	Suez	Barcelona	2034	9	1	Standard	1011.12
+R934	Rotterdam	Genoa	609	6	1	Standard	719.84
+R935	Rotterdam	Genoa	843	11	1	Standard	670.76
+R936	Hamburg	Piraeus	1690	10	1	Alternative	875.14
+R937	Hamburg	Piraeus	1899	13	1	Standard	763.42
+R938	Antwerp	Los Angeles	4918	13	0	Express Direct	1907.22
+R939	Antwerp	Los Angeles	6121	22	1	Standard	1472.24
+R940	Felixstowe	Long Beach	4802	12	0	Express Direct	1931.16
+R941	Felixstowe	Long Beach	5976	20	1	Standard	1490.72
+R942	Barcelona	New York	3357	9	0	Express Direct	1480.86
+R943	Barcelona	New York	5147	19	1	Alternative	1221.06
+R944	Genoa	Savannah	4128	11	0	Express Direct	1633.62
+R945	Genoa	Savannah	5137	18	1	Standard	1261.04
+R946	Piraeus	Vancouver	5323	14	0	Express Direct	1846.8
+R947	Piraeus	Vancouver	6624	23	1	Standard	1425.6
+R948	Los Angeles	Manzanillo	1786	10	1	Alternative	849.76
+R949	Los Angeles	Manzanillo	2006	13	1	Standard	741.28
+R950	Long Beach	Santos	5410	14	0	Express Direct	1939.14
+R951	Long Beach	Santos	6732	23	1	Standard	1496.88
+R952	New York	Buenos Aires	4639	12	0	Express Direct	1867.32
+R953	New York	Buenos Aires	5772	20	1	Standard	1441.44
+R954	Savannah	Callao	2681	8	0	Express Direct	1622.22
+R955	Savannah	Callao	4111	16	1	Alternative	1337.62
+R956	Vancouver	Durban	9225	23	0	Express Direct	2586.66
+R957	Vancouver	Durban	11480	37	1	Standard	1996.72
+R958	Manzanillo	Cape Town	7706	20	0	Express Direct	2154.6
+R959	Manzanillo	Cape Town	9589	32	1	Standard	1663.2
+R960	Santos	Lagos	3463	10	0	Express Direct	1576.62
+R961	Santos	Lagos	5310	20	1	Alternative	1300.02
+R962	Buenos Aires	Mombasa	5707	15	0	Express Direct	1942.56
+R963	Buenos Aires	Mombasa	7102	24	1	Standard	1499.52
+R964	Callao	Sydney	6963	18	0	Express Direct	2166.0
+R965	Callao	Sydney	8665	29	1	Standard	1672.0
+R966	Durban	Melbourne	5352	14	0	Express Direct	1971.06
+R967	Durban	Melbourne	8207	28	2	Alternative	1625.26
+R968	Cape Town	Auckland	6407	16	0	Express Direct	2164.86
+R969	Cape Town	Auckland	7973	27	1	Standard	1671.12
+R970	Lagos	Chennai	4588	12	0	Express Direct	1659.84
+R971	Lagos	Chennai	5710	20	1	Standard	1281.28
+R972	Mombasa	Mumbai	2416	7	0	Express Direct	1383.96
+R973	Mombasa	Mumbai	3705	14	1	Alternative	1141.16
+R974	Sydney	Nhava Sheva	5521	14	0	Express Direct	1875.3
+R975	Sydney	Nhava Sheva	6870	23	1	Standard	1447.6
+R976	Melbourne	Kolkata	4868	13	0	Express Direct	1820.58
+R977	Melbourne	Kolkata	6058	22	1	Standard	1405.36
+R978	Auckland	Visakhapatnam	6155	16	0	Express Direct	2047.44
+R979	Auckland	Visakhapatnam	9438	31	2	Alternative	1688.24
+R980	Chennai	Port Klang	1747	9	1	Standard	883.52
+R981	Chennai	Port Klang	2418	14	1	Standard	823.28
+R982	Mumbai	Tanjung Pelepas	2624	12	1	Standard	993.52
+R983	Mumbai	Tanjung Pelepas	3632	16	1	Standard	925.78
+R984	Nhava Sheva	Jakarta	3876	16	1	Alternative	914.62
+R985	Nhava Sheva	Jakarta	4354	17	1	Standard	797.86
+R986	Kolkata	Laem Chabang	1146	7	1	Standard	706.64
+R987	Kolkata	Laem Chabang	1586	12	1	Standard	658.46
+R988	Visakhapatnam	Ho Chi Minh City	1790	9	1	Standard	795.52
+R989	Visakhapatnam	Ho Chi Minh City	2477	14	1	Standard	741.28
+R990	Singapore	Manila	2002	10	1	Alternative	866.68
+R991	Singapore	Manila	2249	13	1	Standard	756.04
+R992	Port Klang	Hong Kong	1728	9	1	Standard	850.96
+R993	Port Klang	Hong Kong	2392	14	1	Standard	792.94
+R994	Tanjung Pelepas	Yantian	1779	9	1	Standard	887.04
+R995	Tanjung Pelepas	Yantian	2461	14	1	Standard	826.56
+R996	Jakarta	Shanghai	3698	14	1	Alternative	1097.92
+R997	Jakarta	Shanghai	4154	16	1	Standard	957.76
+R998	Laem Chabang	Ningbo	1915	9	1	Standard	745.36
+R999	Laem Chabang	Ningbo	2650	14	1	Standard	694.54
+R1000	Ho Chi Minh City	Qingdao	2121	9	1	Standard	794.64
+R1001	Ho Chi Minh City	Qingdao	2936	14	1	Standard	740.46
+R1002	Manila	Busan	2018	10	1	Alternative	834.72
+R1003	Manila	Busan	2266	13	1	Standard	728.16
+R1004	Hong Kong	Tokyo	1941	9	1	Standard	839.52
+R1005	Hong Kong	Tokyo	2686	14	1	Standard	782.28
+R1006	Yantian	Kaohsiung	419	5	1	Standard	733.04
+R1007	Yantian	Kaohsiung	580	10	1	Standard	683.06
+R1008	Shanghai	Jebel Ali	3515	10	0	Express Direct	1703.16
+R1009	Shanghai	Jebel Ali	5390	20	1	Alternative	1404.36
+R1010	Ningbo	Dammam	3755	10	0	Express Direct	1778.4
+R1011	Ningbo	Dammam	4673	17	1	Standard	1372.8
+R1012	Qingdao	Colombo	3546	14	1	Standard	892.32
+R1013	Qingdao	Colombo	4907	19	1	Standard	831.48
+R1014	Busan	Suez	4723	12	0	Express Direct	1720.26
+R1015	Busan	Suez	7242	25	2	Alternative	1418.46
+R1016	Tokyo	Rotterdam	5098	13	0	Express Direct	1813.74
+R1017	Tokyo	Rotterdam	6345	22	1	Standard	1400.08
+R1018	Kaohsiung	Hamburg	5033	13	0	Express Direct	1844.52
+R1019	Kaohsiung	Hamburg	6263	22	1	Standard	1423.84
+R1020	Jebel Ali	Antwerp	2809	9	0	Express Direct	1560.66
+R1021	Jebel Ali	Antwerp	4307	17	1	Alternative	1286.86
+R1022	Dammam	Felixstowe	2687	8	0	Express Direct	1582.32
+R1023	Dammam	Felixstowe	3344	13	1	Standard	1221.44
+R1024	Colombo	Barcelona	4612	12	0	Express Direct	1902.66
+R1025	Colombo	Barcelona	5739	20	1	Standard	1468.72
+R1026	Suez	Genoa	1426	5	0	Express Direct	1199.28
+R1027	Suez	Genoa	2186	11	1	Alternative	988.88
+R1028	Rotterdam	Piraeus	1458	8	1	Standard	734.8
+R1029	Rotterdam	Piraeus	2018	13	1	Standard	684.7
+R1030	Hamburg	Los Angeles	4957	13	0	Express Direct	1793.22
+R1031	Hamburg	Los Angeles	6169	22	1	Standard	1384.24
+R1032	Antwerp	Long Beach	4917	13	0	Express Direct	1827.42
+R1033	Antwerp	Long Beach	7539	26	2	Alternative	1506.82
+R1034	Felixstowe	New York	3076	9	0	Express Direct	1599.42
+R1035	Felixstowe	New York	3828	14	1	Standard	1234.64
+R1036	Barcelona	Savannah	3922	11	0	Express Direct	1762.44
+R1037	Barcelona	Savannah	4881	18	1	Standard	1360.48
+R1038	Genoa	Vancouver	4684	12	0	Express Direct	1914.06
+R1039	Genoa	Vancouver	7183	25	2	Alternative	1578.26
+R1040	Piraeus	Manzanillo	6351	16	0	Express Direct	1917.48
+R1041	Piraeus	Manzanillo	7904	27	1	Standard	1480.16
+R1042	Los Angeles	Santos	5412	14	0	Express Direct	1819.44
+R1043	Los Angeles	Santos	6735	23	1	Standard	1404.48
+R1044	Long Beach	Buenos Aires	5349	14	0	Express Direct	1850.22
+R1045	Long Beach	Buenos Aires	8201	28	2	Alternative	1525.62
+R1046	New York	Callao	3197	9	0	Express Direct	1576.62
+R1047	New York	Callao	3978	15	1	Standard	1217.04
+R1048	Savannah	Durban	7430	19	0	Express Direct	2233.26
+R1049	Savannah	Durban	9246	31	1	Standard	1723.92
+R1050	Vancouver	Cape Town	8950	22	0	Express Direct	2746.26
+R1051	Vancouver	Cape Town	13723	43	2	Alternative	2264.46
+R1052	Manzanillo	Lagos	6319	16	0	Express Direct	2151.18
+R1053	Manzanillo	Lagos	7864	27	1	Standard	1660.56
+R1054	Santos	Mombasa	5126	13	0	Express Direct	1738.5
+R1055	Santos	Mombasa	6380	22	1	Standard	1342.0
+R1056	Buenos Aires	Sydney	6423	16	0	Express Direct	1967.64
+R1057	Buenos Aires	Sydney	9849	33	2	Alternative	1622.44
+R1058	Callao	Melbourne	7047	18	0	Express Direct	2097.6
+R1059	Callao	Melbourne	8770	29	1	Standard	1619.2
+R1060	Durban	Auckland	6363	16	0	Express Direct	2038.32
+R1061	Durban	Auckland	7918	27	1	Standard	1573.44
+R1062	Cape Town	Chennai	4553	12	0	Express Direct	1814.88
+R1063	Cape Town	Chennai	6981	25	2	Alternative	1496.48
+R1064	Lagos	Mumbai	4146	11	0	Express Direct	1795.5
+R1065	Lagos	Mumbai	5160	18	1	Standard	1386.0
+R1066	Mombasa	Nhava Sheva	2422	8	0	Express Direct	1583.46
+R1067	Mombasa	Nhava Sheva	3014	13	1	Standard	1222.32
+R1068	Sydney	Kolkata	4973	13	0	Express Direct	1715.7
+R1069	Sydney	Kolkata	7626	26	2	Alternative	1414.7
+R1070	Melbourne	Visakhapatnam	4855	13	0	Express Direct	1738.5
+R1071	Melbourne	Visakhapatnam	6041	22	1	Standard	1342.0
+R1072	Auckland	Singapore	4577	12	0	Express Direct	1738.5
+R1073	Auckland	Singapore	5696	20	1	Standard	1342.0
+R1074	Chennai	Tanjung Pelepas	2400	11	1	Alternative	897.7
+R1075	Chennai	Tanjung Pelepas	2695	14	1	Standard	783.1
+R1076	Mumbai	Jakarta	3153	13	1	Standard	980.32
+R1077	Mumbai	Jakarta	4363	17	1	Standard	913.48
+R1078	Nhava Sheva	Laem Chabang	2066	9	1	Standard	912.56
+R1079	Nhava Sheva	Laem Chabang	2860	14	1	Standard	850.34
+R1080	Kolkata	Ho Chi Minh City	1960	10	1	Alternative	961.62
+R1081	Kolkata	Ho Chi Minh City	2201	13	1	Standard	838.86
+R1082	Visakhapatnam	Manila	2737	12	1	Standard	819.28
+R1083	Visakhapatnam	Manila	3788	16	1	Standard	763.42
+R1084	Singapore	Hong Kong	1757	9	1	Standard	761.2
+R1085	Singapore	Hong Kong	2432	14	1	Standard	709.3
+R1086	Port Klang	Yantian	2153	11	1	Alternative	845.06
+R1087	Port Klang	Yantian	2418	14	1	Standard	737.18
+R1088	Tanjung Pelepas	Shanghai	2586	12	1	Standard	898.48
+R1089	Tanjung Pelepas	Shanghai	3579	16	1	Standard	837.22
+R1090	Jakarta	Ningbo	2910	12	1	Standard	958.32
+R1091	Jakarta	Ningbo	4027	16	1	Standard	892.98
+R1092	Laem Chabang	Qingdao	2681	12	1	Alternative	985.12
+R1093	Laem Chabang	Qingdao	3012	15	1	Standard	859.36
+R1094	Ho Chi Minh City	Busan	2387	10	1	Standard	972.4
+R1095	Ho Chi Minh City	Busan	3303	15	1	Standard	906.1
+R1096	Manila	Tokyo	2013	9	1	Standard	754.16
+R1097	Manila	Tokyo	2785	14	1	Standard	702.74
+R1098	Hong Kong	Kaohsiung	527	7	1	Alternative	685.26
+R1099	Hong Kong	Kaohsiung	592	10	1	Standard	597.78
+R1100	Yantian	Jebel Ali	3258	9	0	Express Direct	1545.84
+R1101	Yantian	Jebel Ali	4054	15	1	Standard	1193.28
+R1102	Shanghai	Dammam	3729	10	0	Express Direct	1654.14
+R1103	Shanghai	Dammam	4640	17	1	Standard	1276.88
+R1104	Ningbo	Colombo	4208	16	1	Alternative	1072.54
+R1105	Ningbo	Colombo	4726	17	1	Standard	935.62
+R1106	Qingdao	Suez	4316	12	0	Express Direct	1819.44
+R1107	Qingdao	Suez	5370	19	1	Standard	1404.48
+R1108	Busan	Rotterdam	4867	13	0	Express Direct	1940.28
+R1109	Busan	Rotterdam	6057	22	1	Standard	1497.76
+R1110	Tokyo	Hamburg	4898	13	0	Express Direct	1705.44
+R1111	Tokyo	Hamburg	7510	26	2	Alternative	1406.24
+R1112	Kaohsiung	Antwerp	5282	14	0	Express Direct	1801.2
+R1113	Kaohsiung	Antwerp	6573	23	1	Standard	1390.4
+R1114	Jebel Ali	Felixstowe	2931	9	0	Express Direct	1499.1
+R1115	Jebel Ali	Felixstowe	3648	14	1	Standard	1157.2
+R1116	Dammam	Barcelona	2535	8	0	Express Direct	1480.86
+R1117	Dammam	Barcelona	3887	16	1	Alternative	1221.06
+R1118	Colombo	Genoa	4331	12	0	Express Direct	1781.82
+R1119	Colombo	Genoa	5389	19	1	Standard	1375.44
+R1120	Suez	Piraeus	657	3	0	Express Direct	1287.06
+R1121	Suez	Piraeus	818	6	1	Standard	993.52
+R1122	Rotterdam	Los Angeles	4891	13	0	Express Direct	1943.7
+R1123	Rotterdam	Los Angeles	7499	26	2	Alternative	1602.7
+R1124	Hamburg	Long Beach	4954	13	0	Express Direct	1713.42
+R1125	Hamburg	Long Beach	6166	22	1	Standard	1322.64
+R1126	Antwerp	New York	3200	9	0	Express Direct	1497.96
+R1127	Antwerp	New York	3982	15	1	Standard	1156.32
+R1128	Felixstowe	Savannah	3683	10	0	Express Direct	1608.54
+R1129	Felixstowe	Savannah	5647	20	1	Alternative	1326.34
+R1130	Barcelona	Vancouver	4684	12	0	Express Direct	1793.22
+R1131	Barcelona	Vancouver	5828	20	1	Standard	1384.24
+R1132	Genoa	Manzanillo	5580	15	0	Express Direct	1964.22
+R1133	Genoa	Manzanillo	6944	24	1	Standard	1516.24
+R1134	Piraeus	Santos	5458	14	0	Express Direct	1985.88
+R1135	Piraeus	Santos	8368	28	2	Alternative	1637.48
+R1136	Los Angeles	Buenos Aires	5350	14	0	Express Direct	2010.96
+R1137	Los Angeles	Buenos Aires	6657	23	1	Standard	1552.32
+R1138	Long Beach	Callao	3645	10	0	Express Direct	1523.04
+R1139	Long Beach	Callao	4536	17	1	Standard	1175.68
+R1140	New York	Durban	7243	18	0	Express Direct	2087.34
+R1141	New York	Durban	11106	36	2	Alternative	1721.14
+R1142	Savannah	Cape Town	6922	18	0	Express Direct	2079.36
+R1143	Savannah	Cape Town	8614	29	1	Standard	1605.12
+R1144	Vancouver	Lagos	6505	16	0	Express Direct	2058.84
+R1145	Vancouver	Lagos	8095	27	1	Standard	1589.28
+R1146	Manzanillo	Mombasa	8581	21	0	Express Direct	2651.64
+R1147	Manzanillo	Mombasa	13157	42	2	Alternative	2186.44
+R1148	Santos	Sydney	7251	18	0	Express Direct	2248.08
+R1149	Santos	Sydney	9024	29	1	Standard	1735.36
+R1150	Buenos Aires	Melbourne	6319	16	0	Express Direct	2151.18
+R1151	Buenos Aires	Melbourne	7864	27	1	Standard	1660.56
+R1152	Callao	Auckland	5857	15	0	Express Direct	1844.52
+R1153	Callao	Auckland	8981	29	2	Alternative	1520.92
+R1154	Durban	Chennai	3872	11	0	Express Direct	1596.0
+R1155	Durban	Chennai	4818	18	1	Standard	1232.0
+R1156	Cape Town	Mumbai	4478	12	0	Express Direct	1723.68
+R1157	Cape Town	Mumbai	5573	19	1	Standard	1330.56
+R1158	Lagos	Nhava Sheva	4153	12	0	Express Direct	1716.84
+R1159	Lagos	Nhava Sheva	6367	23	2	Alternative	1415.64
+R1160	Mombasa	Kolkata	3298	9	0	Express Direct	1631.34
+R1161	Mombasa	Kolkata	4104	15	1	Standard	1259.28
+R1162	Sydney	Visakhapatnam	5005	13	0	Express Direct	1920.9
+R1163	Sydney	Visakhapatnam	6228	22	1	Standard	1482.8
+R1164	Melbourne	Singapore	3296	9	0	Express Direct	1711.14
+R1165	Melbourne	Singapore	5054	19	1	Alternative	1410.94
+R1166	Auckland	Port Klang	4757	12	0	Express Direct	1684.92
+R1167	Auckland	Port Klang	5920	20	1	Standard	1300.64
+R1168	Chennai	Jakarta	2460	10	1	Standard	825.44
+R1169	Chennai	Jakarta	3404	15	1	Standard	769.16
+R1170	Mumbai	Laem Chabang	2557	11	1	Alternative	877.02
+R1171	Mumbai	Laem Chabang	2872	14	1	Standard	765.06
+R1172	Nhava Sheva	Ho Chi Minh City	2528	10	1	Standard	893.2
+R1173	Nhava Sheva	Ho Chi Minh City	3498	15	1	Standard	832.3
+R1174	Kolkata	Manila	2399	10	1	Standard	911.68
+R1175	Kolkata	Manila	3320	15	1	Standard	849.52
+R1176	Visakhapatnam	Hong Kong	2728	12	1	Alternative	988.88
+R1177	Visakhapatnam	Hong Kong	3064	15	1	Standard	862.64
+R1178	Singapore	Yantian	1777	9	1	Standard	917.84
+R1179	Singapore	Yantian	2460	14	1	Standard	855.26
+R1180	Port Klang	Shanghai	2559	10	1	Standard	803.44
+R1181	Port Klang	Shanghai	3542	15	1	Standard	748.66
+R1182	Tanjung Pelepas	Ningbo	3084	12	1	Alternative	885.48
+R1183	Tanjung Pelepas	Ningbo	3464	15	1	Standard	772.44
+R1184	Jakarta	Qingdao	3316	13	1	Standard	933.68
+R1185	Jakarta	Qingdao	4590	17	1	Standard	870.02
+R1186	Laem Chabang	Busan	2531	10	1	Standard	893.2
+R1187	Laem Chabang	Busan	3503	15	1	Standard	832.3
+R1188	Ho Chi Minh City	Tokyo	3594	14	1	Alternative	1023.66
+R1189	Ho Chi Minh City	Tokyo	4036	16	1	Standard	892.98
+R1190	Manila	Kaohsiung	607	6	1	Standard	780.56
+R1191	Manila	Kaohsiung	840	11	1	Standard	727.34
+R1192	Hong Kong	Jebel Ali	3257	9	0	Express Direct	1705.44
+R1193	Hong Kong	Jebel Ali	4053	15	1	Standard	1316.48
+R1194	Yantian	Dammam	3506	10	0	Express Direct	1502.52
+R1195	Yantian	Dammam	5375	20	1	Alternative	1238.92
+R1196	Shanghai	Colombo	3450	14	1	Standard	914.32
+R1197	Shanghai	Colombo	4774	19	1	Standard	851.98
+R1198	Ningbo	Suez	4528	12	0	Express Direct	1731.66
+R1199	Ningbo	Suez	5635	20	1	Standard	1336.72
+R1200	Qingdao	Rotterdam	4586	12	0	Express Direct	1779.54
+R1201	Qingdao	Rotterdam	7032	25	2	Alternative	1467.34
+R1202	Busan	Hamburg	4654	12	0	Express Direct	1829.7
+R1203	Busan	Hamburg	5792	20	1	Standard	1412.4
+R1204	Tokyo	Antwerp	5135	13	0	Express Direct	1939.14
+R1205	Tokyo	Antwerp	6391	22	1	Standard	1496.88
+R1206	Kaohsiung	Felixstowe	5350	14	0	Express Direct	2010.96
+R1207	Kaohsiung	Felixstowe	8204	28	2	Alternative	1658.16
+R1208	Jebel Ali	Barcelona	2807	9	0	Express Direct	1401.06
+R1209	Jebel Ali	Barcelona	3493	14	1	Standard	1081.52
+R1210	Dammam	Genoa	2271	7	0	Express Direct	1362.3
+R1211	Dammam	Genoa	2826	12	1	Standard	1051.6
+R1212	Colombo	Piraeus	3593	10	0	Express Direct	1594.86
+R1213	Colombo	Piraeus	5509	20	1	Alternative	1315.06
+R1214	Suez	Los Angeles	6692	17	0	Express Direct	2086.2
+R1215	Suez	Los Angeles	8328	28	1	Standard	1610.4
+R1216	Rotterdam	Long Beach	4888	13	0	Express Direct	1863.9
+R1217	Rotterdam	Long Beach	6083	22	1	Standard	1438.8
+R1218	Hamburg	New York	3337	9	0	Express Direct	1676.94
+R1219	Hamburg	New York	5117	19	1	Alternative	1382.74
+R1220	Antwerp	Savannah	3806	11	0	Express Direct	1785.24
+R1221	Antwerp	Savannah	4736	18	1	Standard	1378.08
+R1222	Felixstowe	Vancouver	4135	11	0	Express Direct	1593.72
+R1223	Felixstowe	Vancouver	5145	18	1	Standard	1230.24
+R1224	Barcelona	Manzanillo	5396	14	0	Express Direct	1818.3
+R1225	Barcelona	Manzanillo	8274	28	2	Alternative	1499.3
+R1226	Genoa	Santos	5143	13	0	Express Direct	1820.58
+R1227	Genoa	Santos	6400	22	1	Standard	1405.36
+R1228	Piraeus	Buenos Aires	6356	16	0	Express Direct	2037.18
+R1229	Piraeus	Buenos Aires	7909	27	1	Standard	1572.56
+R1230	Los Angeles	Callao	3646	10	0	Express Direct	1682.64
+R1231	Los Angeles	Callao	5590	20	1	Alternative	1387.44
+R1232	Long Beach	Durban	9300	23	0	Express Direct	2796.42
+R1233	Long Beach	Durban	11573	37	1	Standard	2158.64
+R1234	New York	Cape Town	6838	17	0	Express Direct	2227.56
+R1235	New York	Cape Town	8510	28	1	Standard	1719.52
+R1236	Savannah	Lagos	4957	13	0	Express Direct	1713.42
+R1237	Savannah	Lagos	7601	26	2	Alternative	1412.82
+R1238	Vancouver	Mombasa	8016	20	0	Express Direct	2199.06
+R1239	Vancouver	Mombasa	9976	33	1	Standard	1697.52
+R1240	Manzanillo	Sydney	6791	17	0	Express Direct	2061.12
+R1241	Manzanillo	Sydney	8452	28	1	Standard	1591.04
+R1242	Santos	Melbourne	7100	18	0	Express Direct	2145.48
+R1243	Santos	Melbourne	10887	36	2	Alternative	1769.08
+R1244	Buenos Aires	Auckland	5636	15	0	Express Direct	1972.2
+R1245	Buenos Aires	Auckland	7013	24	1	Standard	1522.4
+R1246	Callao	Chennai	9557	23	0	Express Direct	2834.04
+R1247	Callao	Chennai	11893	38	1	Standard	2187.68
+R1248	Durban	Mumbai	3830	11	0	Express Direct	1788.66
+R1249	Durban	Mumbai	5872	22	1	Alternative	1474.86
+R1250	Cape Town	Nhava Sheva	4484	12	0	Express Direct	1645.02
+R1251	Cape Town	Nhava Sheva	5580	19	1	Standard	1269.84
+R1252	Lagos	Kolkata	5018	13	0	Express Direct	1762.44
+R1253	Lagos	Kolkata	6244	22	1	Standard	1360.48
+R1254	Mombasa	Visakhapatnam	2913	9	0	Express Direct	1495.68
+R1255	Mombasa	Visakhapatnam	4467	17	1	Alternative	1233.28
+R1256	Sydney	Singapore	3429	9	0	Express Direct	1610.82
+R1257	Sydney	Singapore	4267	15	1	Standard	1243.44
+R1258	Melbourne	Port Klang	3470	10	0	Express Direct	1656.42
+R1259	Melbourne	Port Klang	4319	17	1	Standard	1278.64
+R1260	Auckland	Tanjung Pelepas	4594	12	0	Express Direct	1860.48
+R1261	Auckland	Tanjung Pelepas	7045	25	2	Alternative	1534.08
+R1262	Chennai	Laem Chabang	1512	8	1	Standard	893.2
+R1263	Chennai	Laem Chabang	2092	13	1	Standard	832.3
+R1264	Mumbai	Ho Chi Minh City	2536	10	1	Standard	800.8
+R1265	Mumbai	Ho Chi Minh City	3509	15	1	Standard	746.2
+R1266	Nhava Sheva	Manila	4274	17	1	Alternative	978.54
+R1267	Nhava Sheva	Manila	4800	19	1	Standard	853.62
+R1268	Kolkata	Hong Kong	1794	9	1	Standard	795.52
+R1269	Kolkata	Hong Kong	2483	14	1	Standard	741.28
+R1270	Visakhapatnam	Yantian	2222	10	1	Standard	865.04
+R1271	Visakhapatnam	Yantian	3075	15	1	Standard	806.06
+R1272	Singapore	Shanghai	3184	14	1	Alternative	991.7
+R1273	Singapore	Shanghai	3576	16	1	Standard	865.1
+R1274	Port Klang	Ningbo	2482	10	1	Standard	950.4
+R1275	Port Klang	Ningbo	3435	15	1	Standard	885.6
+R1276	Tanjung Pelepas	Qingdao	2866	12	1	Standard	1015.52
+R1277	Tanjung Pelepas	Qingdao	3966	16	1	Standard	946.28
+R1278	Jakarta	Busan	4286	17	1	Alternative	946.58
+R1279	Jakarta	Busan	4814	19	1	Standard	825.74
+R1280	Laem Chabang	Tokyo	3118	13	1	Standard	884.4
+R1281	Laem Chabang	Tokyo	4315	17	1	Standard	824.1
+R1282	Ho Chi Minh City	Kaohsiung	1325	8	1	Standard	753.28
+R1283	Ho Chi Minh City	Kaohsiung	1834	13	1	Standard	701.92
+R1284	Manila	Jebel Ali	3775	10	0	Express Direct	1660.98
+R1285	Manila	Jebel Ali	5788	20	1	Alternative	1369.58
+R1286	Hong Kong	Dammam	3505	10	0	Express Direct	1662.12
+R1287	Hong Kong	Dammam	4361	17	1	Standard	1283.04
+R1288	Yantian	Colombo	2759	12	1	Standard	975.04
+R1289	Yantian	Colombo	3818	16	1	Standard	908.56
+R1290	Shanghai	Suez	4488	12	0	Express Direct	1885.56
+R1291	Shanghai	Suez	6882	23	2	Alternative	1554.76
+R1292	Ningbo	Rotterdam	4929	13	0	Express Direct	1710.0
+R1293	Ningbo	Rotterdam	6134	22	1	Standard	1320.0
+R1294	Qingdao	Hamburg	4368	12	0	Express Direct	1667.82
+R1295	Qingdao	Hamburg	5435	19	1	Standard	1287.44
+R1296	Busan	Antwerp	4900	13	0	Express Direct	1785.24
+R1297	Busan	Antwerp	7514	26	2	Alternative	1472.04
+R1298	Tokyo	Felixstowe	5162	13	0	Express Direct	1863.9
+R1299	Tokyo	Felixstowe	6424	22	1	Standard	1438.8
+R1300	Kaohsiung	Barcelona	5697	15	0	Express Direct	1981.32
+R1301	Kaohsiung	Barcelona	7090	24	1	Standard	1529.44
+R1302	Jebel Ali	Genoa	2534	8	0	Express Direct	1560.66
+R1303	Jebel Ali	Genoa	3885	16	1	Alternative	1286.86
+R1304	Dammam	Piraeus	1516	5	0	Express Direct	1452.36
+R1305	Dammam	Piraeus	1886	9	1	Standard	1121.12
+R1306	Colombo	Los Angeles	8222	20	0	Express Direct	2440.74
+R1307	Colombo	Los Angeles	10231	33	1	Standard	1884.08
+R1308	Suez	Long Beach	6691	17	0	Express Direct	2006.4
+R1309	Suez	Long Beach	10259	34	2	Alternative	1654.4
+R1310	Rotterdam	New York	3187	9	0	Express Direct	1535.58
+R1311	Rotterdam	New York	3966	15	1	Standard	1185.36
+R1312	Hamburg	Savannah	3953	11	0	Express Direct	1687.2
+R1313	Hamburg	Savannah	4919	18	1	Standard	1302.4
+R1314	Antwerp	Vancouver	4236	12	0	Express Direct	1768.14
+R1315	Antwerp	Vancouver	6496	23	2	Alternative	1457.94
+R1316	Felixstowe	Manzanillo	5100	13	0	Express Direct	1934.58
+R1317	Felixstowe	Manzanillo	6347	22	1	Standard	1493.36
+R1318	Barcelona	Santos	4799	12	0	Express Direct	1930.02
+R1319	Barcelona	Santos	5972	20	1	Standard	1489.84
+R1320	Genoa	Buenos Aires	6042	16	0	Express Direct	1871.88
+R1321	Genoa	Buenos Aires	9264	31	2	Alternative	1543.48
+R1322	Piraeus	Callao	6404	16	0	Express Direct	1964.22
+R1323	Piraeus	Callao	7969	27	1	Standard	1516.24
+R1324	Los Angeles	Durban	9303	23	0	Express Direct	2677.86
+R1325	Los Angeles	Durban	11577	37	1	Standard	2067.12
+R1326	Long Beach	Cape Town	8731	22	0	Express Direct	2634.54
+R1327	Long Beach	Cape Town	13387	43	2	Alternative	2172.34
+R1328	New York	Lagos	4614	12	0	Express Direct	1824.0
+R1329	New York	Lagos	5742	20	1	Standard	1408.0
+R1330	Savannah	Mombasa	7142	18	0	Express Direct	2232.12
+R1331	Savannah	Mombasa	8888	29	1	Standard	1723.04
+R1332	Vancouver	Sydney	6804	17	0	Express Direct	2221.86
+R1333	Vancouver	Sydney	10433	34	2	Alternative	1832.06
+R1334	Manzanillo	Melbourne	7122	18	0	Express Direct	2029.2
+R1335	Manzanillo	Melbourne	8863	29	1	Standard	1566.4
+R1336	Santos	Auckland	6530	16	0	Express Direct	1982.46
+R1337	Santos	Auckland	8127	27	1	Standard	1530.32
+R1338	Buenos Aires	Chennai	8286	20	0	Express Direct	2529.66
+R1339	Buenos Aires	Chennai	12706	40	2	Alternative	2085.86
+R1340	Callao	Mumbai	9095	23	0	Express Direct	2686.98
+R1341	Callao	Mumbai	11319	37	1	Standard	2074.16
+R1342	Durban	Nhava Sheva	3834	11	0	Express Direct	1710.0
+R1343	Durban	Nhava Sheva	4771	18	1	Standard	1320.0
+R1344	Cape Town	Kolkata	5278	14	0	Express Direct	1959.66
+R1345	Cape Town	Kolkata	8094	28	2	Alternative	1615.86
+R1346	Lagos	Visakhapatnam	4744	12	0	Express Direct	1922.04
+R1347	Lagos	Visakhapatnam	5904	20	1	Standard	1483.68
+R1348	Mombasa	Singapore	3893	11	0	Express Direct	1558.38
+R1349	Mombasa	Singapore	4845	18	1	Standard	1202.96
+R1350	Sydney	Port Klang	3607	10	0	Express Direct	1557.24
+R1351	Sydney	Port Klang	5531	20	1	Alternative	1284.04
+R1352	Melbourne	Tanjung Pelepas	3311	9	0	Express Direct	1553.82
+R1353	Melbourne	Tanjung Pelepas	4120	15	1	Standard	1199.44
+R1354	Auckland	Jakarta	4157	12	0	Express Direct	1716.84
+R1355	Auckland	Jakarta	5173	19	1	Standard	1325.28
+R1356	Chennai	Ho Chi Minh City	2408	11	1	Alternative	931.54
+R1357	Chennai	Ho Chi Minh City	2705	14	1	Standard	812.62
+R1358	Mumbai	Manila	3478	14	1	Standard	1040.16
+R1359	Mumbai	Manila	4813	19	1	Standard	969.24
+R1360	Nhava Sheva	Hong Kong	2908	12	1	Standard	1019.92
+R1361	Nhava Sheva	Hong Kong	4024	16	1	Standard	950.38
+R1362	Kolkata	Yantian	2218	11	1	Alternative	784.9
+R1363	Kolkata	Yantian	2491	14	1	Standard	684.7
+R1364	Visakhapatnam	Shanghai	2797	12	1	Standard	855.36
+R1365	Visakhapatnam	Shanghai	3870	16	1	Standard	797.04
+R1366	Singapore	Ningbo	2500	10	1	Standard	859.76
+R1367	Singapore	Ningbo	3460	15	1	Standard	801.14
+R1368	Port Klang	Qingdao	3473	14	1	Alternative	981.36
+R1369	Port Klang	Qingdao	3901	16	1	Standard	856.08
+R1370	Tanjung Pelepas	Busan	3106	13	1	Standard	975.92
+R1371	Tanjung Pelepas	Busan	4298	17	1	Standard	909.38
+R1372	Jakarta	Tokyo	3895	15	1	Standard	1078.0
+R1373	Jakarta	Tokyo	5391	20	1	Standard	1004.5
+R1374	Laem Chabang	Kaohsiung	1926	10	1	Alternative	959.74
+R1375	Laem Chabang	Kaohsiung	2164	13	1	Standard	837.22
+R1376	Ho Chi Minh City	Jebel Ali	3078	9	0	Express Direct	1439.82
+R1377	Ho Chi Minh City	Jebel Ali	3830	14	1	Standard	1111.44
+R1378	Manila	Dammam	4035	11	0	Express Direct	1619.94
+R1379	Manila	Dammam	5021	18	1	Standard	1250.48
+R1380	Hong Kong	Colombo	3382	14	1	Alternative	941.88
+R1381	Hong Kong	Colombo	3799	16	1	Standard	821.64
+R1382	Yantian	Suez	4365	12	0	Express Direct	1747.62
+R1383	Yantian	Suez	5432	19	1	Standard	1349.04
+R1384	Shanghai	Rotterdam	4859	13	0	Express Direct	1859.34
+R1385	Shanghai	Rotterdam	6047	22	1	Standard	1435.28
+R1386	Ningbo	Hamburg	4709	12	0	Express Direct	1877.58
+R1387	Ningbo	Hamburg	7220	25	2	Alternative	1548.18
+R1388	Qingdao	Antwerp	4617	12	0	Express Direct	1903.8
+R1389	Qingdao	Antwerp	5746	20	1	Standard	1469.6
+R1390	Busan	Felixstowe	4944	13	0	Express Direct	1712.28
+R1391	Busan	Felixstowe	6152	22	1	Standard	1321.76
+R1392	Tokyo	Barcelona	5679	15	0	Express Direct	1859.34
+R1393	Tokyo	Barcelona	8708	29	2	Alternative	1533.14
+R1394	Kaohsiung	Genoa	5346	14	0	Express Direct	1850.22
+R1395	Kaohsiung	Genoa	6653	23	1	Standard	1428.24
+R1396	Jebel Ali	Piraeus	1788	6	0	Express Direct	1372.56
+R1397	Jebel Ali	Piraeus	2225	10	1	Standard	1059.52
+R1398	Dammam	Los Angeles	7191	18	0	Express Direct	2199.06
+R1399	Dammam	Los Angeles	11026	36	2	Alternative	1813.26
+R1400	Colombo	Long Beach	8222	20	0	Express Direct	2640.24
+R1401	Colombo	Long Beach	10232	33	1	Standard	2038.08
+R1402	Suez	New York	4965	13	0	Express Direct	1953.96
+R1403	Suez	New York	6179	22	1	Standard	1508.32
+R1404	Rotterdam	Savannah	3795	10	0	Express Direct	1544.7
+R1405	Rotterdam	Savannah	5819	20	1	Alternative	1273.7
+R1406	Hamburg	Vancouver	4226	12	0	Express Direct	1647.3
+R1407	Hamburg	Vancouver	5260	19	1	Standard	1271.6
+R1408	Antwerp	Manzanillo	5223	14	0	Express Direct	1831.98
+R1409	Antwerp	Manzanillo	6499	23	1	Standard	1414.16
+R1410	Felixstowe	Santos	5242	14	0	Express Direct	1875.3
+R1411	Felixstowe	Santos	8037	28	2	Alternative	1546.3
+R1412	Barcelona	Buenos Aires	5696	15	0	Express Direct	1981.32
+R1413	Barcelona	Buenos Aires	7088	24	1	Standard	1529.44
+R1414	Genoa	Callao	5788	15	0	Express Direct	2034.9
+R1415	Genoa	Callao	7203	24	1	Standard	1570.8
+R1416	Piraeus	Durban	4125	11	0	Express Direct	1831.98
+R1417	Piraeus	Durban	6325	22	2	Alternative	1510.58
+R1418	Los Angeles	Cape Town	8734	22	0	Express Direct	2514.84
+R1419	Los Angeles	Cape Town	10868	36	1	Standard	1941.28
+R1420	Long Beach	Lagos	6763	17	0	Express Direct	2016.66
+R1421	Long Beach	Lagos	8416	28	1	Standard	1556.72
+R1422	New York	Mombasa	6686	17	0	Express Direct	2045.16
+R1423	New York	Mombasa	10252	34	2	Alternative	1686.36
+R1424	Savannah	Sydney	8266	20	0	Express Direct	2566.14
+R1425	Savannah	Sydney	10286	33	1	Standard	1980.88
+R1426	Vancouver	Melbourne	7190	18	0	Express Direct	2199.06
+R1427	Vancouver	Melbourne	8948	29	1	Standard	1697.52
+R1428	Manzanillo	Auckland	5712	15	0	Express Direct	2023.5
+R1429	Manzanillo	Auckland	8759	29	2	Alternative	1668.5
+R1430	Santos	Chennai	7778	20	0	Express Direct	2364.36
+R1431	Santos	Chennai	9679	32	1	Standard	1825.12
+R1432	Buenos Aires	Mumbai	8122	20	0	Express Direct	2425.92
+R1433	Buenos Aires	Mumbai	10108	33	1	Standard	1872.64
+R1434	Callao	Nhava Sheva	9102	23	0	Express Direct	2608.32
+R1435	Callao	Nhava Sheva	13956	45	2	Alternative	2150.72
+R1436	Durban	Kolkata	4603	12	0	Express Direct	1741.92
+R1437	Durban	Kolkata	5728	20	1	Standard	1344.64
+R1438	Cape Town	Visakhapatnam	4864	13	0	Express Direct	1820.58
+R1439	Cape Town	Visakhapatnam	6054	22	1	Standard	1405.36
+R1440	Lagos	Singapore	6066	16	0	Express Direct	2034.9
+R1441	Lagos	Singapore	9301	31	2	Alternative	1677.9
+R1442	Mombasa	Port Klang	3758	10	0	Express Direct	1738.5
+R1443	Mombasa	Port Klang	4676	17	1	Standard	1342.0
+R1444	Sydney	Tanjung Pelepas	3444	9	0	Express Direct	1732.8
+R1445	Sydney	Tanjung Pelepas	4286	15	1	Standard	1337.6
+R1446	Melbourne	Jakarta	2838	9	0	Express Direct	1405.62
+R1447	Melbourne	Jakarta	4351	17	1	Alternative	1159.02
+R1448	Auckland	Laem Chabang	5167	13	0	Express Direct	1784.1
+R1449	Auckland	Laem Chabang	6430	22	1	Standard	1377.2
+R1450	Chennai	Manila	2976	12	1	Standard	902.88
+R1451	Chennai	Manila	4118	16	1	Standard	841.32
+R1452	Mumbai	Hong Kong	3592	14	1	Alternative	990.76
+R1453	Mumbai	Hong Kong	4035	16	1	Standard	864.28
+R1454	Nhava Sheva	Yantian	2913	12	1	Standard	958.32
+R1455	Nhava Sheva	Yantian	4032	16	1	Standard	892.98
+R1456	Kolkata	Shanghai	2307	10	1	Standard	934.56
+R1457	Kolkata	Shanghai	3193	15	1	Standard	870.84
+R1458	Visakhapatnam	Ningbo	3427	14	1	Alternative	1077.24
+R1459	Visakhapatnam	Ningbo	3849	16	1	Standard	939.72
+R1460	Singapore	Qingdao	2865	12	1	Standard	830.72
+R1461	Singapore	Qingdao	3965	16	1	Standard	774.08
+R1462	Port Klang	Busan	3093	13	1	Standard	882.64
+R1463	Port Klang	Busan	4281	17	1	Standard	822.46
+R1464	Tanjung Pelepas	Tokyo	4434	17	1	Alternative	1023.66
+R1465	Tanjung Pelepas	Tokyo	4980	19	1	Standard	892.98
+R1466	Jakarta	Kaohsiung	2379	10	1	Standard	879.12
+R1467	Jakarta	Kaohsiung	3292	15	1	Standard	819.18
+R1468	Laem Chabang	Jebel Ali	2706	8	0	Express Direct	1545.84
+R1469	Laem Chabang	Jebel Ali	3368	13	1	Standard	1193.28
+R1470	Ho Chi Minh City	Dammam	3354	9	0	Express Direct	1680.36
+R1471	Ho Chi Minh City	Dammam	5143	19	1	Alternative	1385.56
+R1472	Manila	Colombo	3092	13	1	Standard	1036.64
+R1473	Manila	Colombo	4280	17	1	Standard	965.96
+R1474	Hong Kong	Suez	4367	12	0	Express Direct	1627.92
+R1475	Hong Kong	Suez	5434	19	1	Standard	1256.64
+R1476	Yantian	Rotterdam	5068	13	0	Express Direct	1770.42
+R1477	Yantian	Rotterdam	7771	26	2	Alternative	1459.82
+R1478	Shanghai	Hamburg	4639	12	0	Express Direct	1747.62
+R1479	Shanghai	Hamburg	5772	20	1	Standard	1349.04
+R1480	Ningbo	Antwerp	4958	13	0	Express Direct	1834.26
+R1481	Ningbo	Antwerp	6170	22	1	Standard	1415.92
+R1482	Qingdao	Felixstowe	4671	12	0	Express Direct	1831.98
+R1483	Qingdao	Felixstowe	7162	25	2	Alternative	1510.58
+R1484	Busan	Barcelona	5405	14	0	Express Direct	1979.04
+R1485	Busan	Barcelona	6727	23	1	Standard	1527.68
+R1486	Tokyo	Genoa	5356	14	0	Express Direct	2010.96
+R1487	Tokyo	Genoa	6665	23	1	Standard	1552.32
+R1488	Kaohsiung	Piraeus	4917	13	0	Express Direct	1707.72
+R1489	Kaohsiung	Piraeus	7539	26	2	Alternative	1408.12
+R1490	Jebel Ali	Los Angeles	7319	19	0	Express Direct	2097.6
+R1491	Jebel Ali	Los Angeles	9108	31	1	Standard	1619.2
+R1492	Dammam	Long Beach	7190	18	0	Express Direct	2119.26
+R1493	Dammam	Long Beach	8948	29	1	Standard	1635.92
+R1494	Colombo	New York	7666	20	0	Express Direct	2228.7
+R1495	Colombo	New York	11755	39	2	Alternative	1837.7
+R1496	Suez	Savannah	5548	15	0	Express Direct	1959.66
+R1497	Suez	Savannah	6904	24	1	Standard	1512.72
+R1498	Rotterdam	Vancouver	4202	12	0	Express Direct	1803.48
+R1499	Rotterdam	Vancouver	5229	19	1	Standard	1392.16
+R1500	Hamburg	Manzanillo	5338	14	0	Express Direct	2008.68
+R1501	Hamburg	Manzanillo	8185	28	2	Alternative	1656.28
+R1502	Antwerp	Santos	5288	14	0	Express Direct	1762.44
+R1503	Antwerp	Santos	6581	23	1	Standard	1360.48
+R1504	Felixstowe	Buenos Aires	6116	16	0	Express Direct	1922.04
+R1505	Felixstowe	Buenos Aires	7610	26	1	Standard	1483.68
+R1506	Barcelona	Callao	5453	14	0	Express Direct	1866.18
+R1507	Barcelona	Callao	8361	28	2	Alternative	1538.78
+R1508	Genoa	Durban	4658	12	0	Express Direct	1789.8
+R1509	Genoa	Durban	5796	20	1	Standard	1381.6
+R1510	Shanghai	Los Angeles	7866	20	2	Alternative	1992.8
+R1511	Singapore	Hamburg	11578	33	2	Alternative	2608.5
+R1512	Colombo	Chennai	431	4	1	Standard	365.2

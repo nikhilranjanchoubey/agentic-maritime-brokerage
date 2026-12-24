@@ -153,13 +153,13 @@ export default function AuthPage({ initialMode = 'login', onBrowseRoutes }) {
     <div className="auth-page-container">
       {/* Brand Header */}
       <div className="auth-header-card">
-        <div className="auth-brand-badge">
-          <img src="/searoute-logo.jpg" alt="SeaRoute Logo" className="brand-logo-img" style={{ width: 36, height: 36, borderRadius: 6, objectFit: 'cover' }} />
-          <div>
-            <h1 className="auth-brand-heading">SeaRoute</h1>
-            <p className="auth-brand-tagline">Global Maritime Freight & Route Intelligence Platform</p>
+          <div className="auth-brand-badge">
+            <img src="/searoute-vessel-real.jpg" alt="SeaRoute Logo" className="brand-logo-img" style={{ width: 38, height: 38, borderRadius: 8, objectFit: 'cover' }} />
+            <div>
+              <h1 className="auth-brand-heading">SeaRoute</h1>
+              <p className="auth-brand-tagline">Global Ocean Freight &amp; Corridor Intelligence Platform</p>
+            </div>
           </div>
-        </div>
       </div>
 
       {/* Main Authentication Card */}
@@ -185,7 +185,7 @@ export default function AuthPage({ initialMode = 'login', onBrowseRoutes }) {
               setRegSuccess('');
             }}
           >
-            Shipper Registration
+            Create Account
           </button>
         </div>
 
@@ -196,7 +196,7 @@ export default function AuthPage({ initialMode = 'login', onBrowseRoutes }) {
           <form onSubmit={handleLoginSubmit} className="auth-form-content">
             <h2 className="auth-form-title">Account Sign In</h2>
             <p className="auth-form-sub">
-              Access your maritime brokerage workspace, routes, and shipment orders.
+              Access your maritime freight workspace, optimal routes, and active shipments.
             </p>
 
             {loginError && <div className="alert-banner alert-danger">{loginError}</div>}
@@ -247,9 +247,9 @@ export default function AuthPage({ initialMode = 'login', onBrowseRoutes }) {
         ===================================================================== */}
         {mode === 'register' && (
           <form onSubmit={handleRegisterSubmit} className="auth-form-content" noValidate>
-            <h2 className="auth-form-title">Shipper Registration</h2>
+            <h2 className="auth-form-title">Create Your Account</h2>
             <p className="auth-form-sub">
-              Register as a commercial shipper to query optimal maritime routes and book cargo consignments.
+              Register to analyze optimal maritime routes, generate PDF quotations, and track cargo shipments.
             </p>
 
             {regError && <div className="alert-banner alert-danger">{regError}</div>}

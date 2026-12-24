@@ -141,13 +141,41 @@ def init_db():
                 (fn, ln, row["id"])
             )
 
-    # Ensure booking_status and dispatch_status exist in bookings table
+    # Ensure booking_status, dispatch_status, customs verification, weather risk & admin revision columns exist
     for col, col_type in [
         ("booking_status", "TEXT DEFAULT 'Pending'"),
-        ("dispatch_status", "TEXT DEFAULT 'Pending Approval'")
+        ("dispatch_status", "TEXT DEFAULT 'Pending Approval'"),
+        ("hs_code", "TEXT DEFAULT ''"),
+        ("invoice_number", "TEXT DEFAULT ''"),
+        ("incoterm", "TEXT DEFAULT 'CIF'"),
+        ("customs_docs_json", "TEXT DEFAULT '{}'"),
+        ("customs_status", "TEXT DEFAULT 'VALID'"),
+        ("weather_risk", "TEXT DEFAULT 'LOW'"),
+        ("operating_cost_usd", "REAL DEFAULT NULL"),
+        ("profit_usd", "REAL DEFAULT NULL"),
+        ("margin_percent", "REAL DEFAULT NULL"),
+        ("admin_review_notes", "TEXT DEFAULT ''"),
+        ("previous_route_id", "TEXT DEFAULT ''"),
+        ("previous_freight_usd", "REAL DEFAULT NULL"),
+        ("revised_by_admin", "INTEGER DEFAULT 0"),
+        ("user_review_status", "TEXT DEFAULT ''"),
+        ("cargo_weight_kg", "REAL DEFAULT NULL"),
+        ("contact_email", "TEXT DEFAULT ''")
     ]:
         try:
             cursor.execute(f"ALTER TABLE bookings ADD COLUMN {col} {col_type}")
+        except Exception:
+            pass
+
+    for col, col_type in [
+        ("hs_code", "TEXT DEFAULT ''"),
+        ("invoice_number", "TEXT DEFAULT ''"),
+        ("incoterm", "TEXT DEFAULT 'CIF'"),
+        ("customs_status", "TEXT DEFAULT 'VALID'"),
+        ("weather_risk", "TEXT DEFAULT 'LOW'")
+    ]:
+        try:
+            cursor.execute(f"ALTER TABLE user_quotations ADD COLUMN {col} {col_type}")
         except Exception:
             pass
 
@@ -281,6 +309,36 @@ def init_db():
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         )
     """)
+
+    # Customer Contact & Freight Inquiries Table
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS contact_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ticket_ref TEXT UNIQUE NOT NULL,
+            user_id INTEGER,
+            full_name TEXT NOT NULL,
+            email TEXT NOT NULL,
+            subject TEXT NOT NULL,
+            message TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'Open',
+            admin_reply TEXT DEFAULT '',
+            replied_by TEXT DEFAULT '',
+            replied_at TEXT DEFAULT '',
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+        )
+    """)
+
+    # Safe column migration for existing contact_messages tables
+    cursor.execute("PRAGMA table_info(contact_messages)")
+    cm_cols = {row[1] for row in cursor.fetchall()}
+    for col_name, col_def in [
+        ("admin_reply", "TEXT DEFAULT ''"),
+        ("replied_by", "TEXT DEFAULT ''"),
+        ("replied_at", "TEXT DEFAULT ''"),
+    ]:
+        if col_name not in cm_cols:
+            cursor.execute(f"ALTER TABLE contact_messages ADD COLUMN {col_name} {col_def}")
 
     conn.commit()
 
@@ -499,16 +557,53 @@ def admin_update_user(
     email: str,
     role: str,
     company: str = "",
-    status: str = "Active"
+    status: str = "Active",
+    phone: Optional[str] = None,
+    address: Optional[str] = None,
+    country: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     conn = get_db_connection()
     cursor = conn.cursor()
     fn, ln = split_full_name(full_name)
-    cursor.execute("""
-        UPDATE users
-        SET full_name = ?, first_name = ?, last_name = ?, email = ?, role = ?, company = ?, status = ?
-        WHERE id = ?
-    """, (full_name.strip(), fn, ln, email.strip().lower(), role.strip().lower(), company.strip(), status.strip(), user_id))
+    if phone is not None or address is not None or country is not None:
+        cursor.execute(
+            """
+            UPDATE users
+            SET full_name = ?,
+                first_name = ?,
+                last_name = ?,
+                email = ?,
+                role = ?,
+                company = ?,
+                status = ?,
+                phone = COALESCE(?, phone),
+                address = COALESCE(?, address),
+                country = COALESCE(?, country)
+            WHERE id = ?
+            """,
+            (
+                full_name.strip(),
+                fn,
+                ln,
+                email.strip().lower(),
+                role.strip().lower(),
+                (company or "").strip(),
+                (status or "Active").strip(),
+                phone.strip() if phone is not None else None,
+                address.strip() if address is not None else None,
+                country.strip() if country is not None else None,
+                user_id,
+            ),
+        )
+    else:
+        cursor.execute(
+            """
+            UPDATE users
+            SET full_name = ?, first_name = ?, last_name = ?, email = ?, role = ?, company = ?, status = ?
+            WHERE id = ?
+            """,
+            (full_name.strip(), fn, ln, email.strip().lower(), role.strip().lower(), (company or "").strip(), (status or "Active").strip(), user_id),
+        )
     conn.commit()
     conn.close()
     return get_user_by_id(user_id)
@@ -754,7 +849,8 @@ def get_admin_analytics(
     cursor.execute("""
         SELECT
             booking_id, route_id, origin, destination, cargo_type,
-            containers, freight_usd, booking_status, dispatch_status, created_at
+            containers, freight_usd, profit_usd, margin_percent,
+            booking_status, dispatch_status, created_at
         FROM bookings
         ORDER BY created_at ASC
     """)
@@ -812,7 +908,11 @@ def get_admin_analytics(
             margin_pct = 12.0
 
         freight = float(row["freight_usd"] or 0.0)
-        profit = round(freight * (margin_pct / 100.0), 2)
+        stored_profit = row["profit_usd"] if "profit_usd" in row.keys() else None
+        if stored_profit is not None and freight > 0:
+            profit = round(float(stored_profit), 2)
+        else:
+            profit = round(freight * (margin_pct / 100.0), 2)
         cost = round(freight - profit, 2)
         containers = max(1, int(row["containers"] or 1))
         b_status = (row["booking_status"] or "Pending").strip()
@@ -1105,6 +1205,11 @@ def normalize_milestone_name(status: str, remarks: str = "", booking_status: str
         if remarks and "approved" in remarks.lower() and "awaiting" not in remarks.lower():
             return "Booking Confirmed"
         return "Booking Request Submitted"
+
+    if sl in ["quotation revised by broker", "quotation revised by admin", "broker revision proposed", "admin revision proposed", "revision proposed"]:
+        return "Quotation Revised by Admin"
+    if sl in ["revision accepted by customer", "customer accepted revision"]:
+        return "Revision Accepted by Customer"
 
     if sl in ["booking confirmed", "booking approved", "approved", "approved - ready for dispatch"]:
         return "Booking Confirmed"
@@ -1560,32 +1665,39 @@ def generate_booking_id() -> str:
 
 
 def create_booking(booking_data: Dict[str, Any], user_id: int, user_email: str) -> Dict[str, Any]:
-    """Create a new shipment booking with initial 'Pending' status and record tracking event."""
+    """Create a new shipment booking with initial 'Pending' status, customs verification, and weather risk assessment."""
     conn = get_db_connection()
     cursor = conn.cursor()
     now_iso = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
     booking_id = generate_booking_id()
 
+    w_risk = str(booking_data.get("weather_risk", "LOW") or "LOW").strip().upper()
+    c_status = str(booking_data.get("customs_status", "VALID") or "VALID").strip().upper()
+
     cursor.execute("""
         INSERT INTO bookings (
-            booking_id, user_id, user_email, route_id, origin, destination,
-            cargo_desc, cargo_type, containers, shipper_name, contact_phone,
+            booking_id, user_id, user_email, contact_email, route_id, origin, destination,
+            cargo_desc, cargo_type, containers, cargo_weight_kg, shipper_name, contact_phone,
             pickup_address, delivery_address, pickup_date, current_status,
             booking_status, dispatch_status,
             transit_days, distance_nm, transshipments, freight_usd, intermediate_port,
+            hs_code, invoice_number, incoterm, customs_docs_json, customs_status,
+            weather_risk, operating_cost_usd, profit_usd, margin_percent,
             created_at, updated_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         booking_id,
         user_id,
         user_email,
+        (booking_data.get("contact_email") or user_email or "").strip(),
         booking_data.get("route_id", "R-GEN"),
         booking_data.get("origin", "").strip(),
         booking_data.get("destination", "").strip(),
         booking_data.get("cargo_desc", "").strip(),
         booking_data.get("cargo_type", "Standard Dry").strip(),
         max(1, int(booking_data.get("containers", 1))),
+        float(booking_data["cargo_weight_kg"]) if booking_data.get("cargo_weight_kg") is not None else None,
         booking_data.get("shipper_name", "").strip(),
         booking_data.get("contact_phone", "").strip(),
         booking_data.get("pickup_address", "").strip(),
@@ -1599,9 +1711,29 @@ def create_booking(booking_data: Dict[str, Any], user_id: int, user_email: str) 
         int(booking_data.get("transshipments", 0)),
         float(booking_data.get("freight_usd", 0.0)),
         booking_data.get("intermediate_port", "").strip(),
+        str(booking_data.get("hs_code", "") or "").strip(),
+        str(booking_data.get("invoice_number", "") or "").strip(),
+        str(booking_data.get("incoterm", "CIF") or "CIF").strip().upper(),
+        str(booking_data.get("customs_docs_json", "{}") or "{}"),
+        c_status,
+        w_risk,
+        booking_data.get("operating_cost_usd"),
+        booking_data.get("profit_usd"),
+        booking_data.get("margin_percent"),
         now_iso,
         now_iso
     ))
+
+    alert_notes = []
+    if w_risk == "HIGH":
+        alert_notes.append("High Weather Risk route flagged for admin re-routing review")
+    if c_status in ("WARNING", "RESTRICTED"):
+        alert_notes.append(f"Customs verification status: {c_status}")
+    submit_remark = (
+        "; ".join(alert_notes) + "."
+        if alert_notes
+        else "Shipment booking request submitted successfully and is awaiting administrator review."
+    )
 
     # Record first tracking timeline event: "Booking Request Submitted"
     cursor.execute("""
@@ -1612,7 +1744,7 @@ def create_booking(booking_data: Dict[str, Any], user_id: int, user_email: str) 
     """, (
         booking_id,
         "Booking Request Submitted",
-        "Shipment booking request submitted successfully and is awaiting administrator review.",
+        submit_remark,
         booking_data.get("intermediate_port", "").strip(),
         "System",
         now_iso,
@@ -1625,8 +1757,225 @@ def create_booking(booking_data: Dict[str, Any], user_id: int, user_email: str) 
     return get_booking_by_id(booking_id)
 
 
+def revise_booking_by_admin(
+    booking_id: str,
+    admin_name: str = "Administrator",
+    new_route: Optional[Dict[str, Any]] = None,
+    new_freight_usd: Optional[float] = None,
+    new_operating_cost_usd: Optional[float] = None,
+    new_profit_usd: Optional[float] = None,
+    new_margin_percent: Optional[float] = None,
+    new_weather_risk: Optional[str] = None,
+    new_customs_status: Optional[str] = None,
+    remarks: str = "",
+    action: str = "send_for_review",
+) -> Optional[Dict[str, Any]]:
+    """
+    Allow administrator to revise a booking's route, final freight price, and profit margin,
+    and either send it for customer review ('Revision Proposed') or approve immediately ('Approved').
+    """
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    b_id = booking_id.strip().upper()
+    cursor.execute("SELECT * FROM bookings WHERE UPPER(booking_id) = ?", (b_id,))
+    booking = cursor.fetchone()
+    if not booking:
+        conn.close()
+        return None
+
+    curr_status = (booking["booking_status"] or "").strip()
+    if curr_status not in ("Pending", "Revision Proposed"):
+        conn.close()
+        return None
+
+    now_iso = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+    prev_route_id = booking["previous_route_id"] or booking["route_id"]
+    prev_freight = booking["previous_freight_usd"] if booking["previous_freight_usd"] is not None else booking["freight_usd"]
+
+    upd_route_id = (new_route.get("route_id") if new_route else None) or booking["route_id"]
+    upd_transit = int(new_route.get("transit_days", booking["transit_days"]) if new_route else booking["transit_days"])
+    upd_dist = int(new_route.get("distance_nm", booking["distance_nm"]) if new_route else booking["distance_nm"])
+    upd_trans = int(new_route.get("transshipments", booking["transshipments"]) if new_route else booking["transshipments"])
+    upd_inter = str(new_route.get("intermediate_port", booking["intermediate_port"] or "") if new_route else (booking["intermediate_port"] or "")).strip()
+
+    final_freight = round(float(new_freight_usd if new_freight_usd is not None else booking["freight_usd"]), 2)
+    final_cost = round(float(new_operating_cost_usd), 2) if new_operating_cost_usd is not None else booking["operating_cost_usd"]
+    final_profit = round(float(new_profit_usd), 2) if new_profit_usd is not None else (
+        round(final_freight - final_cost, 2) if final_cost is not None else booking["profit_usd"]
+    )
+    final_margin = round(float(new_margin_percent), 2) if new_margin_percent is not None else (
+        round((final_profit / final_freight) * 100, 2) if (final_profit is not None and final_freight > 0) else booking["margin_percent"]
+    )
+    final_w_risk = str(new_weather_risk or booking["weather_risk"] or "LOW").strip().upper()
+    final_c_status = str(new_customs_status or booking["customs_status"] or "VALID").strip().upper()
+    clean_remarks = remarks.strip() if remarks and remarks.strip() else "Admin adjusted commercial pricing & corridor routing."
+
+    approve_now = (action or "").strip().lower() == "approve_now"
+    if approve_now:
+        next_b_status = "Approved"
+        next_d_status = "Booking Confirmed"
+        next_c_status = "Booking Confirmed"
+        next_review_status = "Approved by Admin"
+        evt_status = "Booking Confirmed"
+        evt_remarks = f"Admin revised & approved booking (Total: ${final_freight:,.2f} USD). Note: {clean_remarks}"
+    else:
+        next_b_status = "Revision Proposed"
+        next_d_status = "Admin Revision Proposed"
+        next_c_status = "Revision Proposed"
+        next_review_status = "Pending Customer Review"
+        evt_status = "Quotation Revised by Admin"
+        route_note = f"Corridor updated ({upd_transit}d, Weather Risk: {final_w_risk}). " if upd_route_id != booking["route_id"] else ""
+        evt_remarks = f"{route_note}Revised total quotation: ${final_freight:,.2f} USD. {clean_remarks}"
+
+    cursor.execute("""
+        UPDATE bookings
+        SET route_id = ?,
+            transit_days = ?,
+            distance_nm = ?,
+            transshipments = ?,
+            intermediate_port = ?,
+            freight_usd = ?,
+            operating_cost_usd = ?,
+            profit_usd = ?,
+            margin_percent = ?,
+            weather_risk = ?,
+            customs_status = ?,
+            admin_review_notes = ?,
+            previous_route_id = ?,
+            previous_freight_usd = ?,
+            revised_by_admin = 1,
+            user_review_status = ?,
+            booking_status = ?,
+            dispatch_status = ?,
+            current_status = ?,
+            updated_at = ?
+        WHERE UPPER(booking_id) = ?
+    """, (
+        upd_route_id,
+        upd_transit,
+        upd_dist,
+        upd_trans,
+        upd_inter,
+        final_freight,
+        final_cost,
+        final_profit,
+        final_margin,
+        final_w_risk,
+        final_c_status,
+        clean_remarks,
+        prev_route_id,
+        prev_freight,
+        next_review_status,
+        next_b_status,
+        next_d_status,
+        next_c_status,
+        now_iso,
+        b_id,
+    ))
+
+    cursor.execute("""
+        INSERT INTO shipment_tracking_events (
+            booking_id, status, remarks, intermediate_port, updated_by, timestamp, created_at, remark_type
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        b_id,
+        evt_status,
+        evt_remarks,
+        upd_inter,
+        admin_name,
+        now_iso,
+        now_iso,
+        "admin",
+    ))
+
+    conn.commit()
+    conn.close()
+    return get_booking_by_id(b_id)
+
+
+def respond_to_booking_revision(
+    booking_id: str,
+    decision: str,
+    customer_name: str = "Shipper",
+    remarks: str = "",
+) -> Optional[Dict[str, Any]]:
+    """
+    Shipper accepts or declines an admin-proposed route & price revision.
+    Accept returns the booking to 'Pending' ('Customer Accepted Revision') for final admin approval.
+    Decline cancels the booking cleanly.
+    """
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    b_id = booking_id.strip().upper()
+    cursor.execute("SELECT * FROM bookings WHERE UPPER(booking_id) = ?", (b_id,))
+    booking = cursor.fetchone()
+    if not booking:
+        conn.close()
+        return None
+
+    if (booking["booking_status"] or "").strip() != "Revision Proposed":
+        conn.close()
+        return None
+
+    now_iso = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+    norm_dec = (decision or "").strip().lower()
+    clean_note = remarks.strip() if remarks and remarks.strip() else ""
+
+    if norm_dec == "accept":
+        cursor.execute("""
+            UPDATE bookings
+            SET booking_status = 'Pending',
+                dispatch_status = 'Customer Accepted Revision',
+                current_status = 'Pending Approval',
+                user_review_status = 'Accepted by Customer',
+                updated_at = ?
+            WHERE UPPER(booking_id) = ?
+        """, (now_iso, b_id))
+        evt_status = "Revision Accepted by Customer"
+        evt_remarks = (
+            f"{customer_name} accepted the revised quotation (${float(booking['freight_usd']):,.2f} USD). Ready for final administrator approval."
+            + (f" Note: {clean_note}" if clean_note else "")
+        )
+        remark_type = "shipper"
+    else:
+        reason = clean_note or "Shipper declined the revised route/quotation offer."
+        cursor.execute("""
+            UPDATE bookings
+            SET booking_status = 'Cancelled',
+                dispatch_status = 'Cancelled by Shipper',
+                current_status = 'Cancelled',
+                user_review_status = 'Declined by Customer',
+                updated_at = ?
+            WHERE UPPER(booking_id) = ?
+        """, (now_iso, b_id))
+        evt_status = "Booking Cancelled"
+        evt_remarks = f"Revised quotation declined by {customer_name}. Reason: {reason}"
+        remark_type = "shipper"
+
+    cursor.execute("""
+        INSERT INTO shipment_tracking_events (
+            booking_id, status, remarks, intermediate_port, updated_by, timestamp, created_at, remark_type
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        b_id,
+        evt_status,
+        evt_remarks,
+        booking["intermediate_port"] or "",
+        customer_name,
+        now_iso,
+        now_iso,
+        remark_type,
+    ))
+
+    conn.commit()
+    conn.close()
+    return get_booking_by_id(b_id)
+
+
 def approve_booking(booking_id: str, admin_name: str = "Administrator") -> Optional[Dict[str, Any]]:
-    """Approve a pending shipment booking."""
+    """Approve a pending or customer-accepted shipment booking."""
     conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute("SELECT * FROM bookings WHERE UPPER(booking_id) = ?", (booking_id.strip().upper(),))
@@ -1635,7 +1984,7 @@ def approve_booking(booking_id: str, admin_name: str = "Administrator") -> Optio
         conn.close()
         return None
 
-    if booking["booking_status"] != "Pending":
+    if booking["booking_status"] not in ("Pending", "Revision Proposed"):
         conn.close()
         return None
 
@@ -1719,12 +2068,12 @@ def reject_booking(booking_id: str, admin_name: str = "Administrator", reason: s
 
 
 def get_pending_bookings() -> List[Dict[str, Any]]:
-    """Retrieve all bookings awaiting administrator approval (strictly Pending)."""
+    """Retrieve all bookings awaiting administrator approval or broker revision confirmation."""
     conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute("""
         SELECT * FROM bookings
-        WHERE LOWER(booking_status) = 'pending'
+        WHERE LOWER(booking_status) IN ('pending', 'revision proposed')
         ORDER BY id DESC
     """)
     rows = cursor.fetchall()
@@ -1866,10 +2215,32 @@ def get_user_bookings(user_id: int) -> List[Dict[str, Any]]:
     result = []
     for r in rows:
         d = dict(r)
-        d["dispatch_status"] = normalize_milestone_name(d.get("dispatch_status", ""), "", d.get("booking_status", ""))
-        d["current_status"] = normalize_milestone_name(d.get("current_status", ""), "", d.get("booking_status", ""))
+        raw_dispatch = (d.get("dispatch_status") or "").strip()
         bid = (d.get("booking_id") or "").strip().upper()
-        structured = build_structured_milestones(d, events_by_booking.get(bid, []))
+        evts = events_by_booking.get(bid, [])
+        d["dispatch_status"] = normalize_milestone_name(raw_dispatch, "", d.get("booking_status", ""))
+        d["current_status"] = normalize_milestone_name(d.get("current_status", ""), "", d.get("booking_status", ""))
+
+        b_status_low = (d.get("booking_status") or "").strip().lower()
+        if b_status_low == "cancelled" or "cancel" in raw_dispatch.lower():
+            cancel_evt = next(
+                (e for e in reversed(evts) if "cancel" in (e.get("status") or "").lower()),
+                None,
+            )
+            evt_type = (cancel_evt.get("remark_type") or "").strip().lower() if cancel_evt else ""
+            evt_by = (cancel_evt.get("updated_by") or "").strip().lower() if cancel_evt else ""
+            if (
+                "administrator" in raw_dispatch.lower()
+                or evt_type == "admin"
+                or evt_by in ("admin", "administrator")
+            ):
+                d["cancelled_by_role"] = "admin"
+                d["cancellation_label"] = "Booking Cancelled by Admin"
+            else:
+                d["cancelled_by_role"] = "user"
+                d["cancellation_label"] = "Booking Cancelled by You"
+
+        structured = build_structured_milestones(d, evts)
         d["completed_milestones"] = sum(1 for m in structured if m.get("is_completed"))
         d["total_milestones"] = len(structured)
         result.append(d)
@@ -2274,9 +2645,14 @@ def _clean_notification_remark(raw_remarks: Optional[str]) -> Optional[str]:
 
 
 def get_user_notifications(user_id: int, limit: int = 60) -> Dict[str, Any]:
-    """Build real-time booking & shipment milestone notifications from database events."""
+    """Build real-time booking, shipment milestone, and support-reply notifications."""
     conn = get_db_connection()
     cursor = conn.cursor()
+
+    cursor.execute("SELECT email FROM users WHERE id = ?", (user_id,))
+    u_row = cursor.fetchone()
+    user_email = (u_row["email"] or "").strip().lower() if u_row else ""
+
     cursor.execute("""
         SELECT
             e.id AS event_id,
@@ -2301,24 +2677,34 @@ def get_user_notifications(user_id: int, limit: int = 60) -> Dict[str, Any]:
         LIMIT ?
     """, (user_id, limit))
     rows = cursor.fetchall()
+
+    cursor.execute("""
+        SELECT
+            c.*,
+            CASE WHEN r.event_key IS NOT NULL THEN 1 ELSE 0 END AS is_read
+        FROM contact_messages c
+        LEFT JOIN user_notification_reads r
+            ON r.user_id = ? AND r.event_key = ('inq-' || c.ticket_ref)
+        WHERE (c.user_id = ? OR (? != '' AND LOWER(c.email) = ?))
+          AND TRIM(COALESCE(c.admin_reply, '')) != ''
+        ORDER BY c.id DESC
+        LIMIT ?
+    """, (user_id, user_id, user_email, user_email, limit))
+    inq_rows = cursor.fetchall()
     conn.close()
 
     notifications = []
-    unread_count = 0
     for row in rows:
         d = dict(row)
         raw_status = (d.get("status") or "").strip()
         norm_status = normalize_milestone_name(raw_status, d.get("remarks") or "", d.get("booking_status") or "")
         low_status = norm_status.lower()
-        if "cancel" in low_status or "reject" in low_status or norm_status in ("Booking Request Submitted", "Booking Confirmed"):
+        if "cancel" in low_status or "reject" in low_status or "revis" in low_status or norm_status in ("Booking Request Submitted", "Booking Confirmed"):
             category = "booking"
         else:
             category = "shipment"
 
         is_read = bool(d.get("is_read"))
-        if not is_read:
-            unread_count += 1
-
         note = _clean_notification_remark(d.get("remarks"))
         event_key = f"evt-{d['event_id']}"
         corridor = f"{d['origin']} -> {d['destination']}"
@@ -2334,9 +2720,32 @@ def get_user_notifications(user_id: int, limit: int = 60) -> Dict[str, Any]:
             "message": message,
             "remarks": note,
             "category": category,
-            "timestamp": d.get("timestamp") or d.get("created_at"),
+            "timestamp": _to_utc_iso(d.get("timestamp") or d.get("created_at")),
             "is_read": is_read,
         })
+
+    for row in inq_rows:
+        cm = dict(row)
+        is_read = bool(cm.get("is_read"))
+        notifications.append({
+            "event_key": f"inq-{cm['ticket_ref']}",
+            "ticket_ref": cm["ticket_ref"],
+            "booking_id": None,
+            "subject": cm.get("subject", "Support Inquiry"),
+            "user_message": cm.get("message", ""),
+            "admin_reply": cm.get("admin_reply", ""),
+            "replied_by": cm.get("replied_by") or "Operations Desk",
+            "title": f"Support Reply: {cm.get('subject', 'Inquiry')} ({cm['ticket_ref']})",
+            "message": cm.get("admin_reply", ""),
+            "remarks": None,
+            "category": "support",
+            "timestamp": _to_utc_iso(cm.get("replied_at") or cm.get("created_at")),
+            "is_read": is_read,
+        })
+
+    notifications.sort(key=lambda item: str(item.get("timestamp") or ""), reverse=True)
+    notifications = notifications[:limit]
+    unread_count = sum(1 for item in notifications if not item.get("is_read"))
 
     return {
         "notifications": notifications,
@@ -2353,6 +2762,9 @@ def mark_user_notifications_read(user_id: int, event_keys: Optional[List[str]] =
     if event_keys:
         keys_to_mark = [str(k).strip() for k in event_keys if str(k).strip()]
     else:
+        cursor.execute("SELECT email FROM users WHERE id = ?", (user_id,))
+        u_row = cursor.fetchone()
+        user_email = (u_row["email"] or "").strip().lower() if u_row else ""
         cursor.execute("""
             SELECT ('evt-' || e.id) AS event_key
             FROM shipment_tracking_events e
@@ -2360,6 +2772,14 @@ def mark_user_notifications_read(user_id: int, event_keys: Optional[List[str]] =
             WHERE b.user_id = ?
         """, (user_id,))
         keys_to_mark = [r["event_key"] for r in cursor.fetchall()]
+
+        cursor.execute("""
+            SELECT ('inq-' || ticket_ref) AS event_key
+            FROM contact_messages
+            WHERE (user_id = ? OR (? != '' AND LOWER(email) = ?))
+              AND TRIM(COALESCE(admin_reply, '')) != ''
+        """, (user_id, user_email, user_email))
+        keys_to_mark.extend([r["event_key"] for r in cursor.fetchall()])
 
     for key in keys_to_mark:
         cursor.execute("""
@@ -2370,4 +2790,342 @@ def mark_user_notifications_read(user_id: int, event_keys: Optional[List[str]] =
     conn.commit()
     conn.close()
     return get_user_notifications(user_id)["unread_count"]
+
+
+def create_contact_message(
+    full_name: str,
+    email: str,
+    subject: str,
+    message: str,
+    user_id: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Persist a customer contact/freight inquiry into SQLite and return the saved ticket."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    now_iso = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+    ticket_ref = f"INQ-{datetime.utcnow().year}-{random.randint(100000, 999999)}"
+    while True:
+        cursor.execute("SELECT 1 FROM contact_messages WHERE ticket_ref = ?", (ticket_ref,))
+        if not cursor.fetchone():
+            break
+        ticket_ref = f"INQ-{datetime.utcnow().year}-{random.randint(100000, 999999)}"
+
+    cursor.execute(
+        """
+        INSERT INTO contact_messages (ticket_ref, user_id, full_name, email, subject, message, status, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, 'Open', ?)
+        """,
+        (ticket_ref, user_id, full_name.strip(), email.strip(), subject.strip(), message.strip(), now_iso),
+    )
+    conn.commit()
+    cursor.execute("SELECT * FROM contact_messages WHERE ticket_ref = ?", (ticket_ref,))
+    row = cursor.fetchone()
+    conn.close()
+    return dict(row) if row else {
+        "ticket_ref": ticket_ref,
+        "full_name": full_name.strip(),
+        "email": email.strip(),
+        "subject": subject.strip(),
+        "message": message.strip(),
+        "status": "Open",
+        "admin_reply": "",
+        "replied_by": "",
+        "replied_at": "",
+        "created_at": now_iso,
+    }
+
+
+def list_contact_messages(status_filter: Optional[str] = None) -> Dict[str, Any]:
+    """Admin helper: list customer contact inquiries newest-first plus open count."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    clean_filter = (status_filter or "").strip()
+    if clean_filter and clean_filter.lower() != "all":
+        cursor.execute(
+            "SELECT * FROM contact_messages WHERE LOWER(status) = LOWER(?) ORDER BY id DESC",
+            (clean_filter,),
+        )
+    else:
+        cursor.execute("SELECT * FROM contact_messages ORDER BY id DESC")
+    inquiries = [dict(r) for r in cursor.fetchall()]
+
+    cursor.execute("SELECT COUNT(*) AS cnt FROM contact_messages WHERE LOWER(status) = 'open'")
+    open_count = int(cursor.fetchone()["cnt"])
+    conn.close()
+    return {"inquiries": inquiries, "open_count": open_count, "total": len(inquiries)}
+
+
+def get_contact_message_detail(ticket_ref: str) -> Optional[Dict[str, Any]]:
+    """Return full contact inquiry with matched sender profile and quotations/bookings."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    clean_ref = ticket_ref.strip().upper()
+    cursor.execute("SELECT * FROM contact_messages WHERE UPPER(ticket_ref) = ?", (clean_ref,))
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return None
+    inquiry = dict(row)
+
+    # Resolve sender profile by user_id or email
+    user_row = None
+    if inquiry.get("user_id"):
+        cursor.execute("""
+            SELECT id, email, full_name, first_name, last_name, role, company, status, phone, address, country, created_at, last_login
+            FROM users WHERE id = ?
+        """, (inquiry["user_id"],))
+        user_row = cursor.fetchone()
+    if not user_row and inquiry.get("email"):
+        cursor.execute("""
+            SELECT id, email, full_name, first_name, last_name, role, company, status, phone, address, country, created_at, last_login
+            FROM users WHERE LOWER(email) = LOWER(?)
+        """, (inquiry["email"].strip(),))
+        user_row = cursor.fetchone()
+
+    user_profile = dict(user_row) if user_row else None
+
+    # Fetch user's bookings/quotations
+    uid = user_profile["id"] if user_profile else None
+    email_match = (user_profile["email"] if user_profile else inquiry.get("email", "")).strip().lower()
+    if uid:
+        cursor.execute("""
+            SELECT * FROM bookings
+            WHERE user_id = ? OR (? != '' AND LOWER(user_email) = ?)
+            ORDER BY id DESC
+        """, (uid, email_match, email_match))
+    else:
+        cursor.execute("""
+            SELECT * FROM bookings
+            WHERE ? != '' AND LOWER(user_email) = ?
+            ORDER BY id DESC
+        """, (email_match, email_match))
+    booking_rows = [dict(b) for b in cursor.fetchall()]
+    conn.close()
+
+    quotations = []
+    for b in booking_rows:
+        b_id = b.get("booking_id", "")
+        cont = max(1, int(b.get("containers") or 1))
+        total_usd = float(b.get("freight_usd") or 0.0)
+        quotations.append({
+            "quotation_ref": f"QT-{b_id.replace('BK-', '')}",
+            "booking_id": b_id,
+            "route_id": b.get("route_id", ""),
+            "origin": b.get("origin", ""),
+            "destination": b.get("destination", ""),
+            "cargo_type": b.get("cargo_type", ""),
+            "cargo_desc": b.get("cargo_desc", ""),
+            "containers": cont,
+            "transit_days": int(b.get("transit_days") or 0),
+            "distance_nm": int(b.get("distance_nm") or 0),
+            "transshipments": int(b.get("transshipments") or 0),
+            "intermediate_port": b.get("intermediate_port") or "",
+            "hs_code": b.get("hs_code") or "",
+            "invoice_number": b.get("invoice_number") or "",
+            "incoterm": b.get("incoterm") or "CIF",
+            "weather_risk": b.get("weather_risk") or "LOW",
+            "booking_status": b.get("booking_status") or "Pending",
+            "dispatch_status": normalize_milestone_name(b.get("dispatch_status") or "", "", b.get("booking_status") or ""),
+            "freight_usd": round(total_usd, 2),
+            "price_per_container_usd": round(total_usd / cont, 2),
+            "created_at": b.get("created_at"),
+        })
+
+    return {
+        "inquiry": inquiry,
+        "user_profile": user_profile,
+        "quotations": quotations,
+    }
+
+
+def reply_contact_message(ticket_ref: str, reply_text: str, admin_name: str = "Admin") -> Optional[Dict[str, Any]]:
+    """Save admin reply to a contact inquiry and clear user notification read state for fresh alert."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    clean_ref = ticket_ref.strip().upper()
+    cursor.execute("SELECT * FROM contact_messages WHERE UPPER(ticket_ref) = ?", (clean_ref,))
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return None
+
+    now_iso = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+    cursor.execute(
+        """
+        UPDATE contact_messages
+        SET admin_reply = ?, replied_by = ?, replied_at = ?, status = 'Replied'
+        WHERE UPPER(ticket_ref) = ?
+        """,
+        (reply_text.strip(), admin_name.strip() or "Admin", now_iso, clean_ref),
+    )
+    # If admin updates an existing reply, clear prior read receipt so user sees it as unread again
+    cursor.execute("DELETE FROM user_notification_reads WHERE event_key = ?", (f"inq-{clean_ref}",))
+    conn.commit()
+    cursor.execute("SELECT * FROM contact_messages WHERE UPPER(ticket_ref) = ?", (clean_ref,))
+    updated = cursor.fetchone()
+    conn.close()
+    return dict(updated) if updated else None
+
+
+def get_user_contact_messages(user_id: int, email: str = "") -> List[Dict[str, Any]]:
+    """List inquiries submitted by the authenticated user along with any admin replies."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    clean_email = (email or "").strip().lower()
+    cursor.execute(
+        """
+        SELECT * FROM contact_messages
+        WHERE user_id = ? OR (? != '' AND LOWER(email) = ?)
+        ORDER BY id DESC
+        """,
+        (user_id, clean_email, clean_email),
+    )
+    rows = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+    return rows
+
+
+def delete_contact_message(ticket_ref: str) -> bool:
+    """Delete a customer support inquiry by its ticket reference and clean up read markers."""
+    clean_ref = (ticket_ref or "").strip().upper()
+    if not clean_ref:
+        return False
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "DELETE FROM contact_messages WHERE UPPER(ticket_ref) = ?",
+        (clean_ref,),
+    )
+    deleted = cursor.rowcount > 0
+    if deleted:
+        cursor.execute(
+            "DELETE FROM user_notification_reads WHERE event_key = ?",
+            (f"inq-{clean_ref}",),
+        )
+    conn.commit()
+    conn.close()
+    return deleted
+
+
+def get_admin_user_full_details(user_id: int) -> Optional[Dict[str, Any]]:
+    """Admin helper: return full user profile, saved quotations, bookings with tracking events, and support inquiries."""
+    user = get_user_by_id(user_id)
+    if not user:
+        return None
+
+    clean_email = (user.get("email") or "").strip().lower()
+    user_profile = {
+        "id": user.get("id"),
+        "email": user.get("email") or "",
+        "full_name": user.get("full_name") or "",
+        "first_name": user.get("first_name") or "",
+        "last_name": user.get("last_name") or "",
+        "role": user.get("role") or "user",
+        "company": user.get("company") or "",
+        "status": user.get("status") or "Active",
+        "phone": user.get("phone") or "",
+        "address": user.get("address") or "",
+        "country": user.get("country") or "",
+        "created_at": _to_utc_iso(user.get("created_at")),
+        "last_login": _to_utc_iso(user.get("last_login")),
+    }
+
+    quotations = get_user_quotations(user_id, limit=200)
+    inquiries = get_user_contact_messages(user_id, clean_email)
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        SELECT * FROM bookings
+        WHERE user_id = ? OR (? != '' AND LOWER(user_email) = ?)
+        ORDER BY id DESC
+        """,
+        (user_id, clean_email, clean_email),
+    )
+    booking_rows = [dict(r) for r in cursor.fetchall()]
+
+    events_by_booking: Dict[str, List[Dict[str, Any]]] = {}
+    if booking_rows:
+        cursor.execute(
+            """
+            SELECT e.* FROM shipment_tracking_events e
+            INNER JOIN bookings b ON UPPER(e.booking_id) = UPPER(b.booking_id)
+            WHERE b.user_id = ? OR (? != '' AND LOWER(b.user_email) = ?)
+            ORDER BY e.id ASC
+            """,
+            (user_id, clean_email, clean_email),
+        )
+        for erow in cursor.fetchall():
+            ed = dict(erow)
+            bid = (ed.get("booking_id") or "").strip().upper()
+            ed["timestamp"] = _to_utc_iso(ed.get("timestamp") or ed.get("created_at"))
+            events_by_booking.setdefault(bid, []).append(ed)
+    conn.close()
+
+    enriched_bookings = []
+    approved_cnt = 0
+    pending_cnt = 0
+    cancelled_cnt = 0
+    total_freight_usd = 0.0
+
+    for b in booking_rows:
+        bid = (b.get("booking_id") or "").strip().upper()
+        evts = events_by_booking.get(bid, [])
+        raw_dispatch = (b.get("dispatch_status") or "").strip()
+        b_status = (b.get("booking_status") or "Pending").strip()
+        b_status_low = b_status.lower()
+
+        b["dispatch_status"] = normalize_milestone_name(raw_dispatch, "", b_status)
+        b["current_status"] = normalize_milestone_name(b.get("current_status") or "", "", b_status)
+        b["created_at"] = _to_utc_iso(b.get("created_at"))
+        b["updated_at"] = _to_utc_iso(b.get("updated_at"))
+
+        structured = build_structured_milestones(b, evts)
+        b["completed_milestones"] = sum(1 for m in structured if m.get("is_completed"))
+        b["total_milestones"] = len(structured)
+        b["tracking_history"] = evts
+
+        if b_status_low == "approved":
+            approved_cnt += 1
+            total_freight_usd += float(b.get("freight_usd") or 0.0)
+        elif b_status_low in ("pending", "revision proposed"):
+            pending_cnt += 1
+            total_freight_usd += float(b.get("freight_usd") or 0.0)
+        elif b_status_low in ("cancelled", "rejected"):
+            cancelled_cnt += 1
+
+        if b_status_low == "cancelled" or "cancel" in raw_dispatch.lower():
+            cancel_evt = next(
+                (e for e in reversed(evts) if "cancel" in (e.get("status") or "").lower()),
+                None,
+            )
+            evt_type = (cancel_evt.get("remark_type") or "").strip().lower() if cancel_evt else ""
+            evt_by = (cancel_evt.get("updated_by") or "").strip().lower() if cancel_evt else ""
+            if (
+                "administrator" in raw_dispatch.lower()
+                or evt_type == "admin"
+                or evt_by in ("admin", "administrator")
+            ):
+                b["cancellation_label"] = "Booking Cancelled by Admin"
+            else:
+                b["cancellation_label"] = "Booking Cancelled by User"
+
+        enriched_bookings.append(b)
+
+    return {
+        "user": user_profile,
+        "quotations": quotations,
+        "bookings": enriched_bookings,
+        "inquiries": inquiries,
+        "summary": {
+            "total_bookings": len(enriched_bookings),
+            "approved_bookings": approved_cnt,
+            "pending_bookings": pending_cnt,
+            "cancelled_bookings": cancelled_cnt,
+            "total_quotations": len(quotations),
+            "total_inquiries": len(inquiries),
+            "total_freight_usd": round(total_freight_usd, 2),
+        },
+    }
 

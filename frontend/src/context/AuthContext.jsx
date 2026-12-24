@@ -14,6 +14,17 @@ export function AuthProvider({ children }) {
   });
   const [token, setToken] = useState(() => localStorage.getItem('maritime_token') || null);
   const [loading, setLoading] = useState(true);
+  const [welcomeNotice, setWelcomeNotice] = useState(null);
+
+  const dismissWelcomeNotice = () => setWelcomeNotice(null);
+
+  useEffect(() => {
+    if (!welcomeNotice) return undefined;
+    const timer = setTimeout(() => {
+      setWelcomeNotice(null);
+    }, 5500);
+    return () => clearTimeout(timer);
+  }, [welcomeNotice]);
 
   // Validate session on load
   useEffect(() => {
@@ -42,6 +53,11 @@ export function AuthProvider({ children }) {
     setUser(res.user);
     localStorage.setItem('maritime_token', res.token);
     localStorage.setItem('maritime_user', JSON.stringify(res.user));
+    if (res.user?.role !== 'admin') {
+      setWelcomeNotice({ type: 'login', user: res.user, id: Date.now() });
+    } else {
+      setWelcomeNotice(null);
+    }
     return res.user;
   };
 
@@ -51,12 +67,14 @@ export function AuthProvider({ children }) {
     setUser(res.user);
     localStorage.setItem('maritime_token', res.token);
     localStorage.setItem('maritime_user', JSON.stringify(res.user));
+    setWelcomeNotice({ type: 'signup', user: res.user, id: Date.now() });
     return res.user;
   };
 
   const logout = () => {
     setUser(null);
     setToken(null);
+    setWelcomeNotice(null);
     localStorage.removeItem('maritime_token');
     localStorage.removeItem('maritime_user');
   };
@@ -72,6 +90,8 @@ export function AuthProvider({ children }) {
     loading,
     isAuthenticated: !!user && !!token,
     isAdmin: user?.role === 'admin',
+    welcomeNotice,
+    dismissWelcomeNotice,
     login,
     register,
     logout,

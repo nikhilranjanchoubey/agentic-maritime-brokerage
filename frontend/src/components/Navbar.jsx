@@ -29,10 +29,10 @@ export default function Navbar({
   const navItems = [
     { key: 'home', label: 'Home', active: currentView === 'home' || currentView === 'main' },
     { key: 'quotations', label: 'My Quotations', active: currentView === 'quotations' },
-    { key: 'bookings', label: 'My Bookings', active: currentView === 'bookings' },
-    { key: 'consignments', label: 'My Consignments', active: currentView === 'consignments' || currentView === 'dashboard' },
+    { key: 'tracking', label: 'Track Shipment', active: ['tracking', 'bookings', 'consignments', 'dashboard'].includes(currentView) },
     { key: 'notifications', label: 'Notifications', active: currentView === 'notifications', badge: isAuthenticated && unreadCount > 0 ? unreadCount : 0 },
     { key: 'how-it-works', label: 'How It Works', active: currentView === 'manual' || currentView === 'how-it-works' },
+    { key: 'contact', label: 'Contact Us', active: currentView === 'contact' },
   ];
 
   return (

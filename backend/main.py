@@ -6,6 +6,7 @@ import pandas as pd
 from typing import Optional, List
 from fastapi import FastAPI, HTTPException, Depends, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 
 from app.models import (
     RouteRequest,
@@ -16,14 +17,22 @@ from app.models import (
     RouteRecordUpdate,
     PricingRecordCreate,
     PricingRecordUpdate,
+    WeatherRecordCreate,
+    WeatherRecordUpdate,
+    CustomsRecordCreate,
+    CustomsRecordUpdate,
     UserProfileUpdateRequest,
     UserPasswordChangeRequest,
     AdminUserCreateRequest,
     AdminUserUpdateRequest,
     ShipmentBookingRequest,
-    ShipmentStatusUpdateRequest
+    ShipmentStatusUpdateRequest,
+    AdminShipmentReviseRequest,
+    CustomerRevisionResponseRequest
 )
 from app.agents.route_agent import RouteAgent
+from app.agents.weather_agent import WeatherAgent
+from app.agents.customs_agent import CustomsAgent
 from app.services.quotation_service import QuotationService
 from app.data.ports import get_all_ports, get_port_by_name
 from app.auth import (
@@ -71,6 +80,8 @@ from app.database import (
     approve_booking,
     reject_booking,
     get_pending_bookings,
+    revise_booking_by_admin,
+    respond_to_booking_revision,
     cancel_booking,
     delete_booking,
     save_user_quotation,
@@ -78,7 +89,14 @@ from app.database import (
     delete_user_quotation,
     mark_user_quotations_backfilled,
     get_user_notifications,
-    mark_user_notifications_read
+    mark_user_notifications_read,
+    create_contact_message,
+    list_contact_messages,
+    get_contact_message_detail,
+    reply_contact_message,
+    get_user_contact_messages,
+    delete_contact_message,
+    get_admin_user_full_details,
 )
 
 # Initialize database tables and seed default accounts
@@ -99,10 +117,46 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Initialize Route Agent & Quotation Service
-route_agent = RouteAgent(os.path.dirname(os.path.abspath(__file__)))
+# Initialize Route Agent, Weather Agent, Customs Agent & Quotation Service
+
+backend_dir = os.path.dirname(os.path.abspath(__file__))
+
+route_agent = RouteAgent(backend_dir)
+
+weather_agent = WeatherAgent(backend_dir)
+
+customs_agent = CustomsAgent(backend_dir)
+
 quotation_service = QuotationService()
 
+_csv_mtimes = {}
+
+
+def _sync_csv_agents_if_modified():
+    """Reload CSV-backed agents automatically if any dataset file changes on disk."""
+    targets = [
+        ("routes", route_agent.dataset_path, lambda: (route_agent.reload_routes(), quotation_service.route_agent.reload_routes())),
+        ("pricing", quotation_service.pricing_agent.dataset_path, lambda: quotation_service.pricing_agent.reload_pricing()),
+        ("weather", weather_agent.dataset_path, lambda: weather_agent.reload_weather()),
+        ("customs", customs_agent.dataset_path, lambda: customs_agent.reload_customs()),
+    ]
+    for key, path, reload_fn in targets:
+        if path and os.path.exists(path):
+            mtime = os.path.getmtime(path)
+            if _csv_mtimes.get(key) is None:
+                _csv_mtimes[key] = mtime
+            elif _csv_mtimes[key] != mtime:
+                reload_fn()
+                _csv_mtimes[key] = mtime
+
+
+_sync_csv_agents_if_modified()
+
+
+@app.middleware("http")
+async def csv_auto_reload_middleware(request: Request, call_next):
+    _sync_csv_agents_if_modified()
+    return await call_next(request)
 
 # ==============================================================================
 # AUTHENTICATION DEPENDENCIES (RBAC)
@@ -198,6 +252,57 @@ def get_route_destinations(origin: str):
     """Return all available destination ports for a selected origin port."""
     destinations = route_agent.get_available_destinations(origin)
     return {"origin": origin, "destinations": destinations}
+
+
+# ==============================================================================
+# WEATHER INTELLIGENCE API
+# ==============================================================================
+
+@app.get("/api/weather/{route_id}")
+def get_route_weather(route_id: str):
+    """
+    Get weather conditions and calculate weather risk
+    for a particular shipping route.
+    """
+
+    result = weather_agent.assess_weather(route_id)
+
+    if result.get("status") == "error":
+        raise HTTPException(
+            status_code=404,
+            detail=result.get("message")
+        )
+
+    return {
+        "status": "success",
+        "message": "Weather assessment completed successfully.",
+        "weather_assessment": result
+    }
+    
+    # ==============================================================================
+# CUSTOMS INTELLIGENCE API
+# ==============================================================================
+
+@app.get("/api/customs/{route_id}")
+def get_route_customs(route_id: str):
+    """
+    Validate customs information and required documents
+    for a particular shipping route.
+    """
+
+    result = customs_agent.assess_customs(route_id)
+
+    if result.get("status") == "error":
+        raise HTTPException(
+            status_code=404,
+            detail=result.get("message")
+        )
+
+    return {
+        "status": "success",
+        "message": "Customs assessment completed successfully.",
+        "customs_assessment": result
+    }
 
 
 @app.get("/popular-routes")
@@ -369,6 +474,58 @@ def analyze_route(request_body: RouteRequest, request: Request):
             }
         else:
             return quote_result
+
+    # Attach live Weather Risk & Shipper Customs Verification on recommended + alternative routes
+    if result.get("status") == "success":
+        doc_flags = {
+            "commercial_invoice": request_body.commercial_invoice_status if request_body.commercial_invoice_status else bool(request_body.commercial_invoice_available if request_body.commercial_invoice_available is not None else True),
+            "packing_list": request_body.packing_list_status if request_body.packing_list_status else bool(request_body.packing_list_available if request_body.packing_list_available is not None else True),
+            "certificate_of_origin": request_body.certificate_of_origin_status if request_body.certificate_of_origin_status else bool(request_body.certificate_of_origin_available if request_body.certificate_of_origin_available is not None else True),
+            "bill_of_lading": request_body.bill_of_lading_status if request_body.bill_of_lading_status else bool(request_body.bill_of_lading_available if request_body.bill_of_lading_available is not None else False),
+        }
+        rec = result.get("recommended_route") or {}
+        rec_rid = str(rec.get("route_id") or "")
+        if rec_rid:
+            w_rec = weather_agent.assess_weather(rec_rid)
+            if w_rec.get("status") == "success":
+                rec["weather_risk"] = w_rec.get("risk_level", "MEDIUM")
+                rec["weather_summary"] = {
+                    "risk_level": w_rec.get("risk_level"),
+                    "weather_condition": w_rec.get("weather_condition"),
+                    "region": w_rec.get("region"),
+                    "storm_probability": w_rec.get("storm_probability"),
+                }
+            c_rec = customs_agent.verify_quotation_customs(
+                route_id=rec_rid,
+                cargo_type=request_body.cargo_type,
+                hs_code=request_body.hs_code or "",
+                invoice_number=request_body.invoice_number or "",
+                incoterm=request_body.incoterm or "CIF",
+                doc_flags=doc_flags,
+            )
+            result["customs_verification"] = c_rec
+            rec["customs_status"] = c_rec.get("customs_status", "VALID")
+        for alt in result.get("alternative_routes") or []:
+            a_rid = str(alt.get("route_id") or "")
+            if a_rid:
+                w_alt = weather_agent.assess_weather(a_rid)
+                if w_alt.get("status") == "success":
+                    alt["weather_risk"] = w_alt.get("risk_level", "MEDIUM")
+                    alt["weather_summary"] = {
+                        "risk_level": w_alt.get("risk_level"),
+                        "weather_condition": w_alt.get("weather_condition"),
+                        "region": w_alt.get("region"),
+                        "storm_probability": w_alt.get("storm_probability"),
+                    }
+                c_alt = customs_agent.verify_quotation_customs(
+                    route_id=a_rid,
+                    cargo_type=request_body.cargo_type,
+                    hs_code=request_body.hs_code or "",
+                    invoice_number=request_body.invoice_number or "",
+                    incoterm=request_body.incoterm or "CIF",
+                    doc_flags=doc_flags,
+                )
+                alt["customs_status"] = c_alt.get("customs_status", "VALID")
 
     # If user is authenticated, log search to history
     user = get_optional_user(request)
@@ -894,6 +1051,13 @@ def list_user_quotations(user: dict = Depends(get_current_user)):
             "distance_nm": int(b.get("distance_nm") or 0),
             "transshipments": int(b.get("transshipments") or 0),
             "intermediate_port": b.get("intermediate_port", "") or "",
+            "hs_code": b.get("hs_code", "") or "",
+            "invoice_number": b.get("invoice_number", "") or "",
+            "incoterm": b.get("incoterm", "CIF") or "CIF",
+            "customs_status": b.get("customs_status", "VALID") or "VALID",
+            "weather_risk": b.get("weather_risk", "LOW") or "LOW",
+            "revised_by_admin": bool(b.get("revised_by_admin")),
+            "admin_review_notes": b.get("admin_review_notes", "") or "",
             "base_freight_usd": round(base_freight, 2),
             "fuel_surcharge_usd": round(fuel_usd, 2),
             "port_charge_usd": round(port_usd, 2),
@@ -953,8 +1117,57 @@ def book_shipment(req: ShipmentBookingRequest, user: dict = Depends(get_current_
         raise HTTPException(status_code=400, detail="Please provide the cargo delivery address.")
     if not req.pickup_date.strip():
         raise HTTPException(status_code=400, detail="Please provide the expected pickup date.")
+    if req.contact_email and req.contact_email.strip():
+        email_err = validate_email_address(req.contact_email.strip())
+        if email_err:
+            raise HTTPException(status_code=400, detail=email_err)
 
-    booking = create_booking(req.model_dump(), user["id"], user["email"])
+    import json as _json
+
+    payload = req.model_dump()
+    if not (payload.get("contact_email") or "").strip():
+        payload["contact_email"] = user.get("email", "")
+    r_id = str(req.route_id or "").strip().upper()
+    cont = max(1, int(req.containers or 1))
+
+    # Assess live Weather Risk from WeatherAgent
+    w_res = weather_agent.assess_weather(r_id)
+    if w_res.get("status") == "success":
+        payload["weather_risk"] = w_res.get("risk_level", "MEDIUM")
+
+    # Assess shipper customs verification via CustomsAgent
+    try:
+        doc_flags = _json.loads(req.customs_docs_json or "{}")
+    except Exception:
+        doc_flags = {}
+    c_res = customs_agent.verify_quotation_customs(
+        route_id=r_id,
+        cargo_type=req.cargo_type,
+        hs_code=req.hs_code or "",
+        invoice_number=req.invoice_number or "",
+        incoterm=req.incoterm or "CIF",
+        doc_flags=doc_flags if isinstance(doc_flags, dict) else None,
+    )
+    if c_res.get("status") == "success":
+        payload["customs_status"] = c_res.get("customs_status", "VALID")
+        if not payload.get("hs_code"):
+            payload["hs_code"] = c_res.get("hs_code", "")
+
+    # Snapshot baseline operating cost & profit economics
+    routes_df = route_agent.routes
+    r_match = routes_df[routes_df["route_id"].astype(str).str.strip().str.upper() == r_id]
+    if not r_match.empty:
+        base_f = float(r_match.iloc[0].get("base_freight_usd") or 0.0)
+        p_res = quotation_service.pricing_agent.calculate_cost(route_id=r_id, base_freight=base_f)
+        if p_res.get("status") == "success":
+            total_op_cost = round(float(p_res["demand_adjusted_cost_usd"]) * cont, 2)
+            billed_total = float(req.freight_usd or 0.0)
+            if billed_total > 0:
+                payload["operating_cost_usd"] = total_op_cost
+                payload["profit_usd"] = round(billed_total - total_op_cost, 2)
+                payload["margin_percent"] = round(((billed_total - total_op_cost) / billed_total) * 100.0, 2)
+
+    booking = create_booking(payload, user["id"], user["email"])
     if not booking:
         raise HTTPException(status_code=500, detail="Failed to save shipment booking in database.")
 
@@ -962,6 +1175,46 @@ def book_shipment(req: ShipmentBookingRequest, user: dict = Depends(get_current_
         "status": "success",
         "message": "Shipment booked successfully.",
         "booking": booking
+    }
+
+
+@app.post("/shipments/{booking_id}/revision-response")
+def shipper_revision_response(
+    booking_id: str,
+    req: CustomerRevisionResponseRequest,
+    user: dict = Depends(get_current_user)
+):
+    """Shipper endpoint: Accept or decline an admin-proposed route & price revision."""
+    booking = get_booking_by_id(booking_id)
+    if not booking:
+        raise HTTPException(status_code=404, detail=f"Booking '{booking_id}' not found.")
+    if user.get("role") != "admin" and booking["user_id"] != user["id"]:
+        raise HTTPException(status_code=403, detail="Access forbidden: You cannot update another user's booking.")
+    if (booking.get("booking_status") or "").strip() != "Revision Proposed":
+        raise HTTPException(status_code=400, detail="This booking does not have an active revision proposal pending.")
+
+    dec = (req.decision or "").strip().lower()
+    if dec not in ("accept", "decline"):
+        raise HTTPException(status_code=400, detail="Decision must be 'accept' or 'decline'.")
+
+    customer_name = user.get("full_name") or booking.get("shipper_name") or "Shipper"
+    updated = respond_to_booking_revision(
+        booking_id=booking_id,
+        decision=dec,
+        customer_name=customer_name,
+        remarks=req.remarks or "",
+    )
+    if not updated:
+        raise HTTPException(status_code=500, detail="Failed to record revision response.")
+
+    return {
+        "status": "success",
+        "message": (
+            f"Revised quotation for {booking_id} accepted and forwarded for final approval."
+            if dec == "accept"
+            else f"Revised quotation for {booking_id} declined and booking cancelled."
+        ),
+        "booking": updated,
     }
 
 
@@ -1077,6 +1330,15 @@ def admin_users(admin: dict = Depends(require_admin)):
     return {"users": users, "total": len(users)}
 
 
+@app.get("/admin/users/{user_id}/details")
+def admin_user_full_details(user_id: int, admin: dict = Depends(require_admin)):
+    """Admin endpoint: Return personal details, quotation history, bookings/tracking timeline, and inquiries for a user."""
+    detail = get_admin_user_full_details(user_id)
+    if not detail:
+        raise HTTPException(status_code=404, detail="User account not found.")
+    return detail
+
+
 @app.post("/admin/users")
 def admin_add_user(req: AdminUserCreateRequest, admin: dict = Depends(require_admin)):
     """Admin endpoint to create a new user or administrator."""
@@ -1141,7 +1403,10 @@ def admin_modify_user(user_id: int, req: AdminUserUpdateRequest, admin: dict = D
         email=clean_email,
         role=role,
         company=req.company or "",
-        status=req.status or "Active"
+        status=req.status or "Active",
+        phone=req.phone,
+        address=req.address,
+        country=req.country,
     )
     return {
         "status": "success",
@@ -1152,7 +1417,12 @@ def admin_modify_user(user_id: int, req: AdminUserUpdateRequest, admin: dict = D
             "full_name": updated["full_name"],
             "role": updated["role"],
             "company": updated["company"],
-            "status": updated.get("status", "Active")
+            "phone": updated.get("phone", ""),
+            "address": updated.get("address", ""),
+            "country": updated.get("country", ""),
+            "status": updated.get("status", "Active"),
+            "created_at": updated.get("created_at"),
+            "last_login": updated.get("last_login"),
         }
     }
 
@@ -1466,6 +1736,304 @@ def admin_delete_pricing(route_id: str, admin: dict = Depends(require_admin)):
 
 
 # ==============================================================================
+# ADMINISTRATOR WEATHER & CUSTOMS DATASET MANAGEMENT (weather.csv & customs.csv)
+# ==============================================================================
+
+@app.get("/admin/weather")
+def admin_list_weather(
+    page: int = 1,
+    limit: int = 15,
+    search: Optional[str] = None,
+    risk_level: Optional[str] = None,
+    admin: dict = Depends(require_admin)
+):
+    """Search and paginated listing of weather records in weather.csv."""
+    df = weather_agent.weather.copy()
+    if df.empty:
+        return {"page": page, "limit": limit, "total_records": 0, "total_pages": 1, "weather": []}
+
+    records = []
+    for _, row in df.iterrows():
+        rec = row.to_dict()
+        risk_info = weather_agent.calculate_risk(rec)
+        rec["risk_level"] = risk_info["risk_level"]
+        rec["risk_points"] = risk_info["risk_points"]
+        rec["recommendation"] = risk_info["recommendation"]
+        records.append(rec)
+
+    if search:
+        s = search.strip().lower()
+        records = [
+            r for r in records
+            if s in str(r.get("route_id", "")).lower()
+            or s in str(r.get("weather_id", "")).lower()
+            or s in str(r.get("region", "")).lower()
+            or s in str(r.get("weather_condition", "")).lower()
+        ]
+
+    if risk_level and risk_level != "All":
+        rl = risk_level.strip().upper()
+        records = [r for r in records if str(r.get("risk_level", "")).upper() == rl]
+
+    total_records = len(records)
+    total_pages = max(1, math.ceil(total_records / limit))
+    start_idx = (page - 1) * limit
+    end_idx = start_idx + limit
+
+    return {
+        "page": page,
+        "limit": limit,
+        "total_records": total_records,
+        "total_pages": total_pages,
+        "weather": records[start_idx:end_idx]
+    }
+
+
+@app.post("/admin/weather")
+def admin_add_weather(req: WeatherRecordCreate, admin: dict = Depends(require_admin)):
+    """Add a new weather record to weather.csv and reload Weather Agent."""
+    df = weather_agent.weather.copy()
+    route_id = req.route_id.strip().upper()
+
+    valid_routes = route_agent.routes["route_id"].astype(str).str.strip().str.upper().values
+    if route_id not in valid_routes:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Route ID '{route_id}' does not exist in routes.csv."
+        )
+
+    if not df.empty and route_id.lower() in df["route_id"].astype(str).str.lower().values:
+        raise HTTPException(status_code=400, detail=f"Weather record for Route ID '{route_id}' already exists.")
+
+    weather_id = (req.weather_id or "").strip().upper() or f"W{len(df) + 1:03d}"
+    new_row = {
+        "weather_id": weather_id,
+        "route_id": route_id,
+        "region": req.region.strip(),
+        "wind_speed_knots": float(req.wind_speed_knots),
+        "wave_height_m": float(req.wave_height_m),
+        "visibility_km": float(req.visibility_km),
+        "storm_probability": float(req.storm_probability),
+        "weather_condition": req.weather_condition.strip()
+    }
+
+    df_new = pd.concat([df, pd.DataFrame([new_row])], ignore_index=True)
+    df_new.to_csv(weather_agent.dataset_path, index=False)
+    weather_agent.reload_weather()
+
+    return {
+        "status": "success",
+        "message": f"Weather record for Route {route_id} added successfully.",
+        "weather": new_row
+    }
+
+
+@app.put("/admin/weather/{route_id}")
+def admin_update_weather(route_id: str, req: WeatherRecordUpdate, admin: dict = Depends(require_admin)):
+    """Update an existing weather record in weather.csv."""
+    df = weather_agent.weather.copy()
+    mask = df["route_id"].astype(str).str.lower() == route_id.strip().lower()
+    if not mask.any():
+        raise HTTPException(status_code=404, detail=f"Weather record for Route {route_id} not found.")
+
+    idx = df[mask].index[0]
+    if req.weather_id is not None and req.weather_id.strip():
+        df.at[idx, "weather_id"] = req.weather_id.strip().upper()
+    if req.region is not None and req.region.strip():
+        df.at[idx, "region"] = req.region.strip()
+    if req.wind_speed_knots is not None:
+        df.at[idx, "wind_speed_knots"] = float(req.wind_speed_knots)
+    if req.wave_height_m is not None:
+        df.at[idx, "wave_height_m"] = float(req.wave_height_m)
+    if req.visibility_km is not None:
+        df.at[idx, "visibility_km"] = float(req.visibility_km)
+    if req.storm_probability is not None:
+        df.at[idx, "storm_probability"] = float(req.storm_probability)
+    if req.weather_condition is not None and req.weather_condition.strip():
+        df.at[idx, "weather_condition"] = req.weather_condition.strip()
+
+    df.to_csv(weather_agent.dataset_path, index=False)
+    weather_agent.reload_weather()
+
+    return {
+        "status": "success",
+        "message": f"Weather record for Route {route_id} updated successfully.",
+        "weather": df.iloc[idx].to_dict()
+    }
+
+
+@app.delete("/admin/weather/{route_id}")
+def admin_delete_weather(route_id: str, admin: dict = Depends(require_admin)):
+    """Delete a weather record from weather.csv."""
+    df = weather_agent.weather.copy()
+    mask = df["route_id"].astype(str).str.lower() == route_id.strip().lower()
+    if not mask.any():
+        raise HTTPException(status_code=404, detail=f"Weather record for Route {route_id} not found.")
+
+    df_new = df[~mask]
+    df_new.to_csv(weather_agent.dataset_path, index=False)
+    weather_agent.reload_weather()
+
+    return {
+        "status": "success",
+        "message": f"Weather record for Route {route_id} deleted successfully.",
+        "remaining_records": len(df_new)
+    }
+
+
+@app.get("/admin/customs")
+def admin_list_customs(
+    page: int = 1,
+    limit: int = 15,
+    search: Optional[str] = None,
+    customs_status: Optional[str] = None,
+    admin: dict = Depends(require_admin)
+):
+    """Search and paginated listing of customs compliance records in customs.csv."""
+    df = customs_agent.customs.copy()
+    if df.empty:
+        return {"page": page, "limit": limit, "total_records": 0, "total_pages": 1, "customs": []}
+
+    records = []
+    for _, row in df.iterrows():
+        rec = row.to_dict()
+        rec["hs_code"] = str(rec.get("hs_code", ""))
+        assessed = customs_agent.assess_customs(str(rec.get("route_id", "")))
+        rec["computed_status"] = assessed.get("customs_status", str(rec.get("customs_status", "VALID")))
+        rec["missing_documents"] = assessed.get("missing_documents", [])
+        records.append(rec)
+
+    if search:
+        s = search.strip().lower()
+        records = [
+            r for r in records
+            if s in str(r.get("route_id", "")).lower()
+            or s in str(r.get("cargo_type", "")).lower()
+            or s in str(r.get("country_of_origin", "")).lower()
+            or s in str(r.get("destination_country", "")).lower()
+            or s in str(r.get("hs_code", "")).lower()
+        ]
+
+    if customs_status and customs_status != "All":
+        cs = customs_status.strip().upper()
+        records = [r for r in records if str(r.get("computed_status", "")).upper() == cs]
+
+    total_records = len(records)
+    total_pages = max(1, math.ceil(total_records / limit))
+    start_idx = (page - 1) * limit
+    end_idx = start_idx + limit
+
+    return {
+        "page": page,
+        "limit": limit,
+        "total_records": total_records,
+        "total_pages": total_pages,
+        "customs": records[start_idx:end_idx]
+    }
+
+
+@app.post("/admin/customs")
+def admin_add_customs(req: CustomsRecordCreate, admin: dict = Depends(require_admin)):
+    """Add a new customs compliance record to customs.csv and reload Customs Agent."""
+    df = customs_agent.customs.copy()
+    route_id = req.route_id.strip().upper()
+
+    valid_routes = route_agent.routes["route_id"].astype(str).str.strip().str.upper().values
+    if route_id not in valid_routes:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Route ID '{route_id}' does not exist in routes.csv."
+        )
+
+    if not df.empty and route_id.lower() in df["route_id"].astype(str).str.lower().values:
+        raise HTTPException(status_code=400, detail=f"Customs record for Route ID '{route_id}' already exists.")
+
+    new_row = {
+        "route_id": route_id,
+        "cargo_type": req.cargo_type.strip(),
+        "country_of_origin": req.country_of_origin.strip(),
+        "destination_country": req.destination_country.strip(),
+        "hs_code": req.hs_code.strip(),
+        "commercial_invoice": req.commercial_invoice.strip(),
+        "packing_list": req.packing_list.strip(),
+        "certificate_of_origin": req.certificate_of_origin.strip(),
+        "bill_of_lading": req.bill_of_lading.strip(),
+        "customs_status": req.customs_status.strip().upper(),
+        "restricted_goods": req.restricted_goods.strip(),
+        "data_note": (req.data_note or "Verified commercial compliance record").strip()
+    }
+
+    df_new = pd.concat([df, pd.DataFrame([new_row])], ignore_index=True)
+    df_new.to_csv(customs_agent.dataset_path, index=False)
+    customs_agent.reload_customs()
+
+    return {
+        "status": "success",
+        "message": f"Customs record for Route {route_id} added successfully.",
+        "customs": new_row
+    }
+
+
+@app.put("/admin/customs/{route_id}")
+def admin_update_customs(route_id: str, req: CustomsRecordUpdate, admin: dict = Depends(require_admin)):
+    """Update an existing customs record in customs.csv."""
+    df = customs_agent.customs.copy()
+    mask = df["route_id"].astype(str).str.lower() == route_id.strip().lower()
+    if not mask.any():
+        raise HTTPException(status_code=404, detail=f"Customs record for Route {route_id} not found.")
+
+    idx = df[mask].index[0]
+    for field in [
+        "cargo_type",
+        "country_of_origin",
+        "destination_country",
+        "hs_code",
+        "commercial_invoice",
+        "packing_list",
+        "certificate_of_origin",
+        "bill_of_lading",
+        "restricted_goods",
+        "data_note",
+    ]:
+        val = getattr(req, field, None)
+        if val is not None and str(val).strip():
+            df.at[idx, field] = str(val).strip()
+
+    if req.customs_status is not None and req.customs_status.strip():
+        df.at[idx, "customs_status"] = req.customs_status.strip().upper()
+
+    df.to_csv(customs_agent.dataset_path, index=False)
+    customs_agent.reload_customs()
+
+    updated = df.iloc[idx].to_dict()
+    updated["hs_code"] = str(updated.get("hs_code", ""))
+    return {
+        "status": "success",
+        "message": f"Customs record for Route {route_id} updated successfully.",
+        "customs": updated
+    }
+
+
+@app.delete("/admin/customs/{route_id}")
+def admin_delete_customs(route_id: str, admin: dict = Depends(require_admin)):
+    """Delete a customs record from customs.csv."""
+    df = customs_agent.customs.copy()
+    mask = df["route_id"].astype(str).str.lower() == route_id.strip().lower()
+    if not mask.any():
+        raise HTTPException(status_code=404, detail=f"Customs record for Route {route_id} not found.")
+
+    df_new = df[~mask]
+    df_new.to_csv(customs_agent.dataset_path, index=False)
+    customs_agent.reload_customs()
+
+    return {
+        "status": "success",
+        "message": f"Customs record for Route {route_id} deleted successfully.",
+        "remaining_records": len(df_new)
+    }
+
+
+# ==============================================================================
 # ADMINISTRATOR SHIPMENT MANAGEMENT ENDPOINTS
 # ==============================================================================
 
@@ -1505,6 +2073,349 @@ def admin_pending_shipments(admin: dict = Depends(require_admin)):
     }
 
 
+@app.get("/admin/shipments/{booking_id}/breakdown")
+def admin_shipment_breakdown(booking_id: str, admin: dict = Depends(require_admin)):
+    """
+    Administrator endpoint: Retrieve full commercial pricing, margin economics,
+    weather risk, and customs compliance breakdown for a shipment booking.
+    """
+    booking = get_booking_by_id(booking_id)
+    if not booking:
+        raise HTTPException(status_code=404, detail=f"Booking '{booking_id}' not found.")
+
+    route_id = str(booking.get("route_id") or "").strip().upper()
+    containers = max(1, int(booking.get("containers") or 1))
+
+    # Lookup route parameters from routes.csv
+    route_df = route_agent.routes
+    matched_route = route_df[route_df["route_id"].astype(str).str.strip().str.upper() == route_id]
+    route_info = matched_route.iloc[0].to_dict() if not matched_route.empty else None
+
+    pricing_obj = None
+    margin_obj = None
+    quotation_obj = {
+        "price_per_container_usd": round(float(booking.get("freight_usd") or 0.0) / containers, 2),
+        "total_quotation_usd": round(float(booking.get("freight_usd") or 0.0), 2),
+        "currency": "USD"
+    }
+
+    if route_info:
+        base_freight = float(route_info.get("base_freight_usd") or 0.0)
+        p_res = quotation_service.pricing_agent.calculate_cost(route_id=route_id, base_freight=base_freight)
+        if p_res.get("status") == "success":
+            cost_per_cont = p_res["demand_adjusted_cost_usd"]
+            target_margin = p_res["target_margin_percent"]
+            m_res = quotation_service.margin_agent.calculate_margin(
+                cost_per_container=cost_per_cont,
+                target_margin_percent=target_margin
+            )
+            if m_res.get("status") == "success":
+                demand_adj = round(cost_per_cont - p_res["operating_cost_usd"], 2)
+                margin_amt = m_res["profit_per_container_usd"]
+                pricing_obj = {
+                    "route_id": route_id,
+                    "base_freight_usd": base_freight,
+                    "fuel_surcharge_usd": p_res["fuel_surcharge_usd"],
+                    "port_charge_usd": p_res["port_charge_usd"],
+                    "risk_surcharge_usd": p_res["risk_surcharge_usd"],
+                    "operating_cost_usd": p_res["operating_cost_usd"],
+                    "demand_factor": p_res["demand_factor"],
+                    "demand_adjustment_usd": demand_adj,
+                    "margin_amount_usd": margin_amt,
+                    "commercial_service_charge_usd": round(demand_adj + margin_amt, 2),
+                    "demand_adjusted_cost_usd": cost_per_cont,
+                    "total_operating_cost_usd": round(p_res["operating_cost_usd"] * containers, 2),
+                    "total_demand_adjusted_cost_usd": round(cost_per_cont * containers, 2),
+                }
+                margin_obj = {
+                    "target_margin_percent": m_res["target_margin_percent"],
+                    "selling_price_per_container_usd": m_res["selling_price_per_container_usd"],
+                    "profit_per_container_usd": margin_amt,
+                    "actual_margin_percent": m_res["actual_margin_percent"],
+                    "total_selling_price_usd": round(m_res["selling_price_per_container_usd"] * containers, 2),
+                    "total_profit_usd": round(margin_amt * containers, 2),
+                }
+                quotation_obj = {
+                    "price_per_container_usd": m_res["selling_price_per_container_usd"],
+                    "total_quotation_usd": round(m_res["selling_price_per_container_usd"] * containers, 2),
+                    "currency": "USD"
+                }
+
+    weather_info = weather_agent.assess_weather(route_id)
+
+    import json as _json
+    try:
+        saved_docs = _json.loads(booking.get("customs_docs_json") or "{}")
+    except Exception:
+        saved_docs = None
+
+    if (booking.get("hs_code") or booking.get("invoice_number") or saved_docs):
+        customs_info = customs_agent.verify_quotation_customs(
+            route_id=route_id,
+            cargo_type=booking.get("cargo_type") or "",
+            hs_code=booking.get("hs_code") or "",
+            invoice_number=booking.get("invoice_number") or "",
+            incoterm=booking.get("incoterm") or "CIF",
+            doc_flags=saved_docs if isinstance(saved_docs, dict) else None,
+        )
+    else:
+        customs_info = customs_agent.assess_customs(route_id)
+
+    # Apply administrator-adjusted price/profit if modified on booking
+    billed_total = float(booking.get("freight_usd") or 0.0)
+    if margin_obj and billed_total > 0:
+        eff_total_cost = (
+            float(booking["operating_cost_usd"])
+            if booking.get("operating_cost_usd") is not None
+            else float(pricing_obj.get("total_demand_adjusted_cost_usd") or 0.0)
+        )
+        eff_profit = (
+            float(booking["profit_usd"])
+            if booking.get("profit_usd") is not None
+            else round(billed_total - eff_total_cost, 2)
+        )
+        eff_margin_pct = (
+            float(booking["margin_percent"])
+            if booking.get("margin_percent") is not None
+            else (round((eff_profit / billed_total) * 100.0, 2) if billed_total > 0 else margin_obj["actual_margin_percent"])
+        )
+        if abs(billed_total - float(quotation_obj["total_quotation_usd"])) > 0.05 or booking.get("revised_by_admin"):
+            per_teu_billed = round(billed_total / containers, 2)
+            per_teu_profit = round(eff_profit / containers, 2)
+            quotation_obj = {
+                "price_per_container_usd": per_teu_billed,
+                "total_quotation_usd": round(billed_total, 2),
+                "currency": "USD"
+            }
+            margin_obj = {
+                **margin_obj,
+                "target_margin_percent": eff_margin_pct,
+                "actual_margin_percent": eff_margin_pct,
+                "selling_price_per_container_usd": per_teu_billed,
+                "profit_per_container_usd": per_teu_profit,
+                "total_selling_price_usd": round(billed_total, 2),
+                "total_profit_usd": round(eff_profit, 2),
+            }
+
+    return {
+        "status": "success",
+        "booking": booking,
+        "route": route_info,
+        "pricing": pricing_obj,
+        "margin": margin_obj,
+        "quotation": quotation_obj,
+        "weather": weather_info,
+        "customs": customs_info,
+    }
+
+
+@app.get("/admin/shipments/{booking_id}/review-options")
+def admin_shipment_review_options(booking_id: str, admin: dict = Depends(require_admin)):
+    """
+    Administrator endpoint: Return all 3 routes available on the booking's trade lane
+    along with baseline operating costs, default pricing, profit, and live Weather & Customs intelligence,
+    allowing Admin to re-route High Weather Risk bookings or customize pricing/profit.
+    """
+    booking = get_booking_by_id(booking_id)
+    if not booking:
+        raise HTTPException(status_code=404, detail=f"Booking '{booking_id}' not found.")
+
+    origin = (booking.get("origin") or "").strip()
+    destination = (booking.get("destination") or "").strip()
+    containers = max(1, int(booking.get("containers") or 1))
+    curr_rid = str(booking.get("route_id") or "").strip().upper()
+
+    quote_res = quotation_service.generate_quotation(
+        origin=origin,
+        destination=destination,
+        cargo_type=booking.get("cargo_type") or "Standard Dry",
+        containers=containers,
+    )
+
+    options = []
+    if quote_res.get("status") == "success":
+        candidates = [quote_res.get("recommended_route")] + list(quote_res.get("alternative_routes") or [])
+        for idx, cand in enumerate(candidates):
+            if not cand:
+                continue
+            rid = str(cand.get("route_id") or "").strip().upper()
+            w_info = weather_agent.assess_weather(rid)
+            c_info = customs_agent.assess_customs(rid)
+            c_pricing = cand.get("pricing") or {}
+            c_margin = cand.get("margin") or {}
+            c_quote = cand.get("quotation") or {}
+            op_cost_total = float(c_pricing.get("total_demand_adjusted_cost_usd") or c_pricing.get("total_operating_cost_usd") or 0.0)
+            if op_cost_total <= 0 and c_pricing.get("operating_cost_usd"):
+                op_cost_total = round(float(c_pricing["operating_cost_usd"]) * containers, 2)
+
+            options.append({
+                "rank": idx + 1,
+                "is_recommended": idx == 0,
+                "is_current_booking_route": rid == curr_rid,
+                "route_id": rid,
+                "route_type": cand.get("route_type", "Standard"),
+                "transit_days": int(cand.get("transit_days") or 0),
+                "distance_nm": int(cand.get("distance_nm") or 0),
+                "transshipments": int(cand.get("transshipments") or 0),
+                "intermediate_port": cand.get("intermediate_port", "") or "",
+                "base_freight_usd": float(cand.get("base_freight_usd") or 0.0),
+                "operating_cost_per_teu_usd": float(c_pricing.get("demand_adjusted_cost_usd") or c_pricing.get("operating_cost_usd") or 0.0),
+                "total_operating_cost_usd": round(op_cost_total, 2),
+                "default_total_quotation_usd": float(c_quote.get("total_quotation_usd") or round(float(cand.get("base_freight_usd") or 0.0) * containers, 2)),
+                "default_margin_percent": float(c_margin.get("target_margin_percent") or 15.0),
+                "default_profit_usd": float(c_margin.get("total_profit_usd") or 0.0),
+                "weather_risk": w_info.get("risk_level", "MEDIUM") if w_info.get("status") == "success" else "UNKNOWN",
+                "weather_condition": w_info.get("weather_condition", "Moderate") if w_info.get("status") == "success" else "",
+                "weather_recommendation": w_info.get("recommendation", "") if w_info.get("status") == "success" else "",
+                "wind_speed_knots": w_info.get("wind_speed_knots") if w_info.get("status") == "success" else None,
+                "wave_height_m": w_info.get("wave_height_m") if w_info.get("status") == "success" else None,
+                "storm_probability": w_info.get("storm_probability") if w_info.get("status") == "success" else None,
+                "customs_status": c_info.get("customs_status", "VALID") if c_info.get("status") == "success" else "VALID",
+            })
+
+    return {
+        "status": "success",
+        "booking": booking,
+        "route_options": options,
+    }
+
+
+@app.post("/admin/shipments/{booking_id}/revise")
+def admin_revise_shipment(
+    booking_id: str,
+    req: AdminShipmentReviseRequest,
+    admin: dict = Depends(require_admin),
+):
+    """
+    Administrator endpoint: Review a booking, optionally change the route (e.g. away from High Weather Risk),
+    modify final freight price & profit margin, and either send to customer for review or approve immediately.
+    """
+    booking = get_booking_by_id(booking_id)
+    if not booking:
+        raise HTTPException(status_code=404, detail=f"Booking '{booking_id}' not found.")
+
+    if booking.get("booking_status") not in ("Pending", "Revision Proposed"):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot revise booking in '{booking.get('booking_status')}' status."
+        )
+
+    containers = max(1, int(booking.get("containers") or 1))
+    target_rid = (req.route_id or booking.get("route_id") or "").strip().upper()
+
+    routes_df = route_agent.routes
+    matched = routes_df[routes_df["route_id"].astype(str).str.strip().str.upper() == target_rid]
+    if matched.empty:
+        raise HTTPException(status_code=404, detail=f"Route ID '{target_rid}' not found in routes dataset.")
+
+    r_row = matched.iloc[0].to_dict()
+    if (
+        str(r_row.get("origin", "")).strip().lower() != str(booking.get("origin", "")).strip().lower()
+        or str(r_row.get("destination", "")).strip().lower() != str(booking.get("destination", "")).strip().lower()
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Selected route {target_rid} corridor does not match booking trade lane ({booking.get('origin')} -> {booking.get('destination')})."
+        )
+
+    base_freight = float(r_row.get("base_freight_usd") or 0.0)
+    p_res = quotation_service.pricing_agent.calculate_cost(route_id=target_rid, base_freight=base_freight)
+    if p_res.get("status") == "success":
+        total_op_cost = round(float(p_res["demand_adjusted_cost_usd"]) * containers, 2)
+        default_margin_pct = float(p_res.get("target_margin_percent") or 15.0)
+    else:
+        total_op_cost = round(base_freight * containers, 2)
+        default_margin_pct = 15.0
+
+    if req.final_freight_usd is not None:
+        final_freight = round(float(req.final_freight_usd), 2)
+        final_profit = round(final_freight - total_op_cost, 2)
+        final_margin = round((final_profit / final_freight) * 100.0, 2) if final_freight > 0 else 0.0
+    elif req.target_margin_percent is not None:
+        m_pct = float(req.target_margin_percent)
+        m_res = quotation_service.margin_agent.calculate_margin(
+            cost_per_container=(total_op_cost / containers),
+            target_margin_percent=m_pct,
+        )
+        if m_res.get("status") == "success":
+            final_freight = round(float(m_res["selling_price_per_container_usd"]) * containers, 2)
+            final_profit = round(final_freight - total_op_cost, 2)
+            final_margin = round((final_profit / final_freight) * 100.0, 2) if final_freight > 0 else m_pct
+        else:
+            final_freight = round(total_op_cost / max(0.01, (1.0 - m_pct / 100.0)), 2)
+            final_profit = round(final_freight - total_op_cost, 2)
+            final_margin = m_pct
+    else:
+        # Keep existing price unless route changed without custom price -> default route price
+        if target_rid != str(booking.get("route_id") or "").strip().upper():
+            m_res = quotation_service.margin_agent.calculate_margin(
+                cost_per_container=(total_op_cost / containers),
+                target_margin_percent=default_margin_pct,
+            )
+            final_freight = round(float(m_res["selling_price_per_container_usd"]) * containers, 2) if m_res.get("status") == "success" else round(float(booking.get("freight_usd") or 0.0), 2)
+        else:
+            final_freight = round(float(booking.get("freight_usd") or 0.0), 2)
+        final_profit = round(final_freight - total_op_cost, 2)
+        final_margin = round((final_profit / final_freight) * 100.0, 2) if final_freight > 0 else 0.0
+
+    w_res = weather_agent.assess_weather(target_rid)
+    new_w_risk = w_res.get("risk_level", "MEDIUM") if w_res.get("status") == "success" else (booking.get("weather_risk") or "MEDIUM")
+
+    import json as _json
+    try:
+        saved_docs = _json.loads(booking.get("customs_docs_json") or "{}")
+    except Exception:
+        saved_docs = None
+    c_res = customs_agent.verify_quotation_customs(
+        route_id=target_rid,
+        cargo_type=booking.get("cargo_type") or "",
+        hs_code=booking.get("hs_code") or "",
+        invoice_number=booking.get("invoice_number") or "",
+        incoterm=booking.get("incoterm") or "CIF",
+        doc_flags=saved_docs if isinstance(saved_docs, dict) else None,
+    )
+    new_c_status = c_res.get("customs_status", "VALID") if c_res.get("status") == "success" else (booking.get("customs_status") or "VALID")
+
+    inter_port = ""
+    if int(r_row.get("transshipments") or 0) > 0:
+        inter_port = booking.get("intermediate_port") or "Colombo"
+
+    new_route_payload = {
+        "route_id": target_rid,
+        "transit_days": int(r_row.get("transit_days") or 0),
+        "distance_nm": int(r_row.get("distance_nm") or 0),
+        "transshipments": int(r_row.get("transshipments") or 0),
+        "intermediate_port": inter_port,
+    }
+
+    admin_name = admin.get("full_name", "Port Administrator")
+    updated = revise_booking_by_admin(
+        booking_id=booking_id,
+        admin_name=admin_name,
+        new_route=new_route_payload,
+        new_freight_usd=final_freight,
+        new_operating_cost_usd=total_op_cost,
+        new_profit_usd=final_profit,
+        new_margin_percent=final_margin,
+        new_weather_risk=new_w_risk,
+        new_customs_status=new_c_status,
+        remarks=req.remarks or "",
+        action=req.action,
+    )
+    if not updated:
+        raise HTTPException(status_code=500, detail="Failed to apply booking revision.")
+
+    return {
+        "status": "success",
+        "message": (
+            f"Booking {booking_id} revised and approved."
+            if (req.action or "").strip().lower() == "approve_now"
+            else f"Revised quotation for {booking_id} sent for customer review."
+        ),
+        "booking": updated,
+    }
+
+
 @app.post("/admin/shipments/{booking_id}/approve")
 def admin_approve_shipment(booking_id: str, admin: dict = Depends(require_admin)):
     """
@@ -1515,10 +2426,10 @@ def admin_approve_shipment(booking_id: str, admin: dict = Depends(require_admin)
     if not booking:
         raise HTTPException(status_code=404, detail=f"Booking '{booking_id}' not found.")
 
-    if booking.get("booking_status") != "Pending":
+    if booking.get("booking_status") not in ("Pending", "Revision Proposed"):
         raise HTTPException(
             status_code=400,
-            detail=f"Cannot approve booking: current status is '{booking.get('booking_status')}'. Only 'Pending' bookings can be approved."
+            detail=f"Cannot approve booking: current status is '{booking.get('booking_status')}'. Only 'Pending' or 'Revision Proposed' bookings can be approved."
         )
 
     admin_name = admin.get("full_name", "Port Administrator")
@@ -1546,10 +2457,10 @@ def admin_reject_shipment(
     if not booking:
         raise HTTPException(status_code=404, detail=f"Booking '{booking_id}' not found.")
 
-    if booking.get("booking_status") != "Pending":
+    if booking.get("booking_status") not in ("Pending", "Revision Proposed"):
         raise HTTPException(
             status_code=400,
-            detail=f"Cannot reject booking: current status is '{booking.get('booking_status')}'. Only 'Pending' bookings can be rejected."
+            detail=f"Cannot reject booking: current status is '{booking.get('booking_status')}'. Only 'Pending' or 'Revision Proposed' bookings can be rejected."
         )
 
     reason = (payload or {}).get("reason", "").strip()
@@ -1712,5 +2623,102 @@ def admin_delete_shipment(booking_id: str, admin: dict = Depends(require_admin))
         "status": "success",
         "message": f"Shipment {booking_id} has been permanently deleted.",
         "booking_id": booking_id
+    }
+
+
+class ContactInquiryRequest(BaseModel):
+    full_name: str
+    email: str
+    subject: str = "Track a shipment"
+    message: str
+
+
+class AdminContactReplyRequest(BaseModel):
+    reply: str
+
+
+@app.post("/contact")
+def submit_contact_inquiry(payload: ContactInquiryRequest, request: Request):
+    """Persist a customer freight/support inquiry and return ticket confirmation."""
+    full_name = payload.full_name.strip()
+    email = payload.email.strip()
+    subject = payload.subject.strip() or "Other"
+    message = payload.message.strip()
+
+    if len(full_name) < 2:
+        raise HTTPException(status_code=400, detail="Please enter your full name.")
+    if "@" not in email or "." not in email.split("@")[-1]:
+        raise HTTPException(status_code=400, detail="Please enter a valid email address.")
+    if len(message) < 5:
+        raise HTTPException(status_code=400, detail="Please enter a message (at least 5 characters).")
+
+    user = get_optional_user(request)
+    saved = create_contact_message(
+        full_name=full_name,
+        email=email,
+        subject=subject,
+        message=message,
+        user_id=user["id"] if user else None,
+    )
+    return {
+        "status": "success",
+        "message": "Your message has been sent to our freight operations desk. We usually reply within an hour.",
+        "inquiry": saved,
+    }
+
+
+@app.get("/user/inquiries")
+def list_my_inquiries(user: dict = Depends(get_current_user)):
+    """Return customer support inquiries & admin replies for the logged-in user."""
+    inquiries = get_user_contact_messages(user["id"], user.get("email", ""))
+    return {"inquiries": inquiries, "total": len(inquiries)}
+
+
+@app.get("/admin/inquiries")
+def admin_list_inquiries(status: Optional[str] = None, admin: dict = Depends(require_admin)):
+    """Admin endpoint: List customer inquiries and open ticket count."""
+    data = list_contact_messages(status_filter=status)
+    return data
+
+
+@app.get("/admin/inquiries/{ticket_ref}")
+def admin_inquiry_detail(ticket_ref: str, admin: dict = Depends(require_admin)):
+    """Admin endpoint: View full inquiry, sender user profile, and all sender quotations."""
+    detail = get_contact_message_detail(ticket_ref)
+    if not detail:
+        raise HTTPException(status_code=404, detail=f"Inquiry '{ticket_ref}' not found.")
+    return detail
+
+
+@app.post("/admin/inquiries/{ticket_ref}/reply")
+def admin_reply_to_inquiry(
+    ticket_ref: str,
+    payload: AdminContactReplyRequest,
+    admin: dict = Depends(require_admin),
+):
+    """Admin endpoint: Reply to a customer inquiry and trigger user notification."""
+    clean_reply = (payload.reply or "").strip()
+    if len(clean_reply) < 2:
+        raise HTTPException(status_code=400, detail="Please write a reply message.")
+    admin_name = admin.get("full_name") or "Admin"
+    updated = reply_contact_message(ticket_ref, clean_reply, admin_name=admin_name)
+    if not updated:
+        raise HTTPException(status_code=404, detail=f"Inquiry '{ticket_ref}' not found.")
+    return {
+        "status": "success",
+        "message": f"Reply sent for inquiry {updated['ticket_ref']}.",
+        "inquiry": updated,
+    }
+
+
+@app.delete("/admin/inquiries/{ticket_ref}")
+def admin_delete_inquiry(ticket_ref: str, admin: dict = Depends(require_admin)):
+    """Admin endpoint: Permanently remove a customer inquiry from the Admin Dashboard."""
+    deleted = delete_contact_message(ticket_ref)
+    if not deleted:
+        raise HTTPException(status_code=404, detail=f"Inquiry '{ticket_ref}' not found.")
+    return {
+        "status": "success",
+        "message": f"Inquiry {ticket_ref.strip().upper()} removed.",
     }
 

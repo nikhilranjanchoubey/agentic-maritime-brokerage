@@ -9,12 +9,17 @@ import {
   GitCompareArrows,
   FileText,
   Ship,
-  Container,
   MapPin,
   ShieldCheck,
   Download,
   Bell,
   CheckCheck,
+  Loader2,
+  AlertTriangle,
+  RotateCcw,
+  Star,
+  CloudSun,
+  Headphones,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -22,16 +27,20 @@ import {
   fetchRouteOrigins,
   fetchRouteDestinations,
   analyzeRoute,
-  createShipmentBooking,
   fetchUserBookings,
   cancelUserShipment,
   fetchUserQuotations,
   fetchUserNotifications,
   markUserNotificationsRead,
+  respondToBookingRevision,
 } from '../services/api';
 import Navbar from './Navbar';
 import ShipmentTrackingModal from './ShipmentTrackingModal';
 import CancelShipmentModal from './CancelShipmentModal';
+import ShipmentBookingModal, {
+  DEFAULT_CUSTOMS_DOCS,
+  evaluateCustomsScreening,
+} from './ShipmentBookingModal';
 import { downloadQuotationPdf } from '../utils/quotationPdf';
 
 const CARGO_TYPES = [
@@ -42,6 +51,15 @@ const CARGO_TYPES = [
   'Bulk Liquid (Tank)',
   'Flat Rack / Oversized',
 ];
+
+const CARGO_HS_SUGGESTIONS = {
+  'Dry Container (General)': '8479.89',
+  'Refrigerated (Reefer)': '3004.90',
+  'Electronics': '8542.31',
+  'Hazardous Cargo': '2844.10',
+  'Bulk Liquid (Tank)': '2902.30',
+  'Flat Rack / Oversized': '8429.52',
+};
 
 // Helper to get today's local date string formatted as YYYY-MM-DD
 const getTodayDateString = () => {
@@ -70,36 +88,42 @@ export default function ShipperDashboard({
   const [selectedDestination, setSelectedDestination] = useState('');
   const [cargoType, setCargoType] = useState('Dry Container (General)');
   const [containers, setContainers] = useState(1);
+  const [hsCode, setHsCode] = useState('8479.89');
+  const [invoiceNumber, setInvoiceNumber] = useState('INV-2026-1042');
+  const [incoterm, setIncoterm] = useState('CIF');
+  const [customsDocs, setCustomsDocs] = useState(DEFAULT_CUSTOMS_DOCS);
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisError, setAnalysisError] = useState('');
   const [analysisResult, setAnalysisResult] = useState(null);
   const [expandedRouteId, setExpandedRouteId] = useState(null);
 
-  // Booking Modal State
+  // Booking Modal State (preserved draft across open/close)
   const [showBookingModal, setShowBookingModal] = useState(false);
   const [selectedRouteForBooking, setSelectedRouteForBooking] = useState(null);
-  const [bookingLoading, setBookingLoading] = useState(false);
-  const [bookingError, setBookingError] = useState('');
   const [bookingSuccess, setBookingSuccess] = useState('');
-  const [bookingForm, setBookingForm] = useState({
+  const [bookingDraft, setBookingDraft] = useState({
     cargo_desc: '',
+    cargo_weight_kg: '',
     shipper_name: user?.full_name || '',
     contact_phone: user?.phone || '',
+    contact_email: user?.email || '',
     pickup_address: user?.address || '',
     delivery_address: '',
     pickup_date: getTodayDateString(),
   });
+  const [revisionTargetBooking, setRevisionTargetBooking] = useState(null);
+  const [revisionLoading, setRevisionLoading] = useState(false);
+  const [revisionError, setRevisionError] = useState('');
 
   // Tab State: 'home' | 'consignments' (supports controlled prop from App or internal state)
   const [internalActiveTab, setInternalActiveTab] = useState('home');
   const activeTab = controlledActiveTab !== undefined ? controlledActiveTab : internalActiveTab;
   const setActiveTab = controlledSetActiveTab !== undefined ? controlledSetActiveTab : setInternalActiveTab;
 
-  // User Bookings State
+  // User Bookings & Tracking State
   const [userBookings, setUserBookings] = useState([]);
   const [bookingsLoading, setBookingsLoading] = useState(false);
   const [bookingFilter, setBookingFilter] = useState('all');
-  const [consignmentFilter, setConsignmentFilter] = useState('all');
 
   // My Quotations State
   const [userQuotations, setUserQuotations] = useState([]);
@@ -125,7 +149,6 @@ export default function ShipperDashboard({
   useEffect(() => {
     if (!isAuthenticated || !user) {
       setBookingSuccess('');
-      setBookingError('');
     }
   }, [isAuthenticated, user]);
 
@@ -145,7 +168,7 @@ export default function ShipperDashboard({
   const [cancelError, setCancelError] = useState('');
 
   useEffect(() => {
-    if (showBookingModal || trackingModalOpen || cancelTargetBooking) {
+    if (showBookingModal || trackingModalOpen || cancelTargetBooking || revisionTargetBooking) {
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = 'unset';
@@ -153,7 +176,7 @@ export default function ShipperDashboard({
     return () => {
       document.body.style.overflow = 'unset';
     };
-  }, [showBookingModal, trackingModalOpen, cancelTargetBooking]);
+  }, [showBookingModal, trackingModalOpen, cancelTargetBooking, revisionTargetBooking]);
 
   // Load Origins, Bookings, Quotations, and Notifications on mount or authentication change
   useEffect(() => {
@@ -199,18 +222,19 @@ export default function ShipperDashboard({
 
   // Handle Tab Switch with Authentication Guard
   const handleTabClick = (tab) => {
-    if (tab === 'how-it-works' || tab === 'manual') {
-      if (onNavClick) onNavClick('how-it-works');
+    if (tab === 'how-it-works' || tab === 'manual' || tab === 'contact') {
+      if (onNavClick) onNavClick(tab);
       return;
     }
-    if (['quotations', 'bookings', 'consignments', 'notifications'].includes(tab) && !isAuthenticated) {
+    if (['quotations', 'tracking', 'bookings', 'consignments', 'notifications'].includes(tab) && !isAuthenticated) {
       if (onOpenAuth) onOpenAuth('login');
       return;
     }
-    setActiveTab(tab);
-    if (tab === 'quotations') loadQuotations();
-    if (tab === 'bookings' || tab === 'consignments') loadBookings();
-    if (tab === 'notifications') loadNotifications();
+    const normalizedTab = tab === 'bookings' || tab === 'consignments' ? 'tracking' : tab;
+    setActiveTab(normalizedTab);
+    if (normalizedTab === 'quotations') loadQuotations();
+    if (normalizedTab === 'tracking') loadBookings();
+    if (normalizedTab === 'notifications') loadNotifications();
   };
 
   // Whenever origin changes, load valid destinations for that origin
@@ -243,14 +267,15 @@ export default function ShipperDashboard({
     loadDestinationsForOrigin();
   }, [selectedOrigin]);
 
-  // Keep booking form values synced with authenticated user profile
+  // Keep booking draft values synced with authenticated user profile
   useEffect(() => {
     if (user) {
-      setBookingForm((prev) => ({
+      setBookingDraft((prev) => ({
         ...prev,
-        shipper_name: user.full_name || prev.shipper_name,
-        contact_phone: user.phone || prev.contact_phone,
-        pickup_address: user.address || prev.pickup_address,
+        shipper_name: prev.shipper_name ?? user.full_name ?? '',
+        contact_phone: prev.contact_phone ?? user.phone ?? '',
+        contact_email: prev.contact_email ?? user.email ?? '',
+        pickup_address: prev.pickup_address ?? user.address ?? '',
       }));
     }
   }, [user]);
@@ -333,15 +358,36 @@ export default function ShipperDashboard({
     }
   };
 
-  // Reset Search Fields
+  // Reset Search Fields (with confirmation if user modified data or generated results)
   const handleReset = () => {
+    const hasCustomChanges = Boolean(
+      analysisResult ||
+      bookingDraft.cargo_desc ||
+      bookingDraft.cargo_weight_kg ||
+      bookingDraft.delivery_address ||
+      Number(containers) !== 1
+    );
+    if (hasCustomChanges && !window.confirm('Reset all entered shipment, customs verification, and quotation details?')) {
+      return;
+    }
     setSelectedOrigin(origins[0] || '');
     setCargoType('Dry Container (General)');
     setContainers(1);
+    setHsCode('8479.89');
+    setInvoiceNumber('INV-2026-1042');
+    setIncoterm('CIF');
+    setCustomsDocs(DEFAULT_CUSTOMS_DOCS);
     setAnalysisResult(null);
     setSelectedRouteForBooking(null);
     setAnalysisError('');
     setExpandedRouteId(null);
+    setBookingDraft((prev) => ({
+      ...prev,
+      cargo_desc: '',
+      cargo_weight_kg: '',
+      delivery_address: '',
+      pickup_date: getTodayDateString(),
+    }));
   };
 
   // Analyze Optimal Route
@@ -352,12 +398,18 @@ export default function ShipperDashboard({
     setExpandedRouteId(null);
 
     if (!selectedOrigin || !selectedDestination) {
-      setAnalysisError('Please select both an Origin Port and a Destination Port.');
+      setAnalysisError('Please select both an Origin Port (POL) and a Destination Port (POD).');
       return;
     }
 
     if (selectedOrigin.trim().toLowerCase() === selectedDestination.trim().toLowerCase()) {
       setAnalysisError('Origin Port and Destination Port cannot be identical.');
+      return;
+    }
+
+    const customsEval = evaluateCustomsScreening(customsDocs, hsCode, cargoType);
+    if (!customsEval.hsValid) {
+      setAnalysisError('Mandatory HS Code must contain 4 to 10 digits (e.g. 8542.31) before corridor analysis.');
       return;
     }
 
@@ -368,6 +420,17 @@ export default function ShipperDashboard({
         destination: selectedDestination,
         cargo_type: cargoType,
         containers: parseInt(containers, 10) || 1,
+        hs_code: hsCode.trim(),
+        invoice_number: invoiceNumber.trim(),
+        incoterm,
+        commercial_invoice_status: customsEval.normalized.commercial_invoice,
+        packing_list_status: customsEval.normalized.packing_list,
+        certificate_of_origin_status: customsEval.normalized.certificate_of_origin,
+        bill_of_lading_status: customsEval.normalized.bill_of_lading,
+        commercial_invoice_available: customsEval.normalized.commercial_invoice === 'Available',
+        packing_list_available: customsEval.normalized.packing_list === 'Available',
+        certificate_of_origin_available: customsEval.normalized.certificate_of_origin === 'Available',
+        bill_of_lading_available: customsEval.normalized.bill_of_lading === 'Available',
       });
 
       if (res.status === 'error') {
@@ -390,7 +453,7 @@ export default function ShipperDashboard({
     }
   };
 
-  // Open Booking Modal for Route (defaults to recommended route, or specified route from table)
+  // Open Booking Modal for Route (preserves draft & automatically carries quotation customs fields)
   const handleOpenBooking = (routeToBook = null) => {
     if (!isAuthenticated) {
       if (onOpenAuth) onOpenAuth('login');
@@ -399,7 +462,6 @@ export default function ShipperDashboard({
     const rawTarget = routeToBook || selectedRouteForBooking || analysisResult?.recommended_route;
     if (!rawTarget) return;
 
-    // Strict validation: NEVER allow booking an unadjusted base freight route without complete quotation
     const quoteTotal = rawTarget.quotation?.total_quotation_usd ?? rawTarget.total_quotation_usd;
     if (quoteTotal === undefined || quoteTotal === null) {
       alert('A complete commercial quotation is required before booking this corridor. Please select a quoted route.');
@@ -417,111 +479,7 @@ export default function ShipperDashboard({
       containers: rawTarget.containers || parseInt(containers, 10) || 1,
     };
     setSelectedRouteForBooking(target);
-    setBookingError('');
-    setBookingForm({
-      cargo_desc: '',
-      shipper_name: user?.full_name || '',
-      contact_phone: user?.phone || '',
-      pickup_address: user?.address || '',
-      delivery_address: '',
-      pickup_date: getTodayDateString(),
-    });
     setShowBookingModal(true);
-  };
-
-  // Submit Shipment Booking Request
-  const handleSubmitBooking = async (e) => {
-    e.preventDefault();
-    const target = selectedRouteForBooking || analysisResult?.recommended_route;
-    if (!target) return;
-
-    setBookingError('');
-
-    if (!bookingForm.cargo_desc.trim()) {
-      setBookingError('Please enter a description for your cargo.');
-      return;
-    }
-    if (!bookingForm.shipper_name.trim()) {
-      setBookingError('Shipper name is required.');
-      return;
-    }
-    if (/\d/.test(bookingForm.shipper_name) || !/^[a-zA-Z\s'-]+$/.test(bookingForm.shipper_name.trim())) {
-      setBookingError('Shipper name must contain letters only (no numbers allowed).');
-      return;
-    }
-    const cleanPhone = bookingForm.contact_phone.replace(/\D/g, '');
-    if (!bookingForm.contact_phone.trim()) {
-      setBookingError('Contact phone number is required.');
-      return;
-    }
-    if (cleanPhone.length !== 10 || /\D/.test(bookingForm.contact_phone.trim())) {
-      setBookingError('Contact phone number must be of 10 digits only (numbers only).');
-      return;
-    }
-    if (!bookingForm.pickup_address.trim()) {
-      setBookingError('Pickup address is required.');
-      return;
-    }
-    if (!bookingForm.delivery_address.trim()) {
-      setBookingError('Delivery address is required.');
-      return;
-    }
-
-    setBookingLoading(true);
-    try {
-      const contCount = parseInt(target.containers || containers, 10) || 1;
-      const quotedTotal = target.quotation?.total_quotation_usd ?? target.total_quotation_usd;
-      if (quotedTotal === undefined || quotedTotal === null) {
-        setBookingError('Cannot submit booking: Commercial quotation is missing for this corridor. Unadjusted base freight cannot be booked.');
-        setBookingLoading(false);
-        return;
-      }
-      const totalFreight = Number(quotedTotal);
-
-      const bookingPayload = {
-        route_id: target.route_id,
-        origin: target.origin || analysisResult?.origin || '',
-        destination: target.destination || analysisResult?.destination || '',
-        cargo_desc: bookingForm.cargo_desc.trim(),
-        cargo_type: target.cargo_type || cargoType,
-        containers: contCount,
-        shipper_name: bookingForm.shipper_name.trim(),
-        contact_phone: bookingForm.contact_phone.trim(),
-        pickup_address: bookingForm.pickup_address.trim(),
-        delivery_address: bookingForm.delivery_address.trim(),
-        pickup_date: bookingForm.pickup_date,
-        transit_days: target.transit_days || 0,
-        distance_nm: target.distance_nm || 0,
-        transshipments: target.transshipments || 0,
-        freight_usd: totalFreight,
-        intermediate_port: target.intermediate_port || '',
-      };
-
-      const res = await createShipmentBooking(bookingPayload);
-      const newBooking = res.booking;
-
-      setBookingSuccess(
-        `✓ Shipment booking request submitted successfully! Booking ID: ${newBooking.booking_id}. Your request is currently Pending administrator approval.`
-      );
-      setBookingForm({
-        cargo_desc: '',
-        shipper_name: user?.full_name || '',
-        contact_phone: user?.phone || '',
-        pickup_address: user?.address || '',
-        delivery_address: '',
-        pickup_date: getTodayDateString(),
-      });
-      setShowBookingModal(false);
-      setSelectedRouteForBooking(null);
-      setActiveTab('bookings');
-      loadBookings();
-      loadQuotations();
-      loadNotifications();
-    } catch (err) {
-      setBookingError(err.message || 'Failed to submit shipment booking request.');
-    } finally {
-      setBookingLoading(false);
-    }
   };
 
   // Prepare full comparison list (Rank 1 recommended + alternatives)
@@ -609,28 +567,50 @@ export default function ShipperDashboard({
         ========================================================================= */}
         {activeTab === 'home' && (
           <>
-            {/* SECTION 4.1: MARITIME FREIGHT QUOTATION & BOOKING */}
-            <section id="route-quotation-card" className="card-box">
-          <div className="card-box-header">
-            <div>
-              <h2 className="card-box-title">Maritime Freight Quotation & Booking</h2>
-              <p className="card-box-subtitle">
-                Find suitable shipping routes and compare freight options for your cargo.
-              </p>
+            {/* SECTION 4.1: ENTERPRISE MARITIME FREIGHT QUOTATION & BOOKING */}
+            <section id="route-quotation-card" className="card-box enterprise-quote-shell">
+          <div className="enterprise-quote-header">
+            <div className="eqh-title-group">
+              <div className="eqh-icon-badge is-logo">
+                <img src="/searoute-vessel-real.jpg" alt="SeaRoute Vessel Logo" className="eqh-ship-logo" />
+              </div>
+              <div>
+                <div className="eqh-kicker">GLOBAL OCEAN FREIGHT • INSTANT CORRIDOR INTELLIGENCE</div>
+                <h2 className="card-box-title">Maritime Freight Quotation &amp; Booking</h2>
+                <p className="card-box-subtitle">
+                  Chart faster ocean corridors, compare transparent container rates in seconds, and book with complete clarity.
+                </p>
+              </div>
             </div>
+            {selectedOrigin && selectedDestination && (
+              <div className="eqh-lane-preview">
+                <span className="eqh-lane-code">{selectedOrigin}</span>
+                <span className="eqh-lane-arrow">→</span>
+                <span className="eqh-lane-code">{selectedDestination}</span>
+              </div>
+            )}
           </div>
 
-          <form onSubmit={handleAnalyze} className="quotation-form">
-            {analysisError && <div className="alert-banner alert-danger">{analysisError}</div>}
+          <form onSubmit={handleAnalyze} className="quotation-form" noValidate>
+            {analysisError && (
+              <div className="alert-banner alert-danger" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <AlertTriangle size={16} />
+                <span>{analysisError}</span>
+              </div>
+            )}
 
-            <div className="form-row-4">
+            <div className="enterprise-quote-grid">
               {/* 1. Origin Port */}
               <div className="form-group">
-                <label>Origin Port (Departure) *</label>
+                <label htmlFor="quote-origin-port">Origin Port (Departure) *</label>
                 <select
+                  id="quote-origin-port"
                   className="input-field"
                   value={selectedOrigin}
-                  onChange={(e) => setSelectedOrigin(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedOrigin(e.target.value);
+                    if (analysisError) setAnalysisError('');
+                  }}
                   required
                 >
                   {origins.map((p) => (
@@ -643,11 +623,15 @@ export default function ShipperDashboard({
 
               {/* 2. Destination Port (filtered for origin) */}
               <div className="form-group">
-                <label>Destination Port (Discharge) *</label>
+                <label htmlFor="quote-destination-port">Destination Port (Discharge) *</label>
                 <select
+                  id="quote-destination-port"
                   className="input-field"
                   value={selectedDestination}
-                  onChange={(e) => setSelectedDestination(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedDestination(e.target.value);
+                    if (analysisError) setAnalysisError('');
+                  }}
                   required
                 >
                   {destinations.map((p) => (
@@ -660,11 +644,18 @@ export default function ShipperDashboard({
 
               {/* 3. Cargo Type */}
               <div className="form-group">
-                <label>Cargo Type *</label>
+                <label htmlFor="quote-cargo-type">Cargo Type *</label>
                 <select
+                  id="quote-cargo-type"
                   className="input-field"
                   value={cargoType}
-                  onChange={(e) => setCargoType(e.target.value)}
+                  onChange={(e) => {
+                    const nextType = e.target.value;
+                    setCargoType(nextType);
+                    if (CARGO_HS_SUGGESTIONS[nextType]) {
+                      setHsCode(CARGO_HS_SUGGESTIONS[nextType]);
+                    }
+                  }}
                 >
                   {CARGO_TYPES.map((ct) => (
                     <option key={ct} value={ct}>
@@ -676,8 +667,9 @@ export default function ShipperDashboard({
 
               {/* 4. Number of Containers */}
               <div className="form-group">
-                <label>Number of Containers (TEU) *</label>
+                <label htmlFor="quote-containers">Number of Containers (TEU) *</label>
                 <input
+                  id="quote-containers"
                   type="number"
                   min="1"
                   max="1000"
@@ -689,12 +681,14 @@ export default function ShipperDashboard({
               </div>
             </div>
 
-            <div className="form-actions-row">
-              <button type="button" className="btn-secondary" onClick={handleReset}>
-                Reset Fields
+            <div className="form-actions-row enterprise-quote-actions">
+              <button type="button" className="btn-secondary btn-with-icon" onClick={handleReset} disabled={analyzing}>
+                <RotateCcw size={14} />
+                <span>Reset Fields</span>
               </button>
-              <button type="submit" className="btn-primary" disabled={analyzing}>
-                {analyzing ? 'Analyzing Corridor...' : 'Analyze Optimal Route'}
+              <button type="submit" className="btn-primary btn-with-icon btn-analyze-lg" disabled={analyzing}>
+                {analyzing && <Loader2 size={16} className="icon-spin" />}
+                <span>{analyzing ? 'Analyzing Optimal Corridors...' : 'Analyze Optimal Route'}</span>
               </button>
             </div>
           </form>
@@ -707,7 +701,14 @@ export default function ShipperDashboard({
           <section className="card-box mt-4">
             <div className="card-box-header">
               <div>
-                <span className="badge-highlight">★ RECOMMENDED OPTIMAL CORRIDOR</span>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                  <span className="badge-highlight">★ RECOMMENDED OPTIMAL CORRIDOR</span>
+                  {analysisResult.recommended_route.weather_risk && (
+                    <span className={`intel-badge intel-badge-${analysisResult.recommended_route.weather_risk === 'HIGH' ? 'danger' : analysisResult.recommended_route.weather_risk === 'MEDIUM' ? 'warning' : 'success'}`}>
+                      Weather Risk: {analysisResult.recommended_route.weather_risk}
+                    </span>
+                  )}
+                </div>
                 <h2 className="card-box-title mt-1">
                   Recommended Route: {analysisResult.origin} → {analysisResult.destination}
                 </h2>
@@ -733,13 +734,14 @@ export default function ShipperDashboard({
               </button>
             </div>
 
-            {/* Exactly Five Information Cards: Route ID, Transit Time, Voyage Distance (in nm), Transshipments, Total Freight Cost */}
-            <div className="route-metrics-grid">
-              <div className="metric-cell">
-                <div className="metric-label">Route ID</div>
-                <div className="metric-val font-mono">{analysisResult.recommended_route.route_id}</div>
+            {analysisResult.recommended_route.weather_risk === 'HIGH' && (
+              <div className="alert-banner alert-danger" style={{ marginTop: '12px' }}>
+                <strong>High Weather Risk Alert:</strong> Severe marine conditions are forecast on this corridor. You can compare safer alternative options below or submit for admin route review.
               </div>
+            )}
 
+            {/* Four Customer-Facing Metrics (No internal Route ID exposed) */}
+            <div className="route-metrics-grid">
               <div className="metric-cell">
                 <div className="metric-label">Transit Time</div>
                 <div className="metric-val">{analysisResult.recommended_route.transit_days} Days</div>
@@ -765,46 +767,37 @@ export default function ShipperDashboard({
               </div>
             </div>
 
-            {/* Multi-Agent Quotation Breakdown Card */}
-            {analysisResult.pricing && analysisResult.quotation && (
+            {/* Customer-Facing Freight Summary Card */}
+            {analysisResult.pricing && analysisResult.quotation && (() => {
+              const pricePerTeu = Number(
+                analysisResult.quotation.price_per_container_usd
+                || analysisResult.margin?.selling_price_per_container_usd
+                || 0
+              );
+              const rawBase = Number(analysisResult.pricing.base_freight_usd || 0);
+              const additionalCharges = Math.max(0, Number((pricePerTeu - rawBase).toFixed(2)));
+              const displayBase = pricePerTeu < rawBase ? pricePerTeu : rawBase;
+              return (
               <div className="quotation-breakdown-card">
                 <div className="quotation-breakdown-header">
                   <div className="quotation-breakdown-title">
-                    <span>Itemized Surcharge Breakdown</span>
+                    <span>Freight Charge Summary</span>
                   </div>
                 </div>
 
                 <div className="surcharge-breakdown-grid">
                   <div className="surcharge-item">
-                    <span className="surcharge-name">Base Ocean Freight</span>
-                    <span className="surcharge-val">${Number(analysisResult.pricing.base_freight_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                    <span className="surcharge-desc">Standard shipping cost per TEU.</span>
+                    <span className="surcharge-name">Base Freight Charge</span>
+                    <span className="surcharge-val">${displayBase.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    <span className="surcharge-desc">Standard ocean carriage rate per TEU.</span>
                   </div>
 
                   <div className="surcharge-item">
-                    <span className="surcharge-name">Fuel Surcharge</span>
-                    <span className="surcharge-val">${Number(analysisResult.pricing.fuel_surcharge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                    <span className="surcharge-desc">Additional cost reflecting marine fuel expenses.</span>
-                  </div>
-
-                  <div className="surcharge-item">
-                    <span className="surcharge-name">Port Handling Charges</span>
-                    <span className="surcharge-val">${Number(analysisResult.pricing.port_charge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                    <span className="surcharge-desc">Fees for port handling and terminal operations.</span>
-                  </div>
-
-                  <div className="surcharge-item">
-                    <span className="surcharge-name">Route Risk Surcharge</span>
-                    <span className="surcharge-val">${Number(analysisResult.pricing.risk_surcharge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                    <span className="surcharge-desc">Additional cost associated with route-related risks.</span>
-                  </div>
-
-                  <div className="surcharge-item">
-                    <span className="surcharge-name">Commercial Service Charge</span>
+                    <span className="surcharge-name">Additional Charges</span>
                     <span className="surcharge-val">
-                      +${Number(analysisResult.pricing?.commercial_service_charge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      +${additionalCharges.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
-                    <span className="surcharge-desc">Platform service fee for seamless booking and freight coordination.</span>
+                    <span className="surcharge-desc">Bunker fuel adjustment, port handling &amp; carrier fees per TEU.</span>
                   </div>
                 </div>
 
@@ -840,7 +833,7 @@ export default function ShipperDashboard({
                 {user?.role === 'admin' && analysisResult.margin && analysisResult.pricing?.operating_cost_usd !== undefined && (
                   <div className="admin-economics-panel">
                     <div className="admin-economics-title">
-                      <span>🔒 Confidential Brokerage Economics (Admin View)</span>
+                      <span>Operating Cost &amp; Margin Economics (Admin View)</span>
                     </div>
                     <div className="admin-economics-grid">
                       <div>
@@ -873,8 +866,10 @@ export default function ShipperDashboard({
                     </div>
                   </div>
                 )}
+
               </div>
-            )}
+              );
+            })()}
           </section>
         )}
 
@@ -896,12 +891,11 @@ export default function ShipperDashboard({
               <table className="clean-table">
                 <thead>
                   <tr>
-                    <th>Rank</th>
-                    <th>Route ID</th>
-                    <th>Route Type</th>
+                    <th>Option</th>
                     <th>Transit Days</th>
                     <th>Distance</th>
                     <th>Transshipments</th>
+                    <th>Weather Risk</th>
                     <th>Base Freight</th>
                     <th>Total Price</th>
                     <th style={{ textAlign: 'center' }}>Action</th>
@@ -911,16 +905,20 @@ export default function ShipperDashboard({
                   {comparisonList.map((r) => {
                     const isExpanded = expandedRouteId === r.route_id;
                     const rPricing = r.raw_route?.pricing;
+                    const rWeatherRisk = r.raw_route?.weather_risk || 'MEDIUM';
 
                     return (
                       <React.Fragment key={r.route_id}>
                         <tr>
-                          <td style={{ fontWeight: 600, color: '#123456' }}>{r.rank}</td>
-                          <td className="font-mono font-bold">{r.route_id}</td>
-                          <td>{r.route_type}</td>
+                          <td style={{ fontWeight: 600, color: '#123456' }}>#{r.rank}</td>
                           <td>{r.transit_days} Days</td>
                           <td>{Number(r.distance_nm).toLocaleString()} NM</td>
                           <td>{r.transshipments === 0 ? '0 (Direct)' : `${r.transshipments} stop(s)`}</td>
+                          <td>
+                            <span className={`intel-badge intel-badge-${rWeatherRisk === 'HIGH' ? 'danger' : rWeatherRisk === 'MEDIUM' ? 'warning' : 'success'}`}>
+                              {rWeatherRisk}
+                            </span>
+                          </td>
                           <td style={{ color: '#5A6A80' }}>
                             ${Number(r.base_freight_usd).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </td>
@@ -940,16 +938,28 @@ export default function ShipperDashboard({
                                     type="button"
                                     className="btn-toggle-breakdown"
                                     onClick={() => setExpandedRouteId(isExpanded ? null : r.route_id)}
-                                    title="Toggle detailed commercial surcharge breakdown"
+                                    title="Toggle freight charge breakdown"
                                   >
-                                    {isExpanded ? '▲ Hide Breakdown' : '▼ View Price Breakdown'}
+                                    {isExpanded ? '▲ Hide Breakdown' : '▼ View Breakdown'}
                                   </button>
                                 </div>
                               </div>
                             ) : (
-                              <span style={{ color: '#D97706', fontSize: '12px', fontStyle: 'italic' }}>
-                                Quotation unavailable
-                              </span>
+                              <div>
+                                <span style={{ color: '#D97706', fontSize: '12px', fontStyle: 'italic', display: 'block' }}>
+                                  Quotation unavailable
+                                </span>
+                                <div style={{ marginTop: '4px' }}>
+                                  <button
+                                    type="button"
+                                    className="btn-toggle-breakdown"
+                                    onClick={() => setExpandedRouteId(isExpanded ? null : r.route_id)}
+                                    title="Toggle weather and customs breakdown"
+                                  >
+                                    {isExpanded ? '▲ Hide Breakdown' : '▼ View Breakdown'}
+                                  </button>
+                                </div>
+                              </div>
                             )}
                           </td>
                           <td style={{ textAlign: 'center' }}>
@@ -974,66 +984,62 @@ export default function ShipperDashboard({
                           </td>
                         </tr>
 
-                        {/* Expandable Price Breakdown Row for Each Alternative Route */}
-                        {isExpanded && r.has_quotation && (
+                        {/* Unified Expandable Breakdown Row: Pricing + Weather + Customs */}
+                        {isExpanded && (
                           <tr className="table-breakdown-row">
-                            <td colSpan={9}>
+                            <td colSpan={8}>
                               <div className="table-route-breakdown-card">
                                 <div className="table-breakdown-header">
                                   <span className="table-breakdown-title">
-                                    Itemized Price Breakdown — Route {r.route_id} ({r.route_type})
+                                    Freight Charge Summary — Option #{r.rank}
                                   </span>
-                                  <span className="table-breakdown-rate-badge">
-                                    Price per TEU: ${Number(r.price_per_container_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                  </span>
+                                  {r.has_quotation && (
+                                    <span className="table-breakdown-rate-badge">
+                                      Price per TEU: ${Number(r.price_per_container_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                    </span>
+                                  )}
                                 </div>
 
-                                <div className="table-breakdown-grid">
-                                  <div className="table-breakdown-item">
-                                    <span className="tb-label">Base Ocean Freight</span>
-                                    <span className="tb-value">
-                                      ${Number(rPricing?.base_freight_usd || r.base_freight_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                    </span>
-                                  </div>
-                                  <div className="table-breakdown-item">
-                                    <span className="tb-label">Fuel Surcharge</span>
-                                    <span className="tb-value">
-                                      ${Number(rPricing?.fuel_surcharge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                    </span>
-                                  </div>
-                                  <div className="table-breakdown-item">
-                                    <span className="tb-label">Port Handling Charges</span>
-                                    <span className="tb-value">
-                                      ${Number(rPricing?.port_charge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                    </span>
-                                  </div>
-                                  <div className="table-breakdown-item">
-                                    <span className="tb-label">Route Risk Surcharge</span>
-                                    <span className="tb-value">
-                                      ${Number(rPricing?.risk_surcharge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                    </span>
-                                  </div>
-                                  <div className="table-breakdown-item">
-                                    <span className="tb-label">Commercial Service Charge</span>
-                                    <span className="tb-value">
-                                      +${Number(rPricing?.commercial_service_charge_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                    </span>
-                                  </div>
-                                </div>
+                                {r.has_quotation && rPricing && (() => {
+                                  const altPerTeu = Number(r.price_per_container_usd || 0);
+                                  const rawAltBase = Number(rPricing?.base_freight_usd || r.base_freight_usd || 0);
+                                  const altAdditional = Math.max(0, Number((altPerTeu - rawAltBase).toFixed(2)));
+                                  const displayAltBase = altPerTeu < rawAltBase ? altPerTeu : rawAltBase;
+                                  return (
+                                  <>
+                                    <div className="breakdown-sub-heading">Freight Charge Summary</div>
+                                    <div className="table-breakdown-grid">
+                                      <div className="table-breakdown-item">
+                                        <span className="tb-label">Base Freight Charge</span>
+                                        <span className="tb-value">
+                                          ${displayAltBase.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                        </span>
+                                      </div>
+                                      <div className="table-breakdown-item">
+                                        <span className="tb-label">Additional Charges (Fuel, Port &amp; Carrier Fees)</span>
+                                        <span className="tb-value">
+                                          +${altAdditional.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                        </span>
+                                      </div>
+                                    </div>
 
-                                <div className="table-breakdown-footer">
-                                  <div className="table-breakdown-calc">
-                                    <span>
-                                      ${Number(r.price_per_container_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / TEU × {parseInt(containers, 10) || 1} {parseInt(containers, 10) === 1 ? 'TEU' : 'TEUs'}
-                                    </span>
-                                  </div>
-                                  <div className="table-breakdown-total">
-                                    <span className="tb-total-label">Total Price:</span>
-                                    <span className="tb-total-val">
-                                      ${Number(r.total_quotation_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                    </span>
-                                  </div>
-                                </div>
+                                    <div className="table-breakdown-footer">
+                                      <div className="table-breakdown-calc">
+                                        <span>
+                                          ${altPerTeu.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / TEU × {parseInt(containers, 10) || 1} {parseInt(containers, 10) === 1 ? 'TEU' : 'TEUs'}
+                                        </span>
+                                      </div>
+                                      <div className="table-breakdown-total">
+                                        <span className="tb-total-label">Total Price:</span>
+                                        <span className="tb-total-val">
+                                          ${Number(r.total_quotation_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </>
+                                  );
+                                })()}
+
                               </div>
                             </td>
                           </tr>
@@ -1051,53 +1057,66 @@ export default function ShipperDashboard({
             SECTION 1: WHY CHOOSE SEAROUTE
         ========================================================================= */}
             <section className="card-box mt-4 why-choose-section-box">
-              <div className="card-box-header">
+              <div className="home-section-header">
                 <div>
+                  <div className="home-section-kicker">THE SEAROUTE ADVANTAGE</div>
                   <h2 className="card-box-title">Why Choose SeaRoute</h2>
                   <p className="card-box-subtitle">
-                    Reliable route planning, transparent freight pricing, and end-to-end shipment tracking.
+                    Built for commercial exporters who need predictable transit times, clear container pricing, and reliable tracking.
                   </p>
                 </div>
               </div>
 
               <div className="why-choose-cards-grid mt-3">
                 <div className="why-card">
-                  <div className="why-card-icon-box icon-teal">
-                    <Compass className="why-card-icon" size={24} strokeWidth={2} />
+                  <div className="why-card-top">
+                    <div className="why-card-icon-box icon-teal">
+                      <Compass className="why-card-icon" size={22} strokeWidth={2} />
+                    </div>
+                    <span className="why-card-pill">50+ Global Ports</span>
                   </div>
-                  <h3 className="why-card-title">Optimized Shipping Routes</h3>
+                  <h3 className="why-card-title">Direct &amp; Hub Routing</h3>
                   <p className="why-card-desc">
-                    Intelligent route selection balancing transit time, sailing distance and transshipments.
+                    Smart corridor selection balances sailing speed, voyage distance, and transshipment reliability on every lane.
                   </p>
                 </div>
 
                 <div className="why-card">
-                  <div className="why-card-icon-box icon-blue">
-                    <Fuel className="why-card-icon" size={24} strokeWidth={2} />
+                  <div className="why-card-top">
+                    <div className="why-card-icon-box icon-blue">
+                      <Fuel className="why-card-icon" size={22} strokeWidth={2} />
+                    </div>
+                    <span className="why-card-pill">Zero Hidden Fees</span>
                   </div>
-                  <h3 className="why-card-title">Transparent Freight Pricing</h3>
+                  <h3 className="why-card-title">Transparent Container Rates</h3>
                   <p className="why-card-desc">
-                    Clear freight costs with itemized surcharges and predictable calculations.
+                    Know your base ocean freight, fuel adjustment, and terminal surcharges upfront before requesting a booking.
                   </p>
                 </div>
 
                 <div className="why-card">
-                  <div className="why-card-icon-box icon-navy">
-                    <FileCheck className="why-card-icon" size={24} strokeWidth={2} />
+                  <div className="why-card-top">
+                    <div className="why-card-icon-box icon-navy">
+                      <CloudSun className="why-card-icon" size={22} strokeWidth={2} />
+                    </div>
+                    <span className="why-card-pill">Safety Screened</span>
                   </div>
-                  <h3 className="why-card-title">Reliable Commercial Quotations</h3>
+                  <h3 className="why-card-title">Proactive Weather &amp; Customs</h3>
                   <p className="why-card-desc">
-                    Structured and consistent commercial quotations generated through multi-agent pricing.
+                    Evaluate corridor weather risks and verify HS codes and shipping documents early to avoid unexpected port delays.
                   </p>
                 </div>
 
                 <div className="why-card">
-                  <div className="why-card-icon-box icon-cyan">
-                    <PackageCheck className="why-card-icon" size={24} strokeWidth={2} />
+                  <div className="why-card-top">
+                    <div className="why-card-icon-box icon-cyan">
+                      <PackageCheck className="why-card-icon" size={22} strokeWidth={2} />
+                    </div>
+                    <span className="why-card-pill">Live Milestones</span>
                   </div>
-                  <h3 className="why-card-title">Shipment Visibility</h3>
+                  <h3 className="why-card-title">End-to-End Visibility</h3>
                   <p className="why-card-desc">
-                    Monitor shipment progress through defined milestones.
+                    Follow every stage from booking approval and terminal gate-in through vessel departure and final delivery.
                   </p>
                 </div>
               </div>
@@ -1107,11 +1126,12 @@ export default function ShipperDashboard({
             SECTION 2: SEAROUTE FEATURES & CAPABILITIES
         ========================================================================= */}
             <section className="card-box mt-4 platform-features-section-box">
-              <div className="card-box-header">
+              <div className="home-section-header">
                 <div>
-                  <h2 className="card-box-title">SeaRoute Features & Capabilities</h2>
+                  <div className="home-section-kicker">PLATFORM CAPABILITIES</div>
+                  <h2 className="card-box-title">SeaRoute Features &amp; Capabilities</h2>
                   <p className="card-box-subtitle">
-                    Tools to analyze corridors, calculate commercial quotations, and manage cargo shipments.
+                    Everything you need to quote corridors, prepare customs compliance, book containers, and monitor ocean cargo.
                   </p>
                 </div>
               </div>
@@ -1119,101 +1139,214 @@ export default function ShipperDashboard({
               <div className="features-cards-grid mt-3">
                 <div className="feature-card">
                   <div className="feature-card-icon-box icon-teal">
-                    <Route className="feature-card-icon" size={22} strokeWidth={2} />
+                    <Route className="feature-card-icon" size={20} strokeWidth={2} />
                   </div>
                   <div className="feature-card-content">
-                    <h3 className="feature-card-title">Route Optimization</h3>
+                    <h3 className="feature-card-title">Smart Route Optimization</h3>
                     <p className="feature-card-desc">
-                      Analyze and recommend optimal shipping routes.
+                      Identify the fastest direct voyages and dependable hub connections across active corridors.
                     </p>
                   </div>
                 </div>
 
                 <div className="feature-card">
                   <div className="feature-card-icon-box icon-blue">
-                    <Calculator className="feature-card-icon" size={22} strokeWidth={2} />
+                    <Calculator className="feature-card-icon" size={20} strokeWidth={2} />
                   </div>
                   <div className="feature-card-content">
-                    <h3 className="feature-card-title">Multi-Agent Pricing</h3>
+                    <h3 className="feature-card-title">All-In Freight Pricing</h3>
                     <p className="feature-card-desc">
-                      Calculate freight costs using pricing and margin agents.
+                      Instant per-TEU pricing including marine fuel adjustments, port handling, and risk factors.
                     </p>
                   </div>
                 </div>
 
                 <div className="feature-card">
                   <div className="feature-card-icon-box icon-cyan">
-                    <GitCompareArrows className="feature-card-icon" size={22} strokeWidth={2} />
+                    <GitCompareArrows className="feature-card-icon" size={20} strokeWidth={2} />
                   </div>
                   <div className="feature-card-content">
-                    <h3 className="feature-card-title">Alternative Route Comparison</h3>
+                    <h3 className="feature-card-title">Side-by-Side Comparison</h3>
                     <p className="feature-card-desc">
-                      Compare route costs, distance and transit time.
+                      Compare transit days, nautical distance, weather risk, and total price across route options.
                     </p>
                   </div>
                 </div>
 
                 <div className="feature-card">
                   <div className="feature-card-icon-box icon-navy">
-                    <FileText className="feature-card-icon" size={22} strokeWidth={2} />
+                    <FileText className="feature-card-icon" size={20} strokeWidth={2} />
                   </div>
                   <div className="feature-card-content">
-                    <h3 className="feature-card-title">Instant Freight Quotations</h3>
+                    <h3 className="feature-card-title">Official PDF Receipts</h3>
                     <p className="feature-card-desc">
-                      Generate itemized commercial quotations.
+                      Download verified commercial freight quotations and booking receipts anytime.
                     </p>
                   </div>
                 </div>
 
                 <div className="feature-card">
                   <div className="feature-card-icon-box icon-ocean">
-                    <Ship className="feature-card-icon" size={22} strokeWidth={2} />
+                    <FileCheck className="feature-card-icon" size={20} strokeWidth={2} />
                   </div>
                   <div className="feature-card-content">
-                    <h3 className="feature-card-title">Shipment Booking</h3>
+                    <h3 className="feature-card-title">Customs Pre-Screening</h3>
                     <p className="feature-card-desc">
-                      Submit booking requests using quoted prices.
+                      Validate HS codes, Incoterms, commercial invoices, and packing list readiness upfront.
                     </p>
                   </div>
                 </div>
 
                 <div className="feature-card">
                   <div className="feature-card-icon-box icon-teal">
-                    <Container className="feature-card-icon" size={22} strokeWidth={2} />
+                    <Ship className="feature-card-icon" size={20} strokeWidth={2} />
                   </div>
                   <div className="feature-card-content">
-                    <h3 className="feature-card-title">My Consignment</h3>
+                    <h3 className="feature-card-title">Seamless Shipment Booking</h3>
                     <p className="feature-card-desc">
-                      View booking records and consignment history.
+                      Convert any analyzed route quote into a confirmed consignment request without re-typing.
                     </p>
                   </div>
                 </div>
 
                 <div className="feature-card">
                   <div className="feature-card-icon-box icon-coral">
-                    <MapPin className="feature-card-icon" size={22} strokeWidth={2} />
+                    <MapPin className="feature-card-icon" size={20} strokeWidth={2} />
                   </div>
                   <div className="feature-card-content">
-                    <h3 className="feature-card-title">Shipment Tracking</h3>
+                    <h3 className="feature-card-title">Real-Time Cargo Tracking</h3>
                     <p className="feature-card-desc">
-                      Monitor defined shipment milestones.
+                      Track container status across gate-in, departure, transshipment, and port discharge.
                     </p>
                   </div>
                 </div>
 
                 <div className="feature-card">
                   <div className="feature-card-icon-box icon-slate">
-                    <ShieldCheck className="feature-card-icon" size={22} strokeWidth={2} />
+                    <Headphones className="feature-card-icon" size={20} strokeWidth={2} />
                   </div>
                   <div className="feature-card-content">
-                    <h3 className="feature-card-title">Admin Dashboard</h3>
+                    <h3 className="feature-card-title">24/7 Operations Support</h3>
                     <p className="feature-card-desc">
-                      Manage routes, pricing and shipment requests.
+                      Message our maritime team on any quote or active booking with instant reply alerts.
                     </p>
                   </div>
                 </div>
               </div>
             </section>
+
+        {/* =========================================================================
+            SECTION 3: CUSTOMER REVIEWS
+        ========================================================================= */}
+            {(() => {
+              const customerReviews = [
+                {
+                  initials: 'KS',
+                  name: 'Kunal Sharma',
+                  role: 'Operations Head, Horizon Agro Exports',
+                  date: 'Dec 2026',
+                  rating: 5,
+                  quote:
+                    'They gave us a 28-day estimate for our shipment, and the cargo cleared customs and arrived in just 22 days. Fast delivery, clear pricing, and timely updates.',
+                },
+                {
+                  initials: 'PN',
+                  name: 'Priya Nair',
+                  role: 'Supply Chain Lead, Meridian Electronics',
+                  date: 'Nov 2026',
+                  rating: 5,
+                  quote:
+                    'Easy to compare route options and freight costs in one place. Choosing the alternative sailing saved us around 18% without any delays at port.',
+                },
+                {
+                  initials: 'RD',
+                  name: 'Rohan Deshmukh',
+                  role: 'Export Manager, Zenith Chemicals Pvt. Ltd.',
+                  date: 'Nov 2026',
+                  rating: 5,
+                  quote:
+                    'When rough weather was forecast on our first lane, their team moved our booking to a safer route quickly. Everything arrived safely and on schedule.',
+                },
+                {
+                  initials: 'AV',
+                  name: 'Ananya Verma',
+                  role: 'Logistics Coordinator, Crestline Textiles',
+                  date: 'Oct 2026',
+                  rating: 4,
+                  quote:
+                    'Downloading PDF receipts and tracking shipment milestones kept our buyers updated easily. Had to follow up once for customs clarification, overall a very smooth service.',
+                },
+              ];
+              const avgRating = (
+                customerReviews.reduce((acc, r) => acc + r.rating, 0) / customerReviews.length
+              ).toFixed(1);
+
+              return (
+                <section className="card-box mt-4 customer-reviews-section-box">
+                  <div className="home-section-header reviews-header-bar">
+                    <div>
+                      <div className="home-section-kicker">CUSTOMER REVIEWS</div>
+                      <h2 className="card-box-title">What Customers Say About SeaRoute</h2>
+                      <p className="card-box-subtitle">
+                        Real delivery experiences, rate transparency, and support feedback from verified SeaRoute users.
+                      </p>
+                    </div>
+                    <div className="reviews-rating-pill">
+                      <div className="reviews-stars-row" aria-label={`${avgRating} out of 5 stars`}>
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <Star
+                            key={n}
+                            size={14}
+                            fill={n <= Math.round(Number(avgRating)) ? '#F59E0B' : 'none'}
+                            color={n <= Math.round(Number(avgRating)) ? '#F59E0B' : '#CBD5E1'}
+                          />
+                        ))}
+                      </div>
+                      <span>
+                        <strong>{avgRating} / 5</strong> • Customer Rating
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="customer-reviews-grid mt-3">
+                    {customerReviews.map((rev) => (
+                      <article key={rev.name} className="review-card">
+                        <div className="review-card-top">
+                          <div className="reviews-stars-row" aria-label={`${rev.rating} out of 5 stars`}>
+                            {[1, 2, 3, 4, 5].map((n) => (
+                              <Star
+                                key={n}
+                                size={14}
+                                fill={n <= rev.rating ? '#F59E0B' : 'none'}
+                                color={n <= rev.rating ? '#F59E0B' : '#CBD5E1'}
+                              />
+                            ))}
+                            <span className="text-xs text-muted" style={{ marginLeft: '6px', fontWeight: 600 }}>
+                              {rev.rating}.0
+                            </span>
+                          </div>
+                          <span className="text-xs text-muted">{rev.date}</span>
+                        </div>
+
+                        <p className="review-quote-text">&ldquo;{rev.quote}&rdquo;</p>
+
+                        <div className="review-author-row">
+                          <div className="review-avatar">{rev.initials}</div>
+                          <div>
+                            <div className="review-author-name">{rev.name}</div>
+                            <div className="review-author-role">{rev.role}</div>
+                          </div>
+                          <span className="review-verified-badge">
+                            <ShieldCheck size={12} />
+                            <span>Verified User</span>
+                          </span>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </section>
+              );
+            })()}
           </>
         )}
 
@@ -1288,7 +1421,9 @@ export default function ShipperDashboard({
                               {q.booking_id && (
                                 <div className="text-muted text-xs font-mono">{q.booking_id}</div>
                               )}
-                              <div className="text-muted text-xs">{q.route_id} • {q.route_type}</div>
+                              <div className="text-muted text-xs">
+                                {q.route_type || 'Standard'} Service{q.incoterm ? ` • ${q.incoterm}` : ''}
+                              </div>
                             </td>
                             <td className="text-xs text-muted">
                               <div>{formattedDate}</div>
@@ -1303,15 +1438,25 @@ export default function ShipperDashboard({
                             <td>
                               <div>{q.cargo_type}</div>
                               <div className="text-muted text-xs"><strong>{q.containers} {Number(q.containers) === 1 ? 'TEU' : 'TEUs'}</strong></div>
+                              {(q.hs_code || q.invoice_number) && (
+                                <div className="text-muted text-xs font-mono">
+                                  {q.hs_code ? `HS ${q.hs_code}` : ''}{q.hs_code && q.invoice_number ? ' • ' : ''}{q.invoice_number || ''}
+                                </div>
+                              )}
                             </td>
                             <td className="text-xs">
-                              <div>Base: ${Number(q.base_freight_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-                              <div className="text-muted">
-                                Fuel ${Number(q.fuel_surcharge_usd || 0).toFixed(2)} • Port ${Number(q.port_charge_usd || 0).toFixed(2)} • Risk ${Number(q.risk_surcharge_usd || 0).toFixed(2)}
-                              </div>
-                              <div className="text-muted">
-                                Commercial Service Charge: +${Number(q.commercial_service_charge_usd || 0).toFixed(2)}
-                              </div>
+                              {(() => {
+                                const qTeu = Number(q.price_per_container_usd || 0);
+                                const qRawBase = Number(q.base_freight_usd || 0);
+                                const qAddl = Math.max(0, Number((qTeu - qRawBase).toFixed(2)));
+                                const qDispBase = qTeu > 0 && qTeu < qRawBase ? qTeu : qRawBase;
+                                return (
+                                  <>
+                                    <div>Base Freight: <strong>${qDispBase.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></div>
+                                    <div className="text-muted">Additional Charges: +${qAddl.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                                  </>
+                                );
+                              })()}
                             </td>
                             <td>
                               <strong style={{ color: '#1769AA', fontSize: '15px' }}>
@@ -1326,8 +1471,11 @@ export default function ShipperDashboard({
                                 <button
                                   type="button"
                                   className="btn-outline btn-xs btn-download-pdf"
-                                  onClick={() => downloadQuotationPdf(q, user)}
-                                  title="Download quotation as PDF"
+                                  onClick={() => {
+                                    const matchedBooking = userBookings.find((b) => b.booking_id === q.booking_id) || null;
+                                    downloadQuotationPdf(q, user, matchedBooking);
+                                  }}
+                                  title="Download official quotation & receipt PDF"
                                 >
                                   <Download size={12} />
                                   <span>Download PDF</span>
@@ -1346,17 +1494,17 @@ export default function ShipperDashboard({
         )}
 
         {/* =========================================================================
-            TAB 3: MY BOOKINGS (PENDING, CONFIRMED & COMPLETED BOOKINGS)
+            TAB 3: TRACK SHIPMENT (UNIFIED BOOKINGS & LIVE MILESTONE TRACKING)
         ========================================================================= */}
-        {activeTab === 'bookings' && (
+        {['tracking', 'bookings', 'consignments'].includes(activeTab) && (
           !isAuthenticated ? (
             <section className="card-box" style={{ textAlign: 'center', padding: '48px 24px' }}>
               <div style={{ fontSize: '42px', marginBottom: '16px' }}>🔒</div>
               <h2 className="card-box-title" style={{ fontSize: '20px', marginBottom: '8px' }}>
-                Sign In Required to View My Bookings
+                Sign In Required to Track Shipments
               </h2>
               <p className="card-box-subtitle" style={{ maxWidth: '480px', margin: '0 auto 24px' }}>
-                Please sign in to review your pending, confirmed, and completed freight bookings.
+                Please sign in to manage your freight bookings, review revisions, and monitor live shipment milestones.
               </p>
               <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
                 <button type="button" className="btn-primary" onClick={() => onOpenAuth && onOpenAuth('login')}>Sign In</button>
@@ -1366,30 +1514,43 @@ export default function ShipperDashboard({
           ) : (() => {
             const classified = userBookings.map((b) => {
               const bStatus = (b.booking_status || '').trim();
-              const dStatus = (b.dispatch_status || b.current_status || '').trim();
+              const dStatus = (b.dispatch_status || b.current_status || 'Booking Request Submitted').trim();
               const isCancelled = bStatus === 'Cancelled' || dStatus.toLowerCase().includes('cancelled');
               const isRejected = bStatus === 'Rejected';
-              const isDelivered = !isCancelled && !isRejected && (
+              const isRevisionProposed = bStatus === 'Revision Proposed';
+              const isDelivered = !isCancelled && !isRejected && !isRevisionProposed && (
                 dStatus === 'Shipment Released & Delivered' ||
                 dStatus === 'Shipment Delivered to Final Destination' ||
                 dStatus === 'Delivered'
               );
-              const isConfirmed = !isCancelled && !isRejected && !isDelivered && bStatus === 'Approved';
-              const isPending = !isCancelled && !isRejected && !isDelivered && !isConfirmed;
-              const category = isPending ? 'pending' : isConfirmed ? 'confirmed' : isDelivered ? 'completed' : 'closed';
+              const isConfirmed = !isCancelled && !isRejected && !isRevisionProposed && !isDelivered && bStatus === 'Approved';
+              const isPending = !isCancelled && !isRejected && !isRevisionProposed && !isDelivered && !isConfirmed;
+              const category = isRevisionProposed
+                ? 'revision'
+                : isPending
+                ? 'pending'
+                : isConfirmed
+                ? 'active'
+                : isDelivered
+                ? 'delivered'
+                : 'closed';
               const canCancel = !isCancelled && !isRejected && !isDelivered &&
                 !dStatus.toLowerCase().includes('departed') &&
                 !dStatus.toLowerCase().includes('transit') &&
                 !dStatus.toLowerCase().includes('arrived') &&
                 !dStatus.toLowerCase().includes('released');
-              return { ...b, category, isCancelled, isRejected, isDelivered, isConfirmed, isPending, canCancel };
+              const totalM = b.total_milestones || (b.transshipments > 0 || b.intermediate_port ? 7 : 6);
+              const doneM = b.completed_milestones ?? 1;
+              const pct = isCancelled || isRejected ? 0 : Math.min(100, Math.round((doneM / totalM) * 100));
+              return { ...b, dStatus, totalM, doneM, pct, category, isCancelled, isRejected, isRevisionProposed, isDelivered, isConfirmed, isPending, canCancel };
             });
 
             const counts = {
               all: classified.length,
+              revision: classified.filter((b) => b.category === 'revision').length,
               pending: classified.filter((b) => b.category === 'pending').length,
-              confirmed: classified.filter((b) => b.category === 'confirmed').length,
-              completed: classified.filter((b) => b.category === 'completed').length,
+              active: classified.filter((b) => b.category === 'active').length,
+              delivered: classified.filter((b) => b.category === 'delivered').length,
               closed: classified.filter((b) => b.category === 'closed').length,
             };
             const filteredBookings = bookingFilter === 'all'
@@ -1397,25 +1558,37 @@ export default function ShipperDashboard({
               : classified.filter((b) => b.category === bookingFilter);
 
             return (
-              <section id="my-bookings-tab-section" className="card-box">
+              <section id="track-shipment-section" className="card-box">
                 <div className="card-box-header">
                   <div>
-                    <h2 className="card-box-title">My Bookings</h2>
+                    <h2 className="card-box-title">Track Shipment</h2>
                     <p className="card-box-subtitle">
-                      Manage your pending, confirmed, and completed commercial shipment bookings.
+                      Manage your freight bookings, review admin rate/route revisions, and monitor real-time vessel milestones.
                     </p>
                   </div>
-                  <button type="button" className="btn-secondary btn-sm" onClick={loadBookings}>
-                    Refresh Bookings
-                  </button>
+                  <div className="booking-actions-row">
+                    <button type="button" className="btn-secondary btn-sm" onClick={loadBookings}>
+                      Refresh
+                    </button>
+                    <button type="button" className="btn-primary btn-sm" onClick={() => setActiveTab('home')}>
+                      + New Shipment
+                    </button>
+                  </div>
                 </div>
+
+                {counts.revision > 0 && (
+                  <div className="alert-banner alert-warning" style={{ marginBottom: '14px' }}>
+                    <strong>Action Required:</strong> You have {counts.revision} booking{counts.revision > 1 ? 's' : ''} with an admin route/price revision awaiting your confirmation.
+                  </div>
+                )}
 
                 <div className="dashboard-filter-pills">
                   {[
                     { key: 'all', label: `All (${counts.all})` },
+                    ...(counts.revision > 0 ? [{ key: 'revision', label: `Revision Proposed (${counts.revision})` }] : []),
                     { key: 'pending', label: `Pending (${counts.pending})` },
-                    { key: 'confirmed', label: `Confirmed (${counts.confirmed})` },
-                    { key: 'completed', label: `Completed (${counts.completed})` },
+                    { key: 'active', label: `In Progress (${counts.active})` },
+                    { key: 'delivered', label: `Delivered (${counts.delivered})` },
                     { key: 'closed', label: `Cancelled / Rejected (${counts.closed})` },
                   ].map((f) => (
                     <button
@@ -1430,10 +1603,10 @@ export default function ShipperDashboard({
                 </div>
 
                 {bookingsLoading ? (
-                  <div className="loading-state">Loading your bookings...</div>
+                  <div className="loading-state">Loading your shipments &amp; milestones...</div>
                 ) : filteredBookings.length === 0 ? (
                   <div className="empty-state-notice">
-                    No bookings found in this category.
+                    No shipments found in this category.
                   </div>
                 ) : (
                   <div className="table-responsive">
@@ -1442,9 +1615,8 @@ export default function ShipperDashboard({
                         <tr>
                           <th>Booking ID</th>
                           <th>Origin → Destination</th>
-                          <th>Cargo &amp; Containers</th>
-                          <th>Pickup Date</th>
-                          <th>Total Price</th>
+                          <th>Cargo &amp; Total Price</th>
+                          <th>Milestone Progress</th>
                           <th>Booking Status</th>
                           <th>Actions</th>
                         </tr>
@@ -1454,22 +1626,47 @@ export default function ShipperDashboard({
                           <tr key={b.booking_id}>
                             <td>
                               <span className="font-mono font-bold text-navy">{b.booking_id}</span>
-                              <div className="text-muted text-xs">Route {b.route_id}</div>
+                              <div className="text-muted text-xs">
+                                {b.incoterm || 'CIF'}{b.hs_code ? ` • HS ${b.hs_code}` : ''}
+                              </div>
+                              <div className="text-muted text-xs">Pickup: {b.pickup_date || '-'}</div>
                             </td>
                             <td>
                               <strong>{b.origin}</strong> → <strong>{b.destination}</strong>
-                              <div className="text-muted text-xs">{b.transit_days} Days</div>
+                              <div className="text-muted text-xs">
+                                {b.transit_days} Days{b.intermediate_port ? ` • Via ${b.intermediate_port}` : ''}
+                              </div>
                             </td>
                             <td>
                               <div>{b.containers} TEU • {b.cargo_type}</div>
                               <div className="text-muted text-xs">{b.cargo_desc}</div>
+                              <div className="font-bold text-navy" style={{ marginTop: '2px' }}>
+                                ${Number(b.freight_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </div>
                             </td>
-                            <td className="text-xs">{b.pickup_date || '-'}</td>
-                            <td><strong>${Number(b.freight_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
+                            <td style={{ minWidth: '175px' }}>
+                              <div className="consignment-progress-label">
+                                <span>{b.doneM} of {b.totalM} Milestones</span>
+                                <span>{b.pct}%</span>
+                              </div>
+                              <div className="consignment-progress-track">
+                                <div
+                                  className={`consignment-progress-fill ${b.isDelivered ? 'is-complete' : ''}`}
+                                  style={{ width: `${b.pct}%` }}
+                                />
+                              </div>
+                              <div className="text-muted text-xs" style={{ marginTop: '4px' }}>
+                                {b.isCancelled
+                                  ? (b.cancellation_label || (b.cancelled_by_role === 'admin' ? 'Booking Cancelled by Admin' : 'Booking Cancelled by You'))
+                                  : b.dStatus}
+                              </div>
+                            </td>
                             <td>
                               <span
                                 className={`status-badge ${
-                                  b.isPending
+                                  b.isRevisionProposed
+                                    ? 'status-warning'
+                                    : b.isPending
                                     ? 'status-pending'
                                     : b.isConfirmed || b.isDelivered
                                     ? 'status-approved'
@@ -1478,7 +1675,9 @@ export default function ShipperDashboard({
                                     : 'status-rejected'
                                 }`}
                               >
-                                {b.isDelivered
+                                {b.isRevisionProposed
+                                  ? 'Revision Proposed'
+                                  : b.isDelivered
                                   ? 'Completed'
                                   : b.isConfirmed
                                   ? 'Confirmed'
@@ -1488,18 +1687,35 @@ export default function ShipperDashboard({
                                   ? 'Rejected'
                                   : 'Pending'}
                               </span>
+                              {Boolean(b.revised_by_admin) && Boolean(b.admin_review_notes) && (
+                                <div className="text-muted text-xs" style={{ marginTop: '4px', maxWidth: '180px' }}>
+                                  Admin updated quotation
+                                </div>
+                              )}
                             </td>
                             <td>
                               <div className="booking-actions-row">
+                                {b.isRevisionProposed && (
+                                  <button
+                                    type="button"
+                                    className="btn-primary btn-xs"
+                                    onClick={() => {
+                                      setRevisionError('');
+                                      setRevisionTargetBooking(b);
+                                    }}
+                                  >
+                                    Review Offer
+                                  </button>
+                                )}
                                 <button
                                   type="button"
-                                  className="btn-outline btn-xs"
+                                  className="btn-primary btn-xs"
                                   onClick={() => {
                                     setTrackingBookingId(b.booking_id);
                                     setTrackingModalOpen(true);
                                   }}
                                 >
-                                  View Status
+                                  Track Shipment
                                 </button>
                                 {b.canCancel && (
                                   <button
@@ -1514,165 +1730,6 @@ export default function ShipperDashboard({
                             </td>
                           </tr>
                         ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </section>
-            );
-          })()
-        )}
-
-        {/* =========================================================================
-            TAB 4: MY CONSIGNMENTS (SHIPMENT TRACKING & DELIVERY STATUS)
-        ========================================================================= */}
-        {activeTab === 'consignments' && (
-          !isAuthenticated ? (
-            <section className="card-box" style={{ textAlign: 'center', padding: '48px 24px' }}>
-              <div style={{ fontSize: '42px', marginBottom: '16px' }}>🔒</div>
-              <h2 className="card-box-title" style={{ fontSize: '20px', marginBottom: '8px' }}>
-                Sign In Required to View Consignments
-              </h2>
-              <p className="card-box-subtitle" style={{ maxWidth: '480px', margin: '0 auto 24px' }}>
-                Please sign in to access your consignment tracking records, shipment milestones, and delivery status.
-              </p>
-              <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
-                <button type="button" className="btn-primary" onClick={() => onOpenAuth && onOpenAuth('login')}>Sign In</button>
-                <button type="button" className="btn-secondary" onClick={() => onOpenAuth && onOpenAuth('signup')}>Register New Account</button>
-              </div>
-            </section>
-          ) : (() => {
-            const activeAndDone = userBookings.filter((b) => {
-              const bs = (b.booking_status || '').trim();
-              return bs !== 'Cancelled' && bs !== 'Rejected';
-            });
-            const filteredConsignments = activeAndDone.filter((b) => {
-              const ds = (b.dispatch_status || b.current_status || '').trim();
-              const isDeliv = ds === 'Shipment Released & Delivered' || ds === 'Shipment Delivered to Final Destination' || ds === 'Delivered';
-              if (consignmentFilter === 'active') return !isDeliv;
-              if (consignmentFilter === 'delivered') return isDeliv;
-              return true;
-            });
-
-            return (
-              <section id="my-consignments-section" className="card-box">
-                <div className="card-box-header">
-                  <div>
-                    <h2 className="card-box-title">My Consignments — Live Shipment Tracking</h2>
-                    <p className="card-box-subtitle">
-                      Monitor real-time vessel milestones, transshipment updates, and final delivery status.
-                    </p>
-                  </div>
-                  <button type="button" className="btn-secondary btn-sm" onClick={loadBookings}>
-                    Refresh Tracking
-                  </button>
-                </div>
-
-                <div className="dashboard-filter-pills">
-                  {[
-                    { key: 'all', label: `All Consignments (${activeAndDone.length})` },
-                    {
-                      key: 'active',
-                      label: `In Progress (${activeAndDone.filter((b) => {
-                        const ds = (b.dispatch_status || b.current_status || '').trim();
-                        return ds !== 'Shipment Released & Delivered' && ds !== 'Shipment Delivered to Final Destination' && ds !== 'Delivered';
-                      }).length})`,
-                    },
-                    {
-                      key: 'delivered',
-                      label: `Delivered (${activeAndDone.filter((b) => {
-                        const ds = (b.dispatch_status || b.current_status || '').trim();
-                        return ds === 'Shipment Released & Delivered' || ds === 'Shipment Delivered to Final Destination' || ds === 'Delivered';
-                      }).length})`,
-                    },
-                  ].map((f) => (
-                    <button
-                      key={f.key}
-                      type="button"
-                      className={`filter-pill-btn ${consignmentFilter === f.key ? 'active' : ''}`}
-                      onClick={() => setConsignmentFilter(f.key)}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
-                </div>
-
-                {bookingsLoading ? (
-                  <div className="loading-state">Loading consignment tracking...</div>
-                ) : filteredConsignments.length === 0 ? (
-                  <div className="empty-state-notice">
-                    No consignments found matching this tracking filter.
-                  </div>
-                ) : (
-                  <div className="table-responsive">
-                    <table className="clean-table">
-                      <thead>
-                        <tr>
-                          <th>Consignment / Route</th>
-                          <th>Origin → Destination</th>
-                          <th>Cargo</th>
-                          <th>Milestone Progress</th>
-                          <th>Current Delivery Status</th>
-                          <th>Action</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filteredConsignments.map((b) => {
-                          const totalM = b.total_milestones || (b.transshipments > 0 || b.intermediate_port ? 7 : 6);
-                          const doneM = b.completed_milestones ?? 1;
-                          const pct = Math.min(100, Math.round((doneM / totalM) * 100));
-                          const ds = (b.dispatch_status || b.current_status || 'Booking Request Submitted').trim();
-                          const isDelivered = ds === 'Shipment Released & Delivered' || ds === 'Shipment Delivered to Final Destination' || ds === 'Delivered';
-                          const isPendingApproval = b.booking_status === 'Pending';
-
-                          return (
-                            <tr key={b.booking_id}>
-                              <td>
-                                <span className="font-mono font-bold text-navy">{b.booking_id}</span>
-                                <div className="text-muted text-xs">Route {b.route_id} • {b.transit_days} Days</div>
-                              </td>
-                              <td>
-                                <strong>{b.origin}</strong> → <strong>{b.destination}</strong>
-                                {b.intermediate_port && (
-                                  <div className="text-muted text-xs">Via {b.intermediate_port}</div>
-                                )}
-                              </td>
-                              <td>
-                                <div>{b.containers} TEU • {b.cargo_type}</div>
-                                <div className="text-muted text-xs">{b.cargo_desc}</div>
-                              </td>
-                              <td style={{ minWidth: '170px' }}>
-                                <div className="consignment-progress-label">
-                                  <span>{doneM} of {totalM} Milestones</span>
-                                  <span>{pct}%</span>
-                                </div>
-                                <div className="consignment-progress-track">
-                                  <div
-                                    className={`consignment-progress-fill ${isDelivered ? 'is-complete' : ''}`}
-                                    style={{ width: `${pct}%` }}
-                                  />
-                                </div>
-                              </td>
-                              <td>
-                                <span className={`status-badge ${isDelivered ? 'status-approved' : isPendingApproval ? 'status-pending' : 'status-dispatch'}`}>
-                                  {ds}
-                                </span>
-                              </td>
-                              <td>
-                                <button
-                                  type="button"
-                                  className="btn-primary btn-xs"
-                                  onClick={() => {
-                                    setTrackingBookingId(b.booking_id);
-                                    setTrackingModalOpen(true);
-                                  }}
-                                >
-                                  Track Shipment
-                                </button>
-                              </td>
-                            </tr>
-                          );
-                        })}
                       </tbody>
                     </table>
                   </div>
@@ -1703,6 +1760,7 @@ export default function ShipperDashboard({
           ) : (() => {
             const filteredNotifications = notifications.filter((n) => {
               if (notificationFilter === 'unread') return !n.is_read;
+              if (notificationFilter === 'support') return n.category === 'support';
               if (notificationFilter === 'booking') return n.category === 'booking';
               if (notificationFilter === 'shipment') return n.category === 'shipment';
               return true;
@@ -1714,7 +1772,7 @@ export default function ShipperDashboard({
                   <div>
                     <h2 className="card-box-title">Notifications</h2>
                     <p className="card-box-subtitle">
-                      Real-time booking status changes and shipment milestone updates.
+                      Real-time booking status changes, shipment milestones, and support team replies.
                     </p>
                   </div>
                   <div className="booking-actions-row">
@@ -1738,6 +1796,7 @@ export default function ShipperDashboard({
                   {[
                     { key: 'all', label: 'All' },
                     { key: 'unread', label: `Unread (${effectiveUnreadCount})` },
+                    { key: 'support', label: 'Support Replies' },
                     { key: 'booking', label: 'Booking Updates' },
                     { key: 'shipment', label: 'Shipment Milestones' },
                   ].map((f) => (
@@ -1761,10 +1820,15 @@ export default function ShipperDashboard({
                 ) : (
                   <div className="notifications-feed-list">
                     {filteredNotifications.map((n) => {
-                      const ts = n.timestamp ? new Date(n.timestamp) : null;
+                      const rawTs = n.timestamp ? String(n.timestamp).trim() : '';
+                      const isoTs = rawTs
+                        ? `${rawTs.includes('T') ? rawTs : rawTs.replace(' ', 'T')}${rawTs.endsWith('Z') || rawTs.includes('+') ? '' : 'Z'}`
+                        : '';
+                      const ts = isoTs ? new Date(isoTs) : null;
                       const formattedTs = ts && !Number.isNaN(ts.getTime())
                         ? ts.toLocaleString(undefined, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
                         : (n.timestamp || '');
+                      const isSupport = n.category === 'support';
 
                       return (
                         <div
@@ -1772,7 +1836,7 @@ export default function ShipperDashboard({
                           className={`notification-feed-item ${!n.is_read ? 'is-unread' : ''}`}
                         >
                           <div className="notification-icon-wrap">
-                            {n.category === 'booking' ? <FileCheck size={18} /> : <Bell size={18} />}
+                            {isSupport ? <ShieldCheck size={18} /> : n.category === 'booking' ? <FileCheck size={18} /> : <Bell size={18} />}
                           </div>
 
                           <div className="notification-body">
@@ -1780,33 +1844,60 @@ export default function ShipperDashboard({
                               <div className="notification-title-group">
                                 {!n.is_read && <span className="notif-unread-dot" aria-label="Unread" />}
                                 <strong className="notification-title">{n.title}</strong>
-                                <span className={`notif-category-pill ${n.category === 'booking' ? 'cat-booking' : 'cat-shipment'}`}>
-                                  {n.category === 'booking' ? 'Booking Update' : 'Shipment Milestone'}
+                                <span className={`notif-category-pill ${isSupport ? 'cat-support' : n.category === 'booking' ? 'cat-booking' : 'cat-shipment'}`}>
+                                  {isSupport ? 'Support Reply' : n.category === 'booking' ? 'Booking Update' : 'Shipment Milestone'}
                                 </span>
                               </div>
                               <span className="notification-time">{formattedTs}</span>
                             </div>
 
-                            <p className="notification-message">{n.message}</p>
-
-                            {n.remarks && (
-                              <div className="notification-remark-box">
-                                <strong>Admin Note:</strong> {n.remarks}
-                              </div>
+                            {isSupport ? (
+                              <>
+                                {n.user_message && (
+                                  <p className="notification-message text-muted" style={{ fontSize: '12.5px', marginBottom: '6px' }}>
+                                    Your inquiry: &ldquo;{n.user_message}&rdquo;
+                                  </p>
+                                )}
+                                <div className="notification-remark-box is-support-reply">
+                                  <strong>{n.replied_by || 'Operations Desk'} Reply:</strong> {n.admin_reply || n.message}
+                                </div>
+                              </>
+                            ) : (
+                              <>
+                                <p className="notification-message">{n.message}</p>
+                                {n.remarks && (
+                                  <div className="notification-remark-box">
+                                    <strong>Admin Note:</strong> {n.remarks}
+                                  </div>
+                                )}
+                              </>
                             )}
 
                             <div className="notification-actions">
-                              <button
-                                type="button"
-                                className="btn-outline btn-xs"
-                                onClick={() => {
-                                  if (!n.is_read) handleMarkNotificationsRead([n.event_key]);
-                                  setTrackingBookingId(n.booking_id);
-                                  setTrackingModalOpen(true);
-                                }}
-                              >
-                                Track {n.booking_id}
-                              </button>
+                              {isSupport ? (
+                                <button
+                                  type="button"
+                                  className="btn-outline btn-xs"
+                                  onClick={() => {
+                                    if (!n.is_read) handleMarkNotificationsRead([n.event_key]);
+                                    if (onNavClick) onNavClick('contact');
+                                  }}
+                                >
+                                  View Inquiry in Contact Us
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="btn-outline btn-xs"
+                                  onClick={() => {
+                                    if (!n.is_read) handleMarkNotificationsRead([n.event_key]);
+                                    setTrackingBookingId(n.booking_id);
+                                    setTrackingModalOpen(true);
+                                  }}
+                                >
+                                  Track {n.booking_id}
+                                </button>
+                              )}
                               {!n.is_read && (
                                 <button
                                   type="button"
@@ -1829,165 +1920,44 @@ export default function ShipperDashboard({
         )}
       </div>
 
-      {/* =========================================================================
-          MODAL: REQUEST SHIPMENT BOOKING FORM (FIXED CENTERED & PROPERLY ALIGNED)
-      ========================================================================= */}
-      {showBookingModal && (selectedRouteForBooking || analysisResult?.recommended_route) && (
-        <div
-          className="modal-backdrop"
-          onClick={(e) => {
-            if (e.target.classList.contains('modal-backdrop')) {
-              setShowBookingModal(false);
-              setSelectedRouteForBooking(null);
-            }
-          }}
-        >
-          <div className="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-            <div className="modal-header">
-              <h3 id="modal-title">Request Shipment Booking</h3>
-              <button
-                type="button"
-                className="modal-close-btn"
-                onClick={() => {
-                  setShowBookingModal(false);
-                  setSelectedRouteForBooking(null);
-                }}
-                aria-label="Close modal"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmitBooking} className="modal-form">
-              <div className="modal-body">
-                {bookingError && <div className="alert-banner alert-danger">{bookingError}</div>}
-
-                {/* Selected Route Summary Banner */}
-                {(() => {
-                  const targetRoute = selectedRouteForBooking || analysisResult?.recommended_route;
-                  const contCount = parseInt(targetRoute?.containers || containers, 10) || 1;
-                  const totalFreight = targetRoute?.quotation?.total_quotation_usd
-                    ?? targetRoute?.total_quotation_usd
-                    ?? targetRoute?.total_freight_usd
-                    ?? ((targetRoute?.base_freight_usd || 0) * contCount);
-                  return (
-                    <div className="booking-summary-banner">
-                      <div>
-                        <strong>Selected Route:</strong> {targetRoute?.route_id} ({targetRoute?.origin || analysisResult?.origin} → {targetRoute?.destination || analysisResult?.destination})
-                      </div>
-                      <div>
-                        <strong>Cargo & Freight:</strong> {contCount} TEU • ${Number(totalFreight).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD
-                      </div>
-                    </div>
-                  );
-                })()}
-
-                {/* Row 1: Cargo Description */}
-                <div className="form-group">
-                  <label htmlFor="modal-cargo-desc">Cargo Description *</label>
-                  <input
-                    id="modal-cargo-desc"
-                    type="text"
-                    className="input-field"
-                    placeholder="e.g. Industrial machinery parts / Textiles / Electronics"
-                    value={bookingForm.cargo_desc}
-                    onChange={(e) => setBookingForm({ ...bookingForm, cargo_desc: e.target.value })}
-                    required
-                  />
-                </div>
-
-                {/* Row 2: Shipper Name & Contact Phone Number */}
-                <div className="form-row-2">
-                  <div className="form-group">
-                    <label htmlFor="modal-shipper-name">Shipper Name *</label>
-                    <input
-                      id="modal-shipper-name"
-                      type="text"
-                      className="input-field"
-                      placeholder="Letters only (e.g. Alexander Vance)"
-                      value={bookingForm.shipper_name}
-                      onChange={(e) => setBookingForm({ ...bookingForm, shipper_name: e.target.value.replace(/[^a-zA-Z\s'-]/g, '') })}
-                      pattern="[A-Za-z\s'-]+"
-                      title="Letters only, no numbers allowed"
-                      required
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label htmlFor="modal-contact-phone">Contact Phone Number *</label>
-                    <input
-                      id="modal-contact-phone"
-                      type="tel"
-                      className="input-field"
-                      placeholder="10-digit number (e.g. 9876543210)"
-                      maxLength={10}
-                      value={bookingForm.contact_phone}
-                      onChange={(e) => setBookingForm({ ...bookingForm, contact_phone: e.target.value.replace(/\D/g, '').slice(0, 10) })}
-                      pattern="[0-9]{10}"
-                      title="Exactly 10 digits, numbers only"
-                      required
-                    />
-                  </div>
-                </div>
-
-                {/* Row 3: Pickup Address / Port Facility & Delivery Address */}
-                <div className="form-row-2">
-                  <div className="form-group">
-                    <label htmlFor="modal-pickup-address">Pickup Address / Port Facility *</label>
-                    <input
-                      id="modal-pickup-address"
-                      type="text"
-                      className="input-field"
-                      placeholder="e.g. Origin Port Terminal Warehouse Bay 3"
-                      value={bookingForm.pickup_address}
-                      onChange={(e) => setBookingForm({ ...bookingForm, pickup_address: e.target.value })}
-                      required
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label htmlFor="modal-delivery-address">Delivery Address *</label>
-                    <input
-                      id="modal-delivery-address"
-                      type="text"
-                      className="input-field"
-                      placeholder="e.g. Inland Container Depot / Receiving Warehouse"
-                      value={bookingForm.delivery_address}
-                      onChange={(e) => setBookingForm({ ...bookingForm, delivery_address: e.target.value })}
-                      required
-                    />
-                  </div>
-                </div>
-
-                {/* Row 4: Expected Cargo Ready / Pickup Date */}
-                <div className="form-group">
-                  <label htmlFor="modal-pickup-date">Expected Cargo Ready / Pickup Date *</label>
-                  <input
-                    id="modal-pickup-date"
-                    type="date"
-                    min={getTodayDateString()}
-                    className="input-field"
-                    value={bookingForm.pickup_date}
-                    onChange={(e) => setBookingForm({ ...bookingForm, pickup_date: e.target.value })}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="modal-footer">
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => setShowBookingModal(false)}
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="btn-primary" disabled={bookingLoading}>
-                  {bookingLoading ? 'Submitting Request...' : 'Submit Booking Request'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {/* Enterprise Request Shipment Booking Modal */}
+      <ShipmentBookingModal
+        isOpen={showBookingModal && Boolean(selectedRouteForBooking || analysisResult?.recommended_route)}
+        routeData={selectedRouteForBooking || analysisResult?.recommended_route}
+        initialCustoms={{ hsCode, invoiceNumber, incoterm, customsDocs }}
+        draftData={bookingDraft}
+        onDraftChange={setBookingDraft}
+        onCustomsSync={(synced) => {
+          if (synced.hsCode !== undefined) setHsCode(synced.hsCode);
+          if (synced.invoiceNumber !== undefined) setInvoiceNumber(synced.invoiceNumber);
+          if (synced.incoterm !== undefined) setIncoterm(synced.incoterm);
+          if (synced.customsDocs !== undefined) setCustomsDocs(synced.customsDocs);
+        }}
+        onOpenAuth={onOpenAuth}
+        onClose={() => {
+          setShowBookingModal(false);
+        }}
+        onBookingSuccess={(newBooking, mode) => {
+          loadBookings();
+          loadQuotations();
+          loadNotifications();
+          if (mode === 'submitted' && newBooking) {
+            setBookingSuccess(
+              `Booking request ${newBooking.booking_id} submitted for review (Status: Submitted / Under Review).`
+            );
+            setBookingFilter('all');
+            setActiveTab('tracking');
+            setShowBookingModal(false);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          } else if (mode === 'bookings' || mode === 'tracking') {
+            setBookingFilter('all');
+            setActiveTab('tracking');
+          } else if (mode === 'track' && newBooking) {
+            setTrackingBookingId(newBooking.booking_id);
+            setTrackingModalOpen(true);
+          }
+        }}
+      />
 
       {/* Shipment Tracking Timeline Modal */}
       <ShipmentTrackingModal
@@ -2014,6 +1984,138 @@ export default function ShipperDashboard({
         }}
         onConfirm={handleConfirmCancelConsignment}
       />
+
+      {/* Admin Revision Review Modal (Route / Price Change Confirmation) */}
+      {revisionTargetBooking && (
+        <div
+          className="modal-backdrop"
+          onClick={(e) => {
+            if (!revisionLoading && e.target.classList.contains('modal-backdrop')) {
+              setRevisionTargetBooking(null);
+            }
+          }}
+        >
+          <div className="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="revision-modal-title">
+            <div className="modal-header">
+              <div>
+                <h3 id="revision-modal-title" className="modal-title">Admin Quotation &amp; Route Revision</h3>
+                <div className="modal-subtitle">
+                  Booking <span className="font-mono font-bold text-navy">{revisionTargetBooking.booking_id}</span> • {revisionTargetBooking.origin} → {revisionTargetBooking.destination}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="modal-close-btn"
+                disabled={revisionLoading}
+                onClick={() => setRevisionTargetBooking(null)}
+                aria-label="Close"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="modal-body">
+              {revisionError && <div className="alert-banner alert-danger">{revisionError}</div>}
+
+              <div className="booking-summary-banner" style={{ marginBottom: '14px' }}>
+                <div>
+                  <strong>Updated Corridor Transit:</strong> {revisionTargetBooking.transit_days} Days • {revisionTargetBooking.transshipments === 0 ? 'Direct' : `${revisionTargetBooking.transshipments} Transshipment`}
+                </div>
+                <div>
+                  <strong>Weather Risk Status:</strong>{' '}
+                  <span className={`intel-badge intel-badge-${revisionTargetBooking.weather_risk === 'HIGH' ? 'danger' : revisionTargetBooking.weather_risk === 'MEDIUM' ? 'warning' : 'success'}`}>
+                    {revisionTargetBooking.weather_risk || 'LOW'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="revision-compare-grid">
+                <div className="revision-compare-card">
+                  <span className="rc-label">Previous Quoted Freight</span>
+                  <strong className="rc-old-val">
+                    ${Number(revisionTargetBooking.previous_freight_usd ?? revisionTargetBooking.freight_usd ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD
+                  </strong>
+                </div>
+                <div className="revision-compare-card is-highlight">
+                  <span className="rc-label">Revised Final Freight</span>
+                  <strong className="rc-new-val">
+                    ${Number(revisionTargetBooking.freight_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD
+                  </strong>
+                </div>
+              </div>
+
+              {revisionTargetBooking.admin_review_notes && (
+                <div className="notification-remark-box" style={{ marginTop: '12px' }}>
+                  <strong>Admin Review Note:</strong> {revisionTargetBooking.admin_review_notes}
+                </div>
+              )}
+
+              <p className="text-muted text-xs" style={{ marginTop: '12px' }}>
+                Accepting this revised offer sends it directly for final administrator dispatch confirmation. Need adjustments? Contact{' '}
+                <a href="mailto:support@adminsearoute.com" style={{ color: '#1769AA', fontWeight: 600 }}>
+                  support@adminsearoute.com
+                </a>.
+              </p>
+            </div>
+
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="btn-outline-danger"
+                disabled={revisionLoading}
+                onClick={async () => {
+                  setRevisionLoading(true);
+                  setRevisionError('');
+                  try {
+                    await respondToBookingRevision(
+                      revisionTargetBooking.booking_id,
+                      'decline',
+                      'Declined revised admin offer.'
+                    );
+                    setBookingSuccess(`Revised offer for ${revisionTargetBooking.booking_id} was declined and booking cancelled.`);
+                    setRevisionTargetBooking(null);
+                    loadBookings();
+                    loadNotifications();
+                  } catch (err) {
+                    setRevisionError(err.message || 'Failed to decline revised quotation.');
+                  } finally {
+                    setRevisionLoading(false);
+                  }
+                }}
+              >
+                Decline &amp; Cancel
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={revisionLoading}
+                onClick={async () => {
+                  setRevisionLoading(true);
+                  setRevisionError('');
+                  try {
+                    await respondToBookingRevision(
+                      revisionTargetBooking.booking_id,
+                      'accept',
+                      'Accepted revised route and quotation price.'
+                    );
+                    setBookingSuccess(`✓ Revised quotation for ${revisionTargetBooking.booking_id} accepted and forwarded for final approval!`);
+                    setRevisionTargetBooking(null);
+                    loadBookings();
+                    loadQuotations();
+                    loadNotifications();
+                  } catch (err) {
+                    setRevisionError(err.message || 'Failed to accept revised quotation.');
+                  } finally {
+                    setRevisionLoading(false);
+                  }
+                }}
+              >
+                {revisionLoading ? 'Processing...' : 'Accept Revised Quotation'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

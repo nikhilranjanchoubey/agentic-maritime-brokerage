@@ -87,7 +87,7 @@ export default function AccountProfileModal({ isOpen, onClose }) {
   if (!isOpen || !user) return null;
 
   const isAdminUser = user.role === 'admin';
-  const roleLabel = isAdminUser ? 'Port Administrator' : 'Shipper';
+  const roleLabel = isAdminUser ? 'Administrator' : 'Customer';
   const displayFullName =
     `${firstName} ${lastName}`.trim() || user.full_name || user.email?.split('@')[0] || 'User';
   const avatarInitial = displayFullName.charAt(0).toUpperCase();

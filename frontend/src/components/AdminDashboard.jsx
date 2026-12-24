@@ -7,14 +7,23 @@ import {
   RotateCcw,
   PackageOpen,
   Filter,
+  CloudRain,
+  ShieldCheck,
+  MessageSquare,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
   fetchAdminStats,
   fetchAdminAnalytics,
   fetchAdminUsers,
+  fetchAdminUserDetails,
+  updateAdminUser,
   toggleAdminUserStatus,
   deleteAdminUser,
+  fetchAdminInquiries,
+  fetchAdminInquiryDetail,
+  replyAdminInquiry,
+  deleteAdminInquiry,
   fetchAdminRoutes,
   addAdminRoute,
   updateAdminRoute,
@@ -23,6 +32,8 @@ import {
   addAdminPricing,
   updateAdminPricing,
   deleteAdminPricing,
+  fetchAdminWeather,
+  fetchAdminCustoms,
   fetchAdminShipments,
   fetchPendingAdminShipments,
   approveAdminShipment,
@@ -43,6 +54,9 @@ import ShipmentTrackingModal, {
 import AccountProfileModal from './AccountProfileModal';
 import AdminAnalyticsSection from './AdminAnalyticsCharts';
 import CancelShipmentModal from './CancelShipmentModal';
+import AdminShipmentBreakdownModal from './AdminShipmentBreakdownModal';
+import AdminShipmentReviewModal from './AdminShipmentReviewModal';
+import { AdminWeatherDatasetTab, AdminCustomsDatasetTab } from './AdminWeatherCustomsTabs';
 
 const SHIPMENT_STAGES = UNIFIED_MAIN_MILESTONES;
 
@@ -138,6 +152,9 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
   const activeTab = controlledTab ?? internalTab;
   const setActiveTab = (tab) => {
     setInternalTab(tab);
+    if (tab !== 'shippers') {
+      setSelectedUserDetailPage(null);
+    }
     if (onTabChange) onTabChange(tab);
   };
 
@@ -194,8 +211,10 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
   const [routeModalLoading, setRouteModalLoading] = useState(false);
   const [routeModalError, setRouteModalError] = useState('');
 
-  // Route & Pricing Management Sub-Tab: 'routes' | 'pricing'
+  // Route, Pricing, Weather & Customs Management Sub-Tab: 'routes' | 'pricing' | 'weather' | 'customs'
   const [routePricingSubTab, setRoutePricingSubTab] = useState('routes');
+  const [weatherTotal, setWeatherTotal] = useState(0);
+  const [customsTotal, setCustomsTotal] = useState(0);
 
   // Pricing Management State (pricing.csv)
   const [pricingList, setPricingList] = useState([]);
@@ -228,6 +247,22 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
   const [shippersLoading, setShippersLoading] = useState(false);
   const [shipperError, setShipperError] = useState('');
   const [shipperSuccess, setShipperSuccess] = useState('');
+  const [selectedUserDetailPage, setSelectedUserDetailPage] = useState(null);
+  const [userDetailLoading, setUserDetailLoading] = useState(false);
+  const [userDetailError, setUserDetailError] = useState('');
+  const [editingUser, setEditingUser] = useState(null);
+  const [userEditForm, setUserEditForm] = useState({
+    full_name: '',
+    email: '',
+    phone: '',
+    company: '',
+    address: '',
+    country: '',
+    role: 'user',
+    status: 'Active',
+  });
+  const [userModalLoading, setUserModalLoading] = useState(false);
+  const [userModalError, setUserModalError] = useState('');
 
   // Tracking Modal State
   const [trackingModalOpen, setTrackingModalOpen] = useState(false);
@@ -239,6 +274,19 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
   const [rejectTargetShipment, setRejectTargetShipment] = useState(null);
   const [rejectLoading, setRejectLoading] = useState(false);
   const [rejectError, setRejectError] = useState('');
+  const [breakdownBookingId, setBreakdownBookingId] = useState(null);
+  const [reviewBookingId, setReviewBookingId] = useState(null);
+
+  // Customer Support Inquiries State
+  const [inquiries, setInquiries] = useState([]);
+  const [openInquiriesCount, setOpenInquiriesCount] = useState(0);
+  const [inquiriesLoading, setInquiriesLoading] = useState(false);
+  const [inquiryFilter, setInquiryFilter] = useState('All');
+  const [inquiryDetailModal, setInquiryDetailModal] = useState(null);
+  const [inquiryDetailLoading, setInquiryDetailLoading] = useState(false);
+  const [inquiryReplyText, setInquiryReplyText] = useState('');
+  const [inquiryReplySending, setInquiryReplySending] = useState(false);
+  const [inquiryReplyError, setInquiryReplyError] = useState('');
 
   // Clear notifications on tab switch or logout
   useEffect(() => {
@@ -544,6 +592,23 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
     }
   };
 
+  const loadInquiries = async (statusFilterVal = inquiryFilter) => {
+    setInquiriesLoading(true);
+    try {
+      const data = await fetchAdminInquiries(statusFilterVal === 'All' ? '' : statusFilterVal);
+      setInquiries(data?.inquiries || []);
+      setOpenInquiriesCount(Number(data?.open_count || 0));
+    } catch (err) {
+      setActionError(err.message || 'Failed to load customer inquiries.');
+    } finally {
+      setInquiriesLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchAdminInquiries('').then((d) => setOpenInquiriesCount(Number(d?.open_count || 0))).catch(() => {});
+  }, []);
+
   useEffect(() => {
     if (activeTab === 'dashboard') {
       loadDashboardData();
@@ -552,8 +617,12 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
     } else if (activeTab === 'routes') {
       loadRoutes();
       loadPricing();
+      fetchAdminWeather({ page: 1, limit: 1 }).then((d) => setWeatherTotal(d.total_records || 0)).catch(() => {});
+      fetchAdminCustoms({ page: 1, limit: 1 }).then((d) => setCustomsTotal(d.total_records || 0)).catch(() => {});
     } else if (activeTab === 'shippers') {
       loadShippers();
+    } else if (activeTab === 'inquiries') {
+      loadInquiries(inquiryFilter);
     }
   }, [activeTab]);
 
@@ -561,7 +630,7 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
     if (activeTab === 'routes') {
       if (routePricingSubTab === 'routes') {
         loadRoutes();
-      } else {
+      } else if (routePricingSubTab === 'pricing') {
         loadPricing();
       }
     }
@@ -916,6 +985,148 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
     }
   };
 
+  // View / Edit Registered User Handlers
+  const loadSelectedUserDetail = async (userId) => {
+    setUserDetailLoading(true);
+    setUserDetailError('');
+    try {
+      const detail = await fetchAdminUserDetails(userId);
+      setSelectedUserDetailPage(detail);
+    } catch (err) {
+      setUserDetailError(err.message || 'Failed to load full customer details.');
+    } finally {
+      setUserDetailLoading(false);
+    }
+  };
+
+  const handleOpenViewUser = (u) => {
+    if (!u || u.role === 'admin' || u.id === currentAdmin?.id) return;
+    setSelectedUserDetailPage({ user: u, quotations: [], bookings: [], inquiries: [], summary: null });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    loadSelectedUserDetail(u.id);
+  };
+
+  const handleOpenEditUser = (u) => {
+    if (!u || u.role === 'admin' || u.id === currentAdmin?.id) return;
+    setUserModalError('');
+    setUserEditForm({
+      full_name: u.full_name || '',
+      email: u.email || '',
+      phone: u.phone || '',
+      company: u.company || '',
+      address: u.address || '',
+      country: u.country || '',
+      role: u.role || 'user',
+      status: u.status || 'Active',
+    });
+    setEditingUser(u);
+  };
+
+  const handleSaveAdminUser = async (e) => {
+    e.preventDefault();
+    if (!editingUser || userModalLoading) return;
+    setUserModalError('');
+
+    const cleanName = userEditForm.full_name.trim();
+    const cleanEmail = userEditForm.email.trim();
+    const cleanPhone = userEditForm.phone.trim();
+
+    if (!cleanName || cleanName.length < 2) {
+      setUserModalError('Full Name is required (minimum 2 characters).');
+      return;
+    }
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+      setUserModalError('Please enter a valid Email ID.');
+      return;
+    }
+    if (cleanPhone && !/^\d{10}$/.test(cleanPhone)) {
+      setUserModalError('Mobile Number must be 10 digits (or leave blank).');
+      return;
+    }
+
+    setUserModalLoading(true);
+    try {
+      const savedUserId = editingUser.id;
+      const res = await updateAdminUser(savedUserId, {
+        full_name: cleanName,
+        email: cleanEmail,
+        phone: cleanPhone,
+        company: userEditForm.company.trim(),
+        address: userEditForm.address.trim(),
+        country: userEditForm.country.trim(),
+        role: userEditForm.role,
+        status: userEditForm.status,
+      });
+      setShipperSuccess(res.message || `Personal details for "${cleanName}" (#${savedUserId}) updated successfully.`);
+      setEditingUser(null);
+      loadShippers();
+      if (selectedUserDetailPage?.user?.id === savedUserId) {
+        loadSelectedUserDetail(savedUserId);
+      }
+    } catch (err) {
+      setUserModalError(err.message || 'Failed to update personal details.');
+    } finally {
+      setUserModalLoading(false);
+    }
+  };
+
+  // Open & Reply to Customer Support Inquiry
+  const handleOpenInquiryDetail = async (ticketRef) => {
+    setInquiryReplyError('');
+    setInquiryReplyText('');
+    setInquiryDetailLoading(true);
+    setInquiryDetailModal({ inquiry: { ticket_ref: ticketRef }, user_profile: null, quotations: [] });
+    try {
+      const detail = await fetchAdminInquiryDetail(ticketRef);
+      setInquiryDetailModal(detail);
+      setInquiryReplyText(detail?.inquiry?.admin_reply || '');
+    } catch (err) {
+      setInquiryReplyError(err.message || 'Failed to load inquiry details.');
+    } finally {
+      setInquiryDetailLoading(false);
+    }
+  };
+
+  const handleSendInquiryReply = async (e) => {
+    e.preventDefault();
+    if (!inquiryDetailModal?.inquiry?.ticket_ref || inquiryReplySending) return;
+    setInquiryReplyError('');
+    const cleanReply = inquiryReplyText.trim();
+    if (cleanReply.length < 2) {
+      setInquiryReplyError('Please enter a reply message (at least 2 characters).');
+      return;
+    }
+    setInquiryReplySending(true);
+    try {
+      const res = await replyAdminInquiry(inquiryDetailModal.inquiry.ticket_ref, cleanReply);
+      setActionMessage(res.message || `Reply sent for ${inquiryDetailModal.inquiry.ticket_ref}.`);
+      setInquiryDetailModal(null);
+      setInquiryReplyText('');
+      loadInquiries(inquiryFilter);
+    } catch (err) {
+      setInquiryReplyError(err.message || 'Failed to send reply.');
+    } finally {
+      setInquiryReplySending(false);
+    }
+  };
+
+  const handleDeleteInquiry = async (ticketRef) => {
+    if (!ticketRef) return;
+    if (!window.confirm(`Permanently remove inquiry ${ticketRef} from Customer Support Inquiries?`)) {
+      return;
+    }
+    try {
+      const res = await deleteAdminInquiry(ticketRef);
+      setActionMessage(res.message || `Inquiry ${ticketRef} removed.`);
+      if (inquiryDetailModal?.inquiry?.ticket_ref === ticketRef) {
+        setInquiryDetailModal(null);
+      }
+      loadInquiries(inquiryFilter);
+    } catch (err) {
+      setActionMessage(err.message || 'Failed to delete inquiry.');
+    }
+  };
+
   // Toggle Shipper Status
   const handleToggleShipperStatus = async (userId, userName, currentStatus) => {
     const isActivating = currentStatus && currentStatus.toLowerCase() !== 'active';
@@ -984,14 +1195,25 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
             className={`admin-nav-btn ${activeTab === 'routes' ? 'active' : ''}`}
             onClick={() => setActiveTab('routes')}
           >
-            Route & Pricing Management
+            Data Management
           </button>
           <button
             type="button"
             className={`admin-nav-btn ${activeTab === 'shippers' ? 'active' : ''}`}
             onClick={() => setActiveTab('shippers')}
           >
-            Registered Shippers
+            Registered Users
+          </button>
+          <button
+            type="button"
+            className={`admin-nav-btn ${activeTab === 'inquiries' ? 'active' : ''}`}
+            onClick={() => setActiveTab('inquiries')}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+          >
+            <span>Inquiries</span>
+            {openInquiriesCount > 0 && (
+              <span className="nav-unread-badge">{openInquiriesCount > 99 ? '99+' : openInquiriesCount}</span>
+            )}
           </button>
         </nav>
 
@@ -1170,7 +1392,7 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
                 type="button"
                 className="stat-card stat-card-clickable stat-highlight-blue"
                 onClick={() => handleDashboardDrillDown('routes', { subTab: 'routes' })}
-                title="Open Route & Pricing Management"
+                title="Open Data Management"
               >
                 <div className="stat-card-top">
                   <span className="stat-title">Total Routes</span>
@@ -1184,10 +1406,10 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
                 type="button"
                 className="stat-card stat-card-clickable stat-highlight-teal"
                 onClick={() => handleDashboardDrillDown('shippers')}
-                title="Open Registered Shippers"
+                title="Open Registered Users"
               >
                 <div className="stat-card-top">
-                  <span className="stat-title">Registered Shippers</span>
+                  <span className="stat-title">Registered Users</span>
                   <span className="stat-action-hint">Accounts →</span>
                 </div>
                 <div className="stat-number">{statsLoading ? '...' : (stats?.registered_shippers ?? stats?.total_users ?? 0)}</div>
@@ -1236,7 +1458,7 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
 
               {queueLoading ? (
                 <div className="loading-state">Loading pending shipment requests...</div>
-              ) : pendingQueue.filter((req) => req.booking_status === 'Pending').length === 0 ? (
+              ) : pendingQueue.filter((req) => req.booking_status === 'Pending' || req.booking_status === 'Revision Proposed').length === 0 ? (
                 <div className="empty-state-notice">
                   No pending shipment requests.
                 </div>
@@ -1248,34 +1470,69 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
                         <th>Booking ID</th>
                         <th>Shipper</th>
                         <th>Trade Lane</th>
-                        <th>Cargo</th>
+                        <th>Cargo &amp; Risk</th>
                         <th>Total Cost</th>
                         <th>Actions</th>
                       </tr>
                     </thead>
                     <tbody>
                       {pendingQueue
-                        .filter((req) => req.booking_status === 'Pending')
-                        .map((req) => (
+                        .filter((req) => req.booking_status === 'Pending' || req.booking_status === 'Revision Proposed')
+                        .map((req) => {
+                          const isRev = req.booking_status === 'Revision Proposed';
+                          const isHighWeather = String(req.weather_risk || '').toUpperCase() === 'HIGH';
+                          const isCustomsFlag = ['WARNING', 'RESTRICTED'].includes(String(req.customs_status || '').toUpperCase());
+                          return (
                           <tr key={req.booking_id}>
-                            <td className="font-mono font-bold text-navy">{req.booking_id}</td>
+                            <td>
+                              <span className="font-mono font-bold text-navy">{req.booking_id}</span>
+                              {isRev && <div className="text-xs" style={{ color: '#B45309', fontWeight: 600 }}>Awaiting Customer Review</div>}
+                              {req.user_review_status === 'Accepted by Customer' && (
+                                <div className="text-xs" style={{ color: '#15803D', fontWeight: 600 }}>Customer Accepted Revision</div>
+                              )}
+                            </td>
                             <td>
                               <strong>{req.shipper_name || 'Shipper'}</strong>
                               <div className="text-muted text-xs">{req.user_email}</div>
                             </td>
                             <td>
                               <strong>{req.origin}</strong> → <strong>{req.destination}</strong>
-                              <div className="text-muted text-xs">Transit: {req.transit_days} Days</div>
+                              <div className="text-muted text-xs">{req.route_id} • Transit: {req.transit_days} Days</div>
                             </td>
                             <td>
-                              <div>{req.cargo_type}</div>
-                              <div className="text-muted text-xs">{req.containers} TEU</div>
+                              <div>{req.cargo_type} ({req.containers} TEU)</div>
+                              <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginTop: '3px' }}>
+                                {isHighWeather && <span className="intel-badge intel-badge-danger">HIGH WEATHER RISK</span>}
+                                {isCustomsFlag && <span className="intel-badge intel-badge-warning">Customs: {req.customs_status}</span>}
+                                {req.hs_code && <span className="text-muted text-xs font-mono">HS {req.hs_code}</span>}
+                              </div>
                             </td>
                             <td>
                               <strong className="text-navy">${Number(req.freight_usd || 0).toLocaleString()}</strong>
+                              {req.profit_usd !== null && req.profit_usd !== undefined && (
+                                <div className="text-xs" style={{ color: '#15803D', fontWeight: 600 }}>
+                                  Profit: ${Number(req.profit_usd).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                </div>
+                              )}
                             </td>
                             <td>
                               <div className="btn-group-row">
+                                <button
+                                  type="button"
+                                  className="btn-primary btn-xs"
+                                  onClick={() => setReviewBookingId(req.booking_id)}
+                                  title="Modify route, adjust final price/profit, or re-route high weather risk"
+                                >
+                                  Review &amp; Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn-outline btn-xs"
+                                  onClick={() => setBreakdownBookingId(req.booking_id)}
+                                  title="View full pricing, weather & customs breakdown"
+                                >
+                                  Breakdown
+                                </button>
                                 <button
                                   type="button"
                                   className="btn-success btn-xs"
@@ -1295,7 +1552,8 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
                               </div>
                             </td>
                           </tr>
-                        ))}
+                          );
+                        })}
                     </tbody>
                   </table>
                 </div>
@@ -1391,7 +1649,7 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
                 <div className="shipment-status-group">
                   <span className="filter-row-label">Booking Status</span>
                   <div className="segmented-filter-track" role="group" aria-label="Filter by booking status">
-                    {['All', 'Pending', 'Approved', 'Rejected', 'Cancelled'].map((status) => (
+                    {['All', 'Pending', 'Revision Proposed', 'Approved', 'Rejected', 'Cancelled'].map((status) => (
                       <button
                         key={status}
                         type="button"
@@ -1476,6 +1734,7 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
                         const dStatus = (s.dispatch_status || '').trim();
                         const normDispatch = normalizeStatusName(dStatus, '', bStatus);
                         const isPending = bStatus === 'Pending';
+                        const isRevisionProposed = bStatus === 'Revision Proposed';
                         const isApproved = bStatus === 'Approved';
                         const isRejected = bStatus === 'Rejected';
                         const isCancelled = bStatus === 'Cancelled' || dStatus.toLowerCase().includes('cancelled') || normDispatch.toLowerCase().includes('cancel');
@@ -1497,11 +1756,17 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
                                 {s.containers} TEU{s.cargo_desc ? ` • ${s.cargo_desc}` : ''}
                               </div>
                             </td>
-                            <td className="col-route font-mono text-xs">{s.route_id || 'R-DIR'}</td>
+                            <td className="col-route font-mono text-xs">
+                              {s.route_id || 'R-DIR'}
+                              {String(s.weather_risk || '').toUpperCase() === 'HIGH' && (
+                                <div><span className="intel-badge intel-badge-danger" style={{ fontSize: '10px', padding: '1px 5px' }}>HIGH RISK</span></div>
+                              )}
+                            </td>
                             <td className="col-transit">{s.transit_days} Days</td>
                             <td className="col-cost"><strong className="text-navy">${Number(s.freight_usd || 0).toLocaleString()}</strong></td>
                             <td className="col-status">
                               <span className={`status-badge ${
+                                isRevisionProposed ? 'status-warning' :
                                 isPending ? 'status-pending' :
                                 isApproved ? 'status-approved' :
                                 isCancelled ? 'status-cancelled' :
@@ -1521,8 +1786,16 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
                             </td>
                             <td className="col-actions">
                               <div className="btn-group-row">
-                                {isPending && (
+                                {(isPending || isRevisionProposed) && (
                                   <>
+                                    <button
+                                      type="button"
+                                      className="btn-primary btn-xs"
+                                      onClick={() => setReviewBookingId(s.booking_id)}
+                                      title="Modify route, adjust final price/profit, or re-route high weather risk"
+                                    >
+                                      Review &amp; Edit
+                                    </button>
                                     <button
                                       type="button"
                                       className="btn-success btn-xs"
@@ -1590,6 +1863,14 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
                                     View Details
                                   </button>
                                 )}
+                                <button
+                                  type="button"
+                                  className="btn-secondary btn-xs"
+                                  onClick={() => setBreakdownBookingId(s.booking_id)}
+                                  title="View pricing, profit economics, weather & customs breakdown"
+                                >
+                                  Breakdown
+                                </button>
                               </div>
                             </td>
                           </tr>
@@ -1611,9 +1892,9 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
             <div className="section-header-block">
               <div className="header-flex">
                 <div>
-                  <h2>Route & Pricing Management</h2>
+                  <h2>Data Management</h2>
                   <p className="section-desc">
-                    Comprehensive dataset governance for active shipping corridors and commercial freight pricing parameters.
+                    Comprehensive dataset governance for shipping corridors (routes.csv), pricing margins (pricing.csv), marine weather (weather.csv), and customs compliance (customs.csv).
                   </p>
                 </div>
               </div>
@@ -1638,6 +1919,24 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
                 <Calculator size={16} />
                 <span>Pricing Surcharges & Margins</span>
                 <span className="dataset-count-badge">{pricingTotal || 0}</span>
+              </button>
+              <button
+                type="button"
+                className={`dataset-tab-btn ${routePricingSubTab === 'weather' ? 'active' : ''}`}
+                onClick={() => setRoutePricingSubTab('weather')}
+              >
+                <CloudRain size={16} />
+                <span>Weather Dataset (weather.csv)</span>
+                <span className="dataset-count-badge">{weatherTotal || 0}</span>
+              </button>
+              <button
+                type="button"
+                className={`dataset-tab-btn ${routePricingSubTab === 'customs' ? 'active' : ''}`}
+                onClick={() => setRoutePricingSubTab('customs')}
+              >
+                <ShieldCheck size={16} />
+                <span>Customs Dataset (customs.csv)</span>
+                <span className="dataset-count-badge">{customsTotal || 0}</span>
               </button>
             </div>
 
@@ -1942,18 +2241,31 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
                 </div>
               </>
             )}
+
+            {/* SUB-TAB 3: WEATHER CSV MANAGEMENT */}
+            {routePricingSubTab === 'weather' && (
+              <AdminWeatherDatasetTab onCountChange={setWeatherTotal} />
+            )}
+
+            {/* SUB-TAB 4: CUSTOMS CSV MANAGEMENT */}
+            {routePricingSubTab === 'customs' && (
+              <AdminCustomsDatasetTab onCountChange={setCustomsTotal} />
+            )}
           </div>
         )}
 
         {/* =========================================================================
-            SECTION 3.4: REGISTERED SHIPPERS
+            SECTION 3.4: REGISTERED USERS (TABLE OR FULL CUSTOMER DETAIL PAGE)
         ========================================================================= */}
-        {activeTab === 'shippers' && (
+        {activeTab === 'shippers' && !selectedUserDetailPage && (
           <div className="admin-section">
             <div className="section-header-block">
-              <h2>Registered Shippers & Users</h2>
+              <h2>Registered Users</h2>
               <p className="section-desc">Commercial customer accounts and authorization governance.</p>
             </div>
+
+            {shipperSuccess && <div className="alert-banner alert-success mt-3">{shipperSuccess}</div>}
+            {shipperError && <div className="alert-banner alert-danger mt-3">{shipperError}</div>}
 
             <div className="card-box mt-3">
               {shippersLoading ? (
@@ -1997,31 +2309,583 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
                             </span>
                           </td>
                           <td>
-                            {u.id !== currentAdmin?.id && u.role !== 'admin' ? (
+                            <div className="btn-group-row">
+                              {u.id !== currentAdmin?.id && u.role !== 'admin' ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="btn-outline btn-xs"
+                                    onClick={() => handleOpenViewUser(u)}
+                                    title="View customer profile, quotations and shipment tracking"
+                                  >
+                                    View
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn-secondary btn-xs"
+                                    onClick={() => handleOpenEditUser(u)}
+                                    title="Edit personal details"
+                                  >
+                                    Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className={u.status === 'Active' ? 'btn-secondary btn-xs' : 'btn-success btn-xs'}
+                                    onClick={() => handleToggleShipperStatus(u.id, u.full_name, u.status)}
+                                    title={u.status === 'Active' ? 'Deactivate user account' : 'Activate user account'}
+                                  >
+                                    {u.status === 'Active' ? 'Deactivate' : 'Activate'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn-danger btn-xs"
+                                    onClick={() => handleDeleteShipper(u.id, u.full_name)}
+                                    title="Permanently delete user account"
+                                  >
+                                    Delete
+                                  </button>
+                                </>
+                              ) : (
+                                <span className="text-muted text-xs">
+                                  {u.id === currentAdmin?.id ? 'Current Session' : 'Administrator'}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'shippers' && selectedUserDetailPage && (() => {
+          const profile = selectedUserDetailPage.user || {};
+          const userQuotes = selectedUserDetailPage.quotations || [];
+          const userBookings = selectedUserDetailPage.bookings || [];
+          const userInquiries = selectedUserDetailPage.inquiries || [];
+          const summary = selectedUserDetailPage.summary || {};
+          const formatTs = (ts) => {
+            if (!ts) return '—';
+            const d = new Date(String(ts).endsWith('Z') || String(ts).includes('+') ? ts : `${ts}Z`);
+            return Number.isNaN(d.getTime()) ? String(ts) : d.toLocaleString();
+          };
+          return (
+            <div className="admin-section">
+              <div className="card-box-header" style={{ flexWrap: 'wrap', gap: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn-secondary btn-sm"
+                    onClick={() => setSelectedUserDetailPage(null)}
+                  >
+                    ← Back to Registered Users
+                  </button>
+                  <div>
+                    <h2 style={{ margin: 0 }}>
+                      {profile.full_name || 'Customer'} <span className="font-mono text-muted" style={{ fontSize: '15px' }}>#{profile.id}</span>
+                    </h2>
+                    <p className="section-desc" style={{ margin: '2px 0 0' }}>
+                      {profile.email} {profile.company ? `• ${profile.company}` : ''}
+                    </p>
+                  </div>
+                </div>
+                <div className="btn-group-row">
+                  <button
+                    type="button"
+                    className="btn-secondary btn-sm"
+                    disabled={userDetailLoading}
+                    onClick={() => loadSelectedUserDetail(profile.id)}
+                  >
+                    Refresh
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-primary btn-sm"
+                    onClick={() => handleOpenEditUser(profile)}
+                  >
+                    Edit Personal Details
+                  </button>
+                </div>
+              </div>
+
+              {shipperSuccess && <div className="alert-banner alert-success mt-3">{shipperSuccess}</div>}
+              {userDetailError && <div className="alert-banner alert-danger mt-3">{userDetailError}</div>}
+
+              {userDetailLoading && !selectedUserDetailPage.summary ? (
+                <div className="card-box mt-3">
+                  <div className="loading-state">Loading complete customer profile, quotations, and tracking history...</div>
+                </div>
+              ) : (
+                <>
+                  {/* Summary Metrics */}
+                  <div className="admin-breakdown-summary-strip mt-3">
+                    <div>
+                      <span className="abs-label">Total Bookings</span>
+                      <strong>{summary.total_bookings ?? userBookings.length}</strong>
+                    </div>
+                    <div>
+                      <span className="abs-label">Approved / Active</span>
+                      <strong className="text-navy">{summary.approved_bookings ?? 0}</strong>
+                    </div>
+                    <div>
+                      <span className="abs-label">Pending Review</span>
+                      <strong>{summary.pending_bookings ?? 0}</strong>
+                    </div>
+                    <div>
+                      <span className="abs-label">Saved Quotations</span>
+                      <strong>{summary.total_quotations ?? userQuotes.length}</strong>
+                    </div>
+                    <div>
+                      <span className="abs-label">Booked Freight Total</span>
+                      <strong>${Number(summary.total_freight_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                    </div>
+                    <div>
+                      <span className="abs-label">Support Inquiries</span>
+                      <strong>{summary.total_inquiries ?? userInquiries.length}</strong>
+                    </div>
+                  </div>
+
+                  {/* 1. Personal & Account Details */}
+                  <div className="card-box mt-3">
+                    <div className="card-box-header" style={{ marginBottom: '12px' }}>
+                      <div>
+                        <h3 className="card-box-title">Personal Details</h3>
+                        <p className="card-box-subtitle">Registered customer profile and contact information</p>
+                      </div>
+                      <div style={{ display: 'flex', gap: '6px' }}>
+                        <span className="status-badge status-info">{(profile.role || 'user').toUpperCase()}</span>
+                        <span className={`status-badge ${profile.status === 'Active' ? 'status-approved' : 'status-deactivated'}`}>
+                          {profile.status === 'Active' ? 'ACTIVE' : 'DEACTIVATED'}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="admin-breakdown-summary-strip">
+                      <div>
+                        <span className="abs-label">Full Name</span>
+                        <strong>{profile.full_name || '—'}</strong>
+                      </div>
+                      <div>
+                        <span className="abs-label">Email ID</span>
+                        <strong>{profile.email || '—'}</strong>
+                      </div>
+                      <div>
+                        <span className="abs-label">Mobile Number</span>
+                        <strong>{profile.phone || '—'}</strong>
+                      </div>
+                      <div>
+                        <span className="abs-label">Company / Organization</span>
+                        <strong>{profile.company || '—'}</strong>
+                      </div>
+                      <div>
+                        <span className="abs-label">Registered Address / Port Facility</span>
+                        <strong>{profile.address || '—'}</strong>
+                      </div>
+                      <div>
+                        <span className="abs-label">Country</span>
+                        <strong>{profile.country || '—'}</strong>
+                      </div>
+                      <div>
+                        <span className="abs-label">Member Since</span>
+                        <span className="text-xs">{formatTs(profile.created_at)}</span>
+                      </div>
+                      <div>
+                        <span className="abs-label">Last Login</span>
+                        <span className="text-xs">{formatTs(profile.last_login)}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 2. Quotations History */}
+                  <div className="card-box mt-3">
+                    <div className="card-box-header" style={{ marginBottom: '12px' }}>
+                      <div>
+                        <h3 className="card-box-title">Saved Quotations ({userQuotes.length})</h3>
+                        <p className="card-box-subtitle">All freight rate quotations generated by this customer</p>
+                      </div>
+                    </div>
+                    {userQuotes.length === 0 ? (
+                      <div className="empty-state-notice" style={{ padding: '14px' }}>No saved quotations recorded for this user.</div>
+                    ) : (
+                      <div className="table-responsive">
+                        <table className="clean-table">
+                          <thead>
+                            <tr>
+                              <th>Quotation Ref</th>
+                              <th>Date</th>
+                              <th>Corridor &amp; Route</th>
+                              <th>Cargo &amp; Volume</th>
+                              <th>Customs &amp; Weather</th>
+                              <th>Total Quote</th>
+                              <th>Booking Status</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {userQuotes.map((q) => (
+                              <tr key={q.id || q.quotation_ref}>
+                                <td className="font-mono"><strong>{q.quotation_ref}</strong></td>
+                                <td className="text-xs text-muted">{formatTs(q.created_at)}</td>
+                                <td>
+                                  <strong>{q.origin} → {q.destination}</strong>
+                                  <div className="text-xs text-muted">
+                                    {q.route_id} • {q.route_type || 'Direct'} • {q.transit_days}d / {Number(q.distance_nm || 0).toLocaleString()} NM
+                                  </div>
+                                </td>
+                                <td>
+                                  <strong>{q.containers} TEU</strong> • {q.cargo_type}
+                                </td>
+                                <td className="text-xs">
+                                  <div>HS {q.hs_code || '—'} • {q.incoterm || 'CIF'}</div>
+                                  <div className="text-muted">Weather: {q.weather_risk || 'LOW'} • Customs: {q.customs_status || 'VALID'}</div>
+                                </td>
+                                <td>
+                                  <strong>${Number(q.total_quotation_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                                  <div className="text-xs text-muted">${Number(q.price_per_container_usd || 0).toFixed(2)}/TEU</div>
+                                </td>
+                                <td>
+                                  {q.approved_booking_id ? (
+                                    <span className="status-badge status-approved">Booked ({q.approved_booking_id})</span>
+                                  ) : (
+                                    <span className="status-badge status-info">View Only</span>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 3. Shipment Bookings & Tracking Details */}
+                  <div className="card-box mt-3">
+                    <div className="card-box-header" style={{ marginBottom: '12px' }}>
+                      <div>
+                        <h3 className="card-box-title">Shipments &amp; Tracking History ({userBookings.length})</h3>
+                        <p className="card-box-subtitle">Complete booking records, route economics, and live milestone timeline events</p>
+                      </div>
+                    </div>
+                    {userBookings.length === 0 ? (
+                      <div className="empty-state-notice" style={{ padding: '14px' }}>No shipment bookings found for this user.</div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                        {userBookings.map((b) => {
+                          const history = b.tracking_history || [];
+                          const rawBStatus = (b.booking_status || 'Pending').trim();
+                          const bStatus = rawBStatus.toUpperCase();
+                          const dStatus = (b.dispatch_status || '').trim();
+                          const normDispatch = normalizeStatusName(dStatus, '', rawBStatus);
+                          const isPending = rawBStatus === 'Pending';
+                          const isRevisionProposed = rawBStatus === 'Revision Proposed';
+                          const isApproved = rawBStatus === 'Approved';
+                          const isRejected = rawBStatus === 'Rejected';
+                          const isCancelled =
+                            rawBStatus === 'Cancelled' ||
+                            dStatus.toLowerCase().includes('cancelled') ||
+                            normDispatch.toLowerCase().includes('cancel');
+                          const isDelivered =
+                            normDispatch === 'Shipment Released & Delivered' ||
+                            normDispatch === 'Shipment Delivered to Final Destination' ||
+                            dStatus === 'Delivered';
+                          const bookingBadgeCls = isRevisionProposed
+                            ? 'status-warning'
+                            : isPending
+                            ? 'status-pending'
+                            : isApproved
+                            ? 'status-approved'
+                            : isCancelled
+                            ? 'status-cancelled'
+                            : isRejected
+                            ? 'status-rejected'
+                            : 'status-info';
+                          const dispatchBadgeCls = isCancelled
+                            ? 'status-cancelled'
+                            : isDelivered
+                            ? 'status-approved'
+                            : 'status-dispatch';
+                          return (
+                            <div
+                              key={b.booking_id}
+                              style={{
+                                border: '1px solid #DCE4EC',
+                                borderRadius: '10px',
+                                padding: '14px 16px',
+                                backgroundColor: '#FAFBFD',
+                              }}
+                            >
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px', marginBottom: '10px' }}>
+                                <div>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                    <strong className="font-mono" style={{ fontSize: '14px', color: '#0A2540' }}>{b.booking_id}</strong>
+                                    <span className={`status-badge ${bookingBadgeCls}`}>{isCancelled ? 'CANCELLED' : bStatus}</span>
+                                    <span className={`status-badge ${dispatchBadgeCls}`}>
+                                      {b.cancellation_label || normDispatch || (isApproved ? 'Booking Confirmed' : 'Booking Request Submitted')}
+                                    </span>
+                                  </div>
+                                  <div style={{ marginTop: '4px', fontSize: '14px', fontWeight: 700, color: '#1E293B' }}>
+                                    {b.origin} → {b.destination}{' '}
+                                    <span className="text-xs text-muted" style={{ fontWeight: 500 }}>
+                                      • Route {b.route_id} • {b.transit_days} Days • {Number(b.distance_nm || 0).toLocaleString()} NM
+                                      {b.intermediate_port ? ` • Via ${b.intermediate_port}` : ' • Direct'}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <div className="btn-group-row">
+                                  <button
+                                    type="button"
+                                    className="btn-outline btn-xs"
+                                    onClick={() => {
+                                      setTrackingBookingId(b.booking_id);
+                                      setTrackingModalOpen(true);
+                                    }}
+                                  >
+                                    Track Timeline
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn-outline btn-xs"
+                                    onClick={() => setBreakdownBookingId(b.booking_id)}
+                                  >
+                                    View Breakdown
+                                  </button>
+                                  {(b.booking_status === 'Pending' || b.booking_status === 'Revision Proposed') && (
+                                    <button
+                                      type="button"
+                                      className="btn-primary btn-xs"
+                                      onClick={() => setReviewBookingId(b.booking_id)}
+                                    >
+                                      Review &amp; Edit Quote
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="admin-breakdown-summary-strip" style={{ backgroundColor: '#FFFFFF', marginBottom: '10px' }}>
+                                <div>
+                                  <span className="abs-label">Cargo &amp; Volume</span>
+                                  <strong>{b.containers} TEU • {b.cargo_type}</strong>
+                                  <span className="text-xs text-muted">{b.cargo_desc || '—'}</span>
+                                </div>
+                                <div>
+                                  <span className="abs-label">Customs &amp; Terms</span>
+                                  <strong>{b.incoterm || 'CIF'} • HS {b.hs_code || '—'}</strong>
+                                  <span className="text-xs text-muted">Invoice: {b.invoice_number || '—'}</span>
+                                </div>
+                                <div>
+                                  <span className="abs-label">Pickup &amp; Delivery</span>
+                                  <strong style={{ fontSize: '12px' }}>{b.pickup_address || '—'} → {b.delivery_address || '—'}</strong>
+                                  <span className="text-xs text-muted">Pickup Date: {b.pickup_date || '—'}</span>
+                                </div>
+                                <div>
+                                  <span className="abs-label">Total Freight</span>
+                                  <strong className="text-navy">
+                                    ${Number(b.freight_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                  </strong>
+                                  <span className="text-xs text-muted">
+                                    Milestones: {b.completed_milestones ?? 0}/{b.total_milestones ?? 0}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div>
+                                <div className="abs-label" style={{ marginBottom: '6px' }}>
+                                  Tracking Timeline Events ({history.length})
+                                </div>
+                                {history.length === 0 ? (
+                                  <div className="text-xs text-muted">No tracking milestones recorded yet.</div>
+                                ) : (
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                    {history.map((evt, idx) => (
+                                      <div
+                                        key={evt.id || `${b.booking_id}-evt-${idx}`}
+                                        style={{
+                                          display: 'flex',
+                                          justifyContent: 'space-between',
+                                          gap: '12px',
+                                          fontSize: '12.5px',
+                                          padding: '6px 10px',
+                                          backgroundColor: '#FFFFFF',
+                                          borderRadius: '6px',
+                                          border: '1px solid #E2E8F0',
+                                        }}
+                                      >
+                                        <div>
+                                          <strong style={{ color: '#0A2540' }}>{evt.status}</strong>
+                                          {evt.remarks && <span className="text-muted"> — {evt.remarks}</span>}
+                                          {evt.updated_by && (
+                                            <span className="text-xs text-muted"> ({evt.updated_by})</span>
+                                          )}
+                                        </div>
+                                        <span className="text-xs text-muted" style={{ whiteSpace: 'nowrap' }}>
+                                          {formatTs(evt.timestamp)}
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 4. Support Inquiries */}
+                  {userInquiries.length > 0 && (
+                    <div className="card-box mt-3">
+                      <div className="card-box-header" style={{ marginBottom: '12px' }}>
+                        <div>
+                          <h3 className="card-box-title">Support Inquiries ({userInquiries.length})</h3>
+                          <p className="card-box-subtitle">Messages submitted through Contact Us</p>
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                        {userInquiries.map((inq) => (
+                          <div key={inq.ticket_ref} className="admin-inquiry-box">
+                            <div className="aib-header">
+                              <div>
+                                <strong className="font-mono" style={{ marginRight: '8px' }}>{inq.ticket_ref}</strong>
+                                <span className="status-badge status-info">{inq.subject}</span>
+                                <span
+                                  className={`status-badge ${String(inq.status || '').toLowerCase() === 'replied' ? 'status-approved' : 'status-pending'}`}
+                                  style={{ marginLeft: '8px' }}
+                                >
+                                  {String(inq.status || 'Open').toUpperCase()}
+                                </span>
+                              </div>
+                              <span className="text-xs text-muted">{formatTs(inq.created_at)}</span>
+                            </div>
+                            <p className="aib-message">{inq.message}</p>
+                            {inq.admin_reply && (
+                              <div className="cih-admin-reply" style={{ marginTop: '8px' }}>
+                                <div className="cih-reply-header">
+                                  <strong>Reply ({inq.replied_by || 'Admin'})</strong>
+                                  {inq.replied_at && <span>{formatTs(inq.replied_at)}</span>}
+                                </div>
+                                <p>{inq.admin_reply}</p>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* =========================================================================
+            SECTION 3.5: CUSTOMER SUPPORT INQUIRIES
+        ========================================================================= */}
+        {activeTab === 'inquiries' && (
+          <div className="admin-section">
+            <div className="card-box-header">
+              <div className="section-header-block">
+                <h2>Customer Support Inquiries</h2>
+                <p className="section-desc">
+                  Review incoming messages from Contact Us, inspect sender profiles &amp; quotations, and reply directly to users.
+                </p>
+              </div>
+              <button type="button" className="btn-secondary btn-sm" onClick={() => loadInquiries(inquiryFilter)}>
+                Refresh
+              </button>
+            </div>
+
+            <div className="dashboard-filter-pills" style={{ marginTop: '12px' }}>
+              {['All', 'Open', 'Replied'].map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  className={`filter-pill-btn ${inquiryFilter === st ? 'active' : ''}`}
+                  onClick={() => {
+                    setInquiryFilter(st);
+                    loadInquiries(st);
+                  }}
+                >
+                  {st === 'Open' ? `Open (${openInquiriesCount})` : st}
+                </button>
+              ))}
+            </div>
+
+            <div className="card-box mt-3">
+              {inquiriesLoading ? (
+                <div className="loading-state">Loading customer inquiries...</div>
+              ) : inquiries.length === 0 ? (
+                <div className="empty-state-notice">No inquiries found in this status filter.</div>
+              ) : (
+                <div className="table-responsive">
+                  <table className="clean-table">
+                    <thead>
+                      <tr>
+                        <th>Ticket Ref</th>
+                        <th>Submitted</th>
+                        <th>Sender</th>
+                        <th>Subject</th>
+                        <th>Message</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {inquiries.map((inq) => {
+                        const isReplied = String(inq.status || '').toLowerCase() === 'replied';
+                        return (
+                          <tr key={inq.ticket_ref}>
+                            <td className="font-mono font-bold text-navy">{inq.ticket_ref}</td>
+                            <td className="text-xs text-muted">
+                              {inq.created_at ? new Date(inq.created_at).toLocaleString() : '—'}
+                            </td>
+                            <td>
+                              <strong>{inq.full_name}</strong>
+                              <div className="text-muted text-xs">{inq.email}</div>
+                            </td>
+                            <td>
+                              <span className="status-badge status-info">{inq.subject}</span>
+                            </td>
+                            <td style={{ maxWidth: '280px' }}>
+                              <div className="text-xs" style={{ color: '#334E68' }}>
+                                {inq.message.length > 90 ? `${inq.message.slice(0, 90)}...` : inq.message}
+                              </div>
+                              {isReplied && inq.admin_reply && (
+                                <div className="text-xs" style={{ color: '#0E7C47', marginTop: '3px' }}>
+                                  Reply: {inq.admin_reply.length > 65 ? `${inq.admin_reply.slice(0, 65)}...` : inq.admin_reply}
+                                </div>
+                              )}
+                            </td>
+                            <td>
+                              <span className={`status-badge ${isReplied ? 'status-approved' : 'status-pending'}`}>
+                                {isReplied ? 'REPLIED' : 'OPEN'}
+                              </span>
+                            </td>
+                            <td>
                               <div className="btn-group-row">
                                 <button
                                   type="button"
-                                  className={u.status === 'Active' ? 'btn-secondary btn-xs' : 'btn-success btn-xs'}
-                                  onClick={() => handleToggleShipperStatus(u.id, u.full_name, u.status)}
-                                  title={u.status === 'Active' ? 'Deactivate user account' : 'Activate user account'}
+                                  className="btn-primary btn-xs"
+                                  onClick={() => handleOpenInquiryDetail(inq.ticket_ref)}
                                 >
-                                  {u.status === 'Active' ? 'Deactivate' : 'Activate'}
+                                  View &amp; Reply
                                 </button>
                                 <button
                                   type="button"
                                   className="btn-danger btn-xs"
-                                  onClick={() => handleDeleteShipper(u.id, u.full_name)}
-                                  title="Permanently delete user account"
+                                  onClick={() => handleDeleteInquiry(inq.ticket_ref)}
+                                  title="Remove inquiry"
                                 >
                                   Delete
                                 </button>
                               </div>
-                            ) : (
-                              <span className="text-muted text-xs">Current Session</span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -2416,6 +3280,379 @@ export default function AdminDashboard({ onBackToHome, activeTab: controlledTab,
           }
         }}
         onConfirm={handleConfirmAdminReject}
+      />
+
+      {/* Broker Review, Re-Routing (High Weather Risk) & Final Price/Profit Editor */}
+      <AdminShipmentReviewModal
+        isOpen={Boolean(reviewBookingId)}
+        bookingId={reviewBookingId}
+        onClose={() => setReviewBookingId(null)}
+        onSaved={(res) => {
+          setActionMessage(res?.message || 'Booking review & revision saved successfully.');
+          loadDashboardData();
+          loadShipments();
+        }}
+      />
+
+      {/* MODAL: EDIT USER PERSONAL DETAILS */}
+      {editingUser && (
+        <div
+          className="modal-backdrop"
+          onClick={(e) => {
+            if (!userModalLoading && e.target.classList.contains('modal-backdrop')) {
+              setEditingUser(null);
+            }
+          }}
+        >
+          <div className="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-user-modal-title">
+            <div className="modal-header">
+              <div>
+                <h3 id="admin-user-modal-title" className="modal-title">
+                  Edit Personal Details — #{editingUser.id}
+                </h3>
+                <div className="modal-subtitle">
+                  {editingUser.full_name} • {editingUser.email}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="modal-close-btn"
+                disabled={userModalLoading}
+                onClick={() => setEditingUser(null)}
+                aria-label="Close"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveAdminUser}>
+              <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {userModalError && <div className="alert-banner alert-danger">{userModalError}</div>}
+
+                <div className="form-row-2">
+                  <div className="form-group">
+                    <label htmlFor="admin-edit-user-name">Full Name *</label>
+                    <input
+                      id="admin-edit-user-name"
+                      type="text"
+                      className="input-field"
+                      value={userEditForm.full_name}
+                      onChange={(e) => setUserEditForm({ ...userEditForm, full_name: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="admin-edit-user-email">Email ID *</label>
+                    <input
+                      id="admin-edit-user-email"
+                      type="email"
+                      className="input-field"
+                      value={userEditForm.email}
+                      onChange={(e) => setUserEditForm({ ...userEditForm, email: e.target.value })}
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="form-row-2">
+                  <div className="form-group">
+                    <label htmlFor="admin-edit-user-phone">Mobile Number</label>
+                    <input
+                      id="admin-edit-user-phone"
+                      type="tel"
+                      maxLength={10}
+                      className="input-field"
+                      placeholder="10-digit mobile number"
+                      value={userEditForm.phone}
+                      onChange={(e) => setUserEditForm({ ...userEditForm, phone: e.target.value.replace(/\D/g, '').slice(0, 10) })}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="admin-edit-user-company">Company / Organization</label>
+                    <input
+                      id="admin-edit-user-company"
+                      type="text"
+                      className="input-field"
+                      placeholder="e.g. ABC Logistics"
+                      value={userEditForm.company}
+                      onChange={(e) => setUserEditForm({ ...userEditForm, company: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                <div className="form-row-2">
+                  <div className="form-group">
+                    <label htmlFor="admin-edit-user-address">Registered Address / Port Facility</label>
+                    <input
+                      id="admin-edit-user-address"
+                      type="text"
+                      className="input-field"
+                      value={userEditForm.address}
+                      onChange={(e) => setUserEditForm({ ...userEditForm, address: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="admin-edit-user-country">Country</label>
+                    <input
+                      id="admin-edit-user-country"
+                      type="text"
+                      className="input-field"
+                      value={userEditForm.country}
+                      onChange={(e) => setUserEditForm({ ...userEditForm, country: e.target.value })}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  disabled={userModalLoading}
+                  onClick={() => setEditingUser(null)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn-primary"
+                  disabled={userModalLoading}
+                >
+                  {userModalLoading ? 'Saving Changes...' : 'Save Personal Details'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: VIEW INQUIRY DETAIL, USER PROFILE, USER QUOTATIONS & ADMIN REPLY */}
+      {inquiryDetailModal && (
+        <div
+          className="modal-backdrop"
+          onClick={(e) => {
+            if (!inquiryReplySending && e.target.classList.contains('modal-backdrop')) {
+              setInquiryDetailModal(null);
+            }
+          }}
+        >
+          <div className="modal-dialog modal-dialog-wide" role="dialog" aria-modal="true" aria-labelledby="admin-inquiry-title">
+            <div className="modal-header">
+              <div>
+                <h3 id="admin-inquiry-title" className="modal-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <MessageSquare size={18} color="#1769AA" />
+                  <span>Inquiry Details &amp; Reply — {inquiryDetailModal.inquiry?.ticket_ref}</span>
+                </h3>
+                <div className="modal-subtitle">
+                  {inquiryDetailModal.inquiry?.subject || 'Support Inquiry'} •{' '}
+                  {inquiryDetailModal.inquiry?.full_name || ''} ({inquiryDetailModal.inquiry?.email || ''})
+                </div>
+              </div>
+              <button
+                type="button"
+                className="modal-close-btn"
+                disabled={inquiryReplySending}
+                onClick={() => setInquiryDetailModal(null)}
+                aria-label="Close"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxHeight: '78vh', overflowY: 'auto' }}>
+              {inquiryDetailLoading ? (
+                <div className="loading-state">Loading user profile, quotations &amp; inquiry details...</div>
+              ) : (
+                <>
+                  {/* 1. User Message Card */}
+                  <div className="admin-inquiry-box">
+                    <div className="aib-header">
+                      <div>
+                        <span className="status-badge status-info">{inquiryDetailModal.inquiry?.subject}</span>
+                        <span
+                          className={`status-badge ${String(inquiryDetailModal.inquiry?.status || '').toLowerCase() === 'replied' ? 'status-approved' : 'status-pending'}`}
+                          style={{ marginLeft: '8px' }}
+                        >
+                          {String(inquiryDetailModal.inquiry?.status || 'Open').toUpperCase()}
+                        </span>
+                      </div>
+                      <span className="text-xs text-muted">
+                        Sent: {inquiryDetailModal.inquiry?.created_at ? new Date(inquiryDetailModal.inquiry.created_at).toLocaleString() : '—'}
+                      </span>
+                    </div>
+                    <p className="aib-message">{inquiryDetailModal.inquiry?.message}</p>
+                    {inquiryDetailModal.inquiry?.admin_reply && (
+                      <div className="cih-admin-reply" style={{ marginTop: '10px' }}>
+                        <div className="cih-reply-header">
+                          <strong>Current Reply ({inquiryDetailModal.inquiry.replied_by || 'Admin'})</strong>
+                          {inquiryDetailModal.inquiry.replied_at && (
+                            <span>{new Date(inquiryDetailModal.inquiry.replied_at).toLocaleString()}</span>
+                          )}
+                        </div>
+                        <p>{inquiryDetailModal.inquiry.admin_reply}</p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 2. Sender Profile Details */}
+                  <div>
+                    <div className="breakdown-sub-heading" style={{ marginBottom: '8px' }}>
+                      Sender Profile Details
+                    </div>
+                    {inquiryDetailModal.user_profile ? (
+                      <div className="admin-breakdown-summary-strip">
+                        <div>
+                          <span className="abs-label">User ID</span>
+                          <strong className="font-mono">#{inquiryDetailModal.user_profile.id}</strong>
+                        </div>
+                        <div>
+                          <span className="abs-label">Full Name</span>
+                          <strong>{inquiryDetailModal.user_profile.full_name}</strong>
+                        </div>
+                        <div>
+                          <span className="abs-label">Email</span>
+                          <strong>{inquiryDetailModal.user_profile.email}</strong>
+                        </div>
+                        <div>
+                          <span className="abs-label">Mobile Number</span>
+                          <strong>{inquiryDetailModal.user_profile.phone || '—'}</strong>
+                        </div>
+                        <div>
+                          <span className="abs-label">Company</span>
+                          <strong>{inquiryDetailModal.user_profile.company || '—'}</strong>
+                        </div>
+                        <div>
+                          <span className="abs-label">Registered Address</span>
+                          <strong>{inquiryDetailModal.user_profile.address || '—'}</strong>
+                        </div>
+                        <div>
+                          <span className="abs-label">Account Status</span>
+                          <strong>{inquiryDetailModal.user_profile.status || 'Active'}</strong>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="empty-state-notice" style={{ padding: '12px' }}>
+                        Submitted by an unregistered guest ({inquiryDetailModal.inquiry?.email}).
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 3. Admin Reply Composer (Placed right after Sender Profile Details for fast reply) */}
+                  <form id="admin-inquiry-reply-form" onSubmit={handleSendInquiryReply} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    {inquiryReplyError && <div className="alert-banner alert-danger">{inquiryReplyError}</div>}
+                    <label htmlFor="admin-inquiry-reply-input" style={{ fontSize: '13px', fontWeight: 700, color: '#0F2744' }}>
+                      Reply to User (Visible immediately in User Notifications &amp; Contact Us)
+                    </label>
+                    <textarea
+                      id="admin-inquiry-reply-input"
+                      rows={3}
+                      className="input-field contact-textarea"
+                      style={{ minHeight: '88px' }}
+                      placeholder="Write your response regarding rate quote, route update, or shipment inquiry..."
+                      value={inquiryReplyText}
+                      onChange={(e) => setInquiryReplyText(e.target.value)}
+                      required
+                    />
+                  </form>
+
+                  {/* 4. User's Quotations & Bookings */}
+                  <div>
+                    <div className="breakdown-sub-heading" style={{ marginBottom: '8px' }}>
+                      User Quotations &amp; Shipments ({(inquiryDetailModal.quotations || []).length})
+                    </div>
+                    {(inquiryDetailModal.quotations || []).length === 0 ? (
+                      <div className="empty-state-notice" style={{ padding: '12px' }}>
+                        No quotations or shipment bookings recorded for this user yet.
+                      </div>
+                    ) : (
+                      <div className="table-responsive">
+                        <table className="clean-table">
+                          <thead>
+                            <tr>
+                              <th>Quotation / Booking</th>
+                              <th>Corridor &amp; Route</th>
+                              <th>Cargo &amp; Customs</th>
+                              <th>Total Price</th>
+                              <th>Status</th>
+                              <th>Details</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {inquiryDetailModal.quotations.map((q) => (
+                              <tr key={q.booking_id}>
+                                <td>
+                                  <span className="font-mono font-bold text-navy">{q.quotation_ref}</span>
+                                  <div className="text-muted text-xs font-mono">{q.booking_id}</div>
+                                </td>
+                                <td>
+                                  <strong>{q.origin}</strong> → <strong>{q.destination}</strong>
+                                  <div className="text-muted text-xs">
+                                    Route {q.route_id} • {q.transit_days} Days • {q.transshipments === 0 ? 'Direct' : `Via ${q.intermediate_port || q.transshipments}`}
+                                  </div>
+                                </td>
+                                <td>
+                                  <div>{q.containers} TEU • {q.cargo_type}</div>
+                                  <div className="text-muted text-xs">
+                                    {q.incoterm}{q.hs_code ? ` • HS ${q.hs_code}` : ''}{q.invoice_number ? ` • ${q.invoice_number}` : ''}
+                                  </div>
+                                </td>
+                                <td>
+                                  <strong className="text-navy">${Number(q.freight_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                                  <div className="text-muted text-xs">(${Number(q.price_per_container_usd || 0).toFixed(2)}/TEU)</div>
+                                </td>
+                                <td>
+                                  <span className={`status-badge ${q.booking_status === 'Approved' ? 'status-approved' : q.booking_status === 'Cancelled' || q.booking_status === 'Rejected' ? 'status-cancelled' : 'status-pending'}`}>
+                                    {q.booking_status}
+                                  </span>
+                                  <div className="text-muted text-xs">{q.dispatch_status}</div>
+                                </td>
+                                <td>
+                                  <button
+                                    type="button"
+                                    className="btn-outline btn-xs"
+                                    onClick={() => setBreakdownBookingId(q.booking_id)}
+                                  >
+                                    View Breakdown
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={inquiryReplySending}
+                onClick={() => setInquiryDetailModal(null)}
+              >
+                Close
+              </button>
+              <button
+                type="submit"
+                form="admin-inquiry-reply-form"
+                className="btn-primary"
+                disabled={inquiryReplySending || inquiryDetailLoading}
+              >
+                {inquiryReplySending ? 'Sending Reply...' : 'Send Reply to User'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Full Shipment & Quotation Breakdown Modal (rendered last so it stacks cleanly above Inquiry Detail Modal) */}
+      <AdminShipmentBreakdownModal
+        isOpen={Boolean(breakdownBookingId)}
+        bookingId={breakdownBookingId}
+        onClose={() => setBreakdownBookingId(null)}
       />
     </div>
   );

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Mail, Phone } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export default function Footer({ onNavClick, onOpenAuth }) {
@@ -12,36 +13,36 @@ export default function Footer({ onNavClick, onOpenAuth }) {
     onNavClick(isAuthenticated && isAdmin ? 'admin_dashboard' : 'home');
   };
 
-  const quickLinks = isAuthenticated && isAdmin
+  const navLinks = isAuthenticated && isAdmin
     ? [
         { key: 'admin_dashboard', label: 'Executive Dashboard' },
         { key: 'admin_shipments', label: 'Shipment Management' },
-        { key: 'admin_routes', label: 'Route & Pricing Management' },
-        { key: 'admin_shippers', label: 'Registered Shippers' },
+        { key: 'admin_routes', label: 'Data Management' },
+        { key: 'admin_shippers', label: 'Registered Users' },
+        { key: 'admin_inquiries', label: 'Customer Inquiries' },
       ]
     : isAuthenticated
       ? [
           { key: 'home', label: 'Home' },
           { key: 'quotations', label: 'My Quotations' },
-          { key: 'bookings', label: 'My Bookings' },
-          { key: 'consignments', label: 'My Consignments' },
-          { key: 'notifications', label: 'Notifications' },
+          { key: 'tracking', label: 'Track Shipment' },
           { key: 'how-it-works', label: 'How It Works' },
+          { key: 'contact', label: 'Contact Us' },
         ]
       : [
           { key: 'home', label: 'Home' },
-          { key: 'quotation', label: 'Search Routes' },
           { key: 'how-it-works', label: 'How It Works' },
+          { key: 'contact', label: 'Contact Us' },
         ];
 
   return (
-    <footer className="footer-full">
-      <div className="footer-container">
-        <div className="footer-columns-grid">
-          {/* Brand & Platform Description */}
-          <div className="footer-brand-col">
+    <footer className="footer-dark">
+      <div className="footer-dark-container">
+        <div className="footer-dark-grid">
+          {/* Column 1: Brand & Direct Support */}
+          <div className="footer-dark-brand-col">
             <div
-              className="footer-brand-header"
+              className="footer-dark-brand-header"
               onClick={handleBrandClick}
               role="button"
               tabIndex={0}
@@ -51,34 +52,45 @@ export default function Footer({ onNavClick, onOpenAuth }) {
                   handleBrandClick();
                 }
               }}
-              style={{ cursor: 'pointer' }}
             >
-              <img src="/searoute-logo.jpg" alt="SeaRoute Logo" className="footer-logo-img" />
-              <div>
-                <span className="footer-brand-name">SeaRoute</span>
+              <img src="/searoute-vessel-real.jpg" alt="SeaRoute Logo" className="footer-dark-logo" />
+              <div className="footer-dark-title-row">
+                <span className="footer-dark-brand-name">SeaRoute</span>
                 {isAuthenticated && isAdmin && (
-                  <span className="footer-portal-tag">Admin Portal</span>
+                  <span className="footer-dark-portal-tag">Admin Portal</span>
                 )}
               </div>
             </div>
-            <p className="footer-brand-desc">
+
+            <p className="footer-dark-desc">
               {isAuthenticated && isAdmin
-                ? 'Port Administration & Freight Governance — commercial analytics, shipment approvals, corridor pricing control, and shipper governance.'
-                : 'Maritime freight benchmarking, corridor intelligence, and end-to-end consignment milestone tracking platform.'}
+                ? 'Port administration, freight analytics, corridor pricing, and live dispatch management.'
+                : 'Ocean freight rate comparison, corridor intelligence, and end-to-end shipment tracking.'}
             </p>
+
+            <div className="footer-dark-contact-strip">
+              <a href="mailto:support@adminsearoute.com" className="footer-dark-contact-item">
+                <Mail size={13} />
+                <span>support@adminsearoute.com</span>
+              </a>
+              <span className="footer-dark-contact-item">
+                <Phone size={13} />
+                <span>+1 (800) 555-0194</span>
+              </span>
+            </div>
           </div>
 
-          {/* Quick Links (Role-Aware) */}
-          <div className="footer-links-col">
-            <h4 className="footer-col-title">
-              {isAuthenticated && isAdmin ? 'Administration' : 'Quick Links'}
+          {/* Column 2: Navigation */}
+          <div className="footer-dark-col">
+            <h4 className="footer-dark-col-title">
+              {isAuthenticated && isAdmin ? 'Administration' : 'Navigation'}
             </h4>
-            <ul className={`footer-links-list ${quickLinks.length >= 4 ? 'is-two-col' : ''}`}>
-              {quickLinks.map((item) => (
+            <ul className="footer-dark-links">
+              {navLinks.map((item) => (
                 <li key={item.key}>
                   <button
                     type="button"
-                    className="footer-link-btn"
+                    className="footer-dark-link-btn"
                     onClick={() => onNavClick && onNavClick(item.key)}
                   >
                     {item.label}
@@ -88,16 +100,16 @@ export default function Footer({ onNavClick, onOpenAuth }) {
             </ul>
           </div>
 
-          {/* Account */}
-          <div className="footer-links-col">
-            <h4 className="footer-col-title">Account</h4>
-            <ul className="footer-links-list">
+          {/* Column 3: Account */}
+          <div className="footer-dark-col">
+            <h4 className="footer-dark-col-title">Account</h4>
+            <ul className="footer-dark-links">
               {!isAuthenticated ? (
                 <>
                   <li>
                     <button
                       type="button"
-                      className="footer-link-btn"
+                      className="footer-dark-link-btn"
                       onClick={() => onOpenAuth && onOpenAuth('login')}
                     >
                       Sign In
@@ -106,36 +118,25 @@ export default function Footer({ onNavClick, onOpenAuth }) {
                   <li>
                     <button
                       type="button"
-                      className="footer-link-btn"
+                      className="footer-dark-link-btn"
                       onClick={() => onOpenAuth && onOpenAuth('signup')}
                     >
-                      Register
+                      Create Account
                     </button>
                   </li>
                 </>
               ) : (
                 <>
-                  <li className="footer-account-identity">
-                    <span className="footer-account-name">
-                      {isAdmin ? (user?.full_name || 'Admin') : (user?.full_name || user?.email?.split('@')[0] || 'Shipper')}
+                  <li className="footer-dark-user-info">
+                    <span className="footer-dark-user-name">
+                      {isAdmin ? (user?.full_name || 'Admin') : (user?.full_name || user?.email?.split('@')[0] || 'User')}
                     </span>
-                  </li>
-                  {user?.email && (
-                    <li className="footer-account-email">{user.email}</li>
-                  )}
-                  <li>
-                    <button
-                      type="button"
-                      className="footer-link-btn"
-                      onClick={() => onNavClick && onNavClick(isAdmin ? 'admin_dashboard' : 'consignments')}
-                    >
-                      {isAdmin ? 'Executive Dashboard' : 'Track Consignments'}
-                    </button>
+                    {user?.email && <span className="footer-dark-user-email">{user.email}</span>}
                   </li>
                   <li>
                     <button
                       type="button"
-                      className="footer-link-btn footer-signout-link"
+                      className="footer-dark-link-btn is-signout"
                       onClick={logout}
                     >
                       Sign Out
@@ -147,10 +148,9 @@ export default function Footer({ onNavClick, onOpenAuth }) {
           </div>
         </div>
 
-        {/* Copyright */}
-        <div className="footer-bottom-row">
-          <p className="footer-copyright-text">
-            © 2026 SeaRoute Maritime Brokerage Platform. All rights reserved.
+        <div className="footer-dark-bottom">
+          <p className="footer-dark-copyright">
+            © 2026 SeaRoute Maritime Logistics. All rights reserved.
           </p>
         </div>
       </div>

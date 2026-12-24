@@ -40,7 +40,23 @@ export async function fetchPopularRoutes() {
   return data.popular_routes || [];
 }
 
-export async function analyzeRoute({ origin, destination, cargo_type = 'Standard Dry', containers = 1 }) {
+export async function analyzeRoute({
+  origin,
+  destination,
+  cargo_type = 'Standard Dry',
+  containers = 1,
+  hs_code = '',
+  invoice_number = '',
+  incoterm = 'CIF',
+  commercial_invoice_status = 'Available',
+  packing_list_status = 'Available',
+  certificate_of_origin_status = 'Available',
+  bill_of_lading_status = 'Pending',
+  commercial_invoice_available = true,
+  packing_list_available = true,
+  certificate_of_origin_available = true,
+  bill_of_lading_available = false,
+}) {
   const res = await fetch(`${API_BASE_URL}/analyze-route`, {
     method: 'POST',
     headers: getAuthHeaders(),
@@ -49,6 +65,17 @@ export async function analyzeRoute({ origin, destination, cargo_type = 'Standard
       destination,
       cargo_type,
       containers: parseInt(containers, 10) || 1,
+      hs_code,
+      invoice_number,
+      incoterm,
+      commercial_invoice_status,
+      packing_list_status,
+      certificate_of_origin_status,
+      bill_of_lading_status,
+      commercial_invoice_available,
+      packing_list_available,
+      certificate_of_origin_available,
+      bill_of_lading_available,
     }),
   });
 
@@ -85,6 +112,32 @@ export async function fetchRouteDestinations(origin) {
   if (!res.ok) throw new Error('Failed to load route destinations');
   const data = await res.json();
   return data.destinations || [];
+}
+
+export async function fetchRouteWeather(routeId) {
+  const cleanId = String(routeId || '').trim().toUpperCase();
+  if (!cleanId) throw new Error('Please enter or select a Route ID.');
+  const res = await fetch(`${API_BASE_URL}/api/weather/${encodeURIComponent(cleanId)}`, {
+    headers: getAuthHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.detail || data.message || `Weather data unavailable for route ${cleanId}`);
+  }
+  return data.weather_assessment || data;
+}
+
+export async function fetchRouteCustoms(routeId) {
+  const cleanId = String(routeId || '').trim().toUpperCase();
+  if (!cleanId) throw new Error('Please enter or select a Route ID.');
+  const res = await fetch(`${API_BASE_URL}/api/customs/${encodeURIComponent(cleanId)}`, {
+    headers: getAuthHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.detail || data.message || `Customs data unavailable for route ${cleanId}`);
+  }
+  return data.customs_assessment || data;
 }
 
 export async function registerUser(userData) {
@@ -234,6 +287,15 @@ export async function fetchAdminUsers() {
   return data.users || [];
 }
 
+export async function fetchAdminUserDetails(userId) {
+  const res = await fetch(`${API_BASE_URL}/admin/users/${userId}/details`, {
+    headers: getAuthHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Failed to load user details');
+  return data;
+}
+
 export async function createAdminUser(userData) {
   const res = await fetch(`${API_BASE_URL}/admin/users`, {
     method: 'POST',
@@ -379,6 +441,102 @@ export async function deleteAdminPricing(routeId) {
   return data;
 }
 
+// Weather Management APIs (weather.csv)
+export async function fetchAdminWeather({ page = 1, limit = 15, search = '', risk_level = 'All' } = {}) {
+  const params = new URLSearchParams({
+    page: page.toString(),
+    limit: limit.toString(),
+  });
+  if (search) params.append('search', search);
+  if (risk_level && risk_level !== 'All') params.append('risk_level', risk_level);
+
+  const res = await fetch(`${API_BASE_URL}/admin/weather?${params.toString()}`, {
+    headers: getAuthHeaders(),
+  });
+  if (!res.ok) throw new Error('Failed to fetch weather records');
+  return await res.json();
+}
+
+export async function addAdminWeather(weatherData) {
+  const res = await fetch(`${API_BASE_URL}/admin/weather`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(weatherData),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Failed to add weather record');
+  return data;
+}
+
+export async function updateAdminWeather(routeId, weatherData) {
+  const res = await fetch(`${API_BASE_URL}/admin/weather/${encodeURIComponent(routeId)}`, {
+    method: 'PUT',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(weatherData),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Failed to update weather record');
+  return data;
+}
+
+export async function deleteAdminWeather(routeId) {
+  const res = await fetch(`${API_BASE_URL}/admin/weather/${encodeURIComponent(routeId)}`, {
+    method: 'DELETE',
+    headers: getAuthHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Failed to delete weather record');
+  return data;
+}
+
+// Customs Management APIs (customs.csv)
+export async function fetchAdminCustoms({ page = 1, limit = 15, search = '', customs_status = 'All' } = {}) {
+  const params = new URLSearchParams({
+    page: page.toString(),
+    limit: limit.toString(),
+  });
+  if (search) params.append('search', search);
+  if (customs_status && customs_status !== 'All') params.append('customs_status', customs_status);
+
+  const res = await fetch(`${API_BASE_URL}/admin/customs?${params.toString()}`, {
+    headers: getAuthHeaders(),
+  });
+  if (!res.ok) throw new Error('Failed to fetch customs records');
+  return await res.json();
+}
+
+export async function addAdminCustoms(customsData) {
+  const res = await fetch(`${API_BASE_URL}/admin/customs`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(customsData),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Failed to add customs record');
+  return data;
+}
+
+export async function updateAdminCustoms(routeId, customsData) {
+  const res = await fetch(`${API_BASE_URL}/admin/customs/${encodeURIComponent(routeId)}`, {
+    method: 'PUT',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(customsData),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Failed to update customs record');
+  return data;
+}
+
+export async function deleteAdminCustoms(routeId) {
+  const res = await fetch(`${API_BASE_URL}/admin/customs/${encodeURIComponent(routeId)}`, {
+    method: 'DELETE',
+    headers: getAuthHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Failed to delete customs record');
+  return data;
+}
+
 // Shipment Booking & Tracking APIs
 export async function createShipmentBooking(bookingData) {
   const res = await fetch(`${API_BASE_URL}/shipments/book`, {
@@ -406,6 +564,46 @@ export async function fetchShipmentDetails(bookingId) {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.detail || 'Failed to fetch shipment details');
+  return data;
+}
+
+export async function fetchAdminShipmentBreakdown(bookingId) {
+  const res = await fetch(`${API_BASE_URL}/admin/shipments/${encodeURIComponent(bookingId)}/breakdown`, {
+    headers: getAuthHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Failed to fetch shipment breakdown');
+  return data;
+}
+
+export async function fetchAdminShipmentReviewOptions(bookingId) {
+  const res = await fetch(`${API_BASE_URL}/admin/shipments/${encodeURIComponent(bookingId)}/review-options`, {
+    headers: getAuthHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Failed to fetch route review options');
+  return data;
+}
+
+export async function reviseAdminShipment(bookingId, revisePayload) {
+  const res = await fetch(`${API_BASE_URL}/admin/shipments/${encodeURIComponent(bookingId)}/revise`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(revisePayload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Failed to submit booking revision');
+  return data;
+}
+
+export async function respondToBookingRevision(bookingId, decision, remarks = '') {
+  const res = await fetch(`${API_BASE_URL}/shipments/${encodeURIComponent(bookingId)}/revision-response`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ decision, remarks }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Failed to respond to revised quotation');
   return data;
 }
 
@@ -507,4 +705,63 @@ export async function cancelUserShipment(bookingId, reason = '') {
 
 export async function deleteUserShipment(bookingId, reason = '') {
   return cancelUserShipment(bookingId, reason);
+}
+
+export async function submitContactInquiry({ full_name, email, subject, message }) {
+  const res = await fetch(`${API_BASE_URL}/contact`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ full_name, email, subject, message }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Failed to send message');
+  return data;
+}
+
+export async function fetchUserInquiries() {
+  const res = await fetch(`${API_BASE_URL}/user/inquiries`, {
+    headers: getAuthHeaders(),
+  });
+  if (!res.ok) throw new Error('Failed to load inquiries');
+  const data = await res.json();
+  return data.inquiries || [];
+}
+
+export async function fetchAdminInquiries(status = '') {
+  const qs = status && status !== 'All' ? `?status=${encodeURIComponent(status)}` : '';
+  const res = await fetch(`${API_BASE_URL}/admin/inquiries${qs}`, {
+    headers: getAuthHeaders(),
+  });
+  if (!res.ok) throw new Error('Failed to load customer inquiries');
+  return await res.json();
+}
+
+export async function fetchAdminInquiryDetail(ticketRef) {
+  const res = await fetch(`${API_BASE_URL}/admin/inquiries/${encodeURIComponent(ticketRef)}`, {
+    headers: getAuthHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Failed to load inquiry details');
+  return data;
+}
+
+export async function replyAdminInquiry(ticketRef, reply) {
+  const res = await fetch(`${API_BASE_URL}/admin/inquiries/${encodeURIComponent(ticketRef)}/reply`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ reply }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Failed to send reply');
+  return data;
+}
+
+export async function deleteAdminInquiry(ticketRef) {
+  const res = await fetch(`${API_BASE_URL}/admin/inquiries/${encodeURIComponent(ticketRef)}`, {
+    method: 'DELETE',
+    headers: getAuthHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Failed to delete inquiry');
+  return data;
 }
